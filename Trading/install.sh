@@ -95,7 +95,9 @@ step "Phase 1A: Python 3.10+ suchen"
 
 PYTHON=""
 
-for candidate in python3.13 python3.12 python3.11 python3.10 python3 python; do
+# Vorhandene .venv zuerst: mit "uv venv" angelegt braucht sie kein System-Python
+# (Debian 13 unter WSL hat von Haus aus keins).
+for candidate in "$ROOT/.venv/bin/python" python3.13 python3.12 python3.11 python3.10 python3 python; do
     if command -v "$candidate" &>/dev/null; then
         ver=$("$candidate" --version 2>&1 || true)
         if echo "$ver" | grep -qE 'Python 3\.(10|11|12|13)'; then
@@ -109,6 +111,7 @@ done
 if [[ -z "$PYTHON" ]]; then
     fail "Python 3.10+ nicht gefunden."
     fail "Ubuntu/Debian:  sudo apt install python3.11 python3.11-venv"
+    fail "Debian 13/WSL:  uv venv --python 3.11 --seed .venv   (siehe README, Abschnitt Debian unter WSL)"
     fail "Fedora/RHEL:    sudo dnf install python3.11"
     fail "Oder:           https://www.python.org/downloads/"
     exit 1
@@ -149,6 +152,14 @@ fi
 # ---------------------------------------------------------------------------
 
 step "Phase 1C: Pakete installieren (requirements.txt + NLTK-Daten)"
+
+if ! "$VENV_PYTHON" -m pip --version &>/dev/null; then
+    info "pip fehlt in der .venv (mit uv ohne --seed angelegt) -- wird ergaenzt ..."
+    if ! "$VENV_PYTHON" -m ensurepip --upgrade &>/dev/null; then
+        fail "pip laesst sich nicht ergaenzen. Bitte: uv venv --python 3.11 --seed --clear .venv"
+        exit 1
+    fi
+fi
 
 info "pip upgrade ..."
 "$VENV_PYTHON" -m pip install --upgrade pip --quiet || warn "pip upgrade fehlgeschlagen -- fahre trotzdem fort."

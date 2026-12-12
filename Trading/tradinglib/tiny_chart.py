@@ -394,6 +394,9 @@ class tiny_chart(gt.GraphTools):
             # keep original if normalization fails
             pass
 
+        if self.df is None or self.df.empty:    # graph() then leaves self.fig = None
+            return
+
         # filter out empty/zero-open rows if Open exists
         try:
             if 'Open' in self.df.columns:

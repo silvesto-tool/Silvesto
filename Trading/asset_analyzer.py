@@ -127,6 +127,7 @@ _tab_overlay = loading_overlay.tab_overlay
 
 from tradinglib import route_url  # noqa: E402
 from tradinglib import navigation as nav  # noqa: E402
+from tradinglib import data_ready  # noqa: E402
 
 
 class PortfolioOptimizer:
@@ -520,7 +521,11 @@ class TradingApp:
                 # username durchreichen, sonst liest tiny_chart die Indikator-Params
                 # (z.B. markov forecast_pos/show_matrix) aus der leeren Default-Config
                 # statt aus der User-Config → Forecast oben-rechts + Matrix sichtbar.
-                region.plotly_chart(tc.tiny_chart( f'{index_columns}',f' {interval}/{period} trend',period,interval,True, True,range_breaks=True,add_sub_plots=oszilators, add_overlays=overlays,no_plot_overlays=no_plot_overlays,no_plot_oszilators=no_plot_oszilators,username=self.username,url=f"{self.url}").fig,
+                fig = tc.tiny_chart( f'{index_columns}',f' {interval}/{period} trend',period,interval,True, True,range_breaks=True,add_sub_plots=oszilators, add_overlays=overlays,no_plot_overlays=no_plot_overlays,no_plot_oszilators=no_plot_oszilators,username=self.username,url=f"{self.url}").fig
+                if fig is None:
+                    region.info(t('main.no_data', ticker=index_columns))
+                    return
+                region.plotly_chart(fig,
                     use_container_width = True,
                     theme="streamlit",
                     config = gt.chart_config,
@@ -644,6 +649,9 @@ class TradingApp:
                     index=pos
                 )
             mkt.get_df(index=selected_ticker,q=7)
+            if 'ticker' not in mkt.df.columns:      # fresh installation, no master data yet
+                data_ready.require(('prices', 'info'))
+                return
             tickers = list(mkt.df['ticker'])
             tickers.sort()
             default_tickers = ", ".join(tickers)
@@ -1141,7 +1149,7 @@ class TradingApp:
                             elif self.is_admin and parms.get('tab') == 'etp_assets':
                                 aa.AllAssetsView(username=self.username, is_admin=self.is_admin,
                                                  db_name='asset_simulation_etp')
-                            else:
+                            elif data_ready.require():
                                 perfdetails.Performance(username=self.username).render()
                     elif parms.get('multi'):
                         self.set_page_config(t('page.strategies'))
@@ -1399,6 +1407,9 @@ class TradingApp:
                             st.error(t('error.load_withdrawal_sim', error=e))
                     elif parms.get('marketmap'):
                         self.set_page_config(t('page.market_map'))
+                        if not data_ready.require():
+                            self._fill_account_box()
+                            st.stop()
                         with st.spinner(t('page.market_map') + " …"):
                             _pf_sources = self._portfolio_sources()
                             visualizer = mm.DataVisualizer("yf_tickers.db", "asset_simulation_.db", "asset_info.db", "GDAXI", db_path='database', username=self.username,

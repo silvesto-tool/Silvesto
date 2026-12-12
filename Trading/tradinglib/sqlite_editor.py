@@ -50,6 +50,8 @@ class SQLiteEditor(tt.TickerTools):
 
     def list_tables(self):
         """Return a list of all table names in the current database."""
+        if not os.path.exists(self.db_path):        # fresh installation
+            return []
         try:
             conn = open_db(self.db_path, readonly=True)
         except Exception as e:

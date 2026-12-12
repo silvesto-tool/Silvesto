@@ -571,6 +571,18 @@ class DataUtils():
             return "TEXT"
         return "TEXT"
 
+    # Columns of asset_info the pages select by name (make_query.field_list and
+    # others). Sources like CSV files deliver only a few of them; the rest must
+    # exist as empty columns, or every page joining the table fails.
+    ASSET_INFO_COLUMNS = {
+        **dict.fromkeys(('longName', 'shortName', 'sector', 'industry', 'country', 'currency',
+                         'exchange', 'exchangeTimezoneName', 'quoteType',
+                         'longBusinessSummary', 'recommendationKey'), 'TEXT'),
+        **dict.fromkeys(('beta', 'marketCap', 'totalDebt', 'totalRevenue', 'enterpriseValue',
+                         'lastDividendValue', 'ebitdaMargins', 'revenueGrowth',
+                         'targetHighPrice', 'targetMeanPrice', 'targetLowPrice'), 'REAL'),
+    }
+
     @staticmethod
     def bulk_upsert_dicts(conn: sqlite3.Connection, table_name: str, rows: list[dict]) -> None:
         """Insert or replace a list of dict-like rows into a table using executemany.
@@ -616,6 +628,12 @@ class DataUtils():
                 if c not in existing:
                     cur.execute(f"ALTER TABLE {table_name} ADD COLUMN {c} {DataUtils._infer_column_type(rows, c)}")
                     existing.add(c)
+
+        if table_name == 'asset_info':
+            lower = {c.lower() for c in existing}       # SQLite ignores the case
+            for c, col_type in DataUtils.ASSET_INFO_COLUMNS.items():
+                if c.lower() not in lower:
+                    cur.execute(f"ALTER TABLE asset_info ADD COLUMN {c} {col_type}")
 
         # Echtes Upsert statt INSERT OR REPLACE.
         #

@@ -4520,5 +4520,11 @@
   "cmd.rollback-tz": "Undo the conversion of the minute data",
   "cmd.refill": "Reload the latest minute and hourly prices (starts at once)",
   "cmd.migrate-groups": "Move commodities, currencies and crypto out of the INDEX group",
-  "cmd.migrate-jobs": "Move scheduler jobs to silvesto.py"
+  "cmd.migrate-jobs": "Move scheduler jobs to silvesto.py",
+  "main.no_data": "There are no prices for **{ticker}**. It has not been loaded yet, or the data source does not know it.",
+  "data.not_loaded": "**Data is still missing here.** First set up a data source (FMP key or CSV files, see Help (❓) → Data sources). Then load your assets on the command line in the `Trading` folder:",
+  "data.step_prices": "Load prices",
+  "data.step_info": "Load names, sector and fundamentals",
+  "data.step_sim": "Calculate signals and key figures",
+  "data.steps_hint": "AAPL and MSFT are examples – enter your own tickers, separated by commas. Reload the page afterwards."
 }

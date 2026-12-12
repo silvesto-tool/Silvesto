@@ -1200,7 +1200,9 @@ class render_mainpage(fetch_data.FetchData):
             self.ticker = self.t_chart.ticker
 
             if self.df is None or self.df.empty:
-                st.warning(f"No data available for **{ticker_selected}**. The symbol may not exist locally or has no price history.")
+                st.warning(t('main.no_data', ticker=ticker_selected))
+                from tradinglib import data_ready
+                data_ready.require(('prices', 'info'))
                 return
 
             # Portfolio markers — entry/exit hlines from all portfolios

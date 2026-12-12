@@ -38,6 +38,7 @@ Diese Anleitung erklärt Schritt für Schritt, wie du das Silvesto Tool auf eine
 
 - [Windows-Installation](#windows-installation)
 - [Linux-Installation](#linux-installation)
+- [Debian unter WSL (mit uv)](#debian-unter-wsl-mit-uv)
 - [Daten laden](#daten-laden)
 - [Neuer Rechner ohne Zugriff auf die bisherige Installation](#neuer-rechner-ohne-zugriff-auf-die-bisherige-installation)
 
@@ -228,6 +229,8 @@ Die Installation (Schritte 1–4) muss nur einmal gemacht werden.
 sudo apt update && sudo apt install -y python3.11 python3.11-venv python3-pip git
 ```
 
+> „Unable to locate package python3.11“, z. B. unter **Debian 13** oder in einem Debian unter **WSL**: weiter mit [Debian unter WSL (mit uv)](#debian-unter-wsl-mit-uv).
+
 **Fedora / RHEL:**
 
 ```bash
@@ -353,7 +356,7 @@ Das `install.sh` findet automatisch die neueste verfügbare Version (3.10–3.13
 
 #### TA-Lib lässt sich nicht installieren
 
-TA-Lib benötigt unter Linux eine C-Bibliothek:
+Normalerweise lädt `pip` ein fertiges Paket. Nur wenn es für dein System keines gibt, braucht TA-Lib die C-Bibliothek (nicht jede Distribution bietet sie an, Debian 13 zum Beispiel nicht):
 
 ```bash
 # Ubuntu/Debian:
@@ -390,6 +393,78 @@ cd Silvesto/Trading
 ```
 
 Die Installation muss nur einmal gemacht werden.
+
+---
+
+### Debian unter WSL (mit uv)
+
+Für Windows-Rechner, auf denen die App in einem Debian unter WSL laufen soll. Debian 13 bringt kein Python 3.11 in den Paketquellen mit. Python und `pip` kommen deshalb von [uv](https://docs.astral.sh/uv/), ganz ohne Eingriff ins System. Der Weg funktioniert genauso auf einem normalen Debian 13.
+
+**1. Debian einrichten** – in der PowerShell unter Windows, danach Benutzername und Passwort für Debian vergeben. Ist WSL neu, verlangt Windows einen Neustart.
+
+```powershell
+wsl --install -d Debian
+```
+
+Alle weiteren Befehle laufen im Debian-Fenster.
+
+**2. Werkzeuge und uv installieren**
+
+```bash
+sudo apt update && sudo apt install -y git curl ca-certificates
+curl -LsSf https://astral.sh/uv/install.sh | sh
+source "$HOME/.local/bin/env"
+uv --version
+```
+
+**3. Code herunterladen**
+
+```bash
+cd ~
+git clone https://github.com/silvesto-tool/Silvesto
+cd Silvesto/Trading
+```
+
+> Den Ordner im Linux-Bereich lassen (`~`), nicht unter `/mnt/c/…`. Dort sind Zugriffe auf die Datenbanken deutlich langsamer.
+
+**4. Umgebung mit Python 3.11 und pip anlegen**
+
+```bash
+uv python install 3.11
+uv venv --python 3.11 --seed .venv
+.venv/bin/python -m pip --version
+```
+
+`--seed` legt `pip` in die Umgebung, der Installer braucht es. Die letzte Zeile muss `python 3.11` nennen.
+
+**5. Installation ausführen** – der Installer erkennt die fertige Umgebung, lädt die Pakete und fragt nach dem Admin-Benutzer (siehe [Schritt 4](#schritt-4--admin-benutzer-anlegen)).
+
+```bash
+bash install.sh --seed
+```
+
+**6. App starten**
+
+```bash
+.venv/bin/streamlit run asset_analyzer.py
+```
+
+Im Browser unter Windows `http://localhost:8080` öffnen; von selbst geht er unter WSL meist nicht auf. Anderer Port: `--server.port 8082` anhängen.
+
+**7. Daten laden** – siehe [Daten laden](#daten-laden). Solange keine Titel geladen sind, zeigen die Seiten einen Hinweis mit den nötigen Befehlen.
+
+**Später**
+
+| Was | Befehl (in `~/Silvesto/Trading`) |
+|---|---|
+| App starten | `.venv/bin/streamlit run asset_analyzer.py` |
+| Scheduler für die tägliche Aktualisierung, zweites Debian-Fenster | `.venv/bin/python schedserver.py` |
+| Programm aktualisieren (App und Scheduler vorher beenden) | `git pull` und danach `.venv/bin/python -m pip install -r requirements.txt` |
+
+- Beide Fenster offen lassen: Windows beendet ein Debian ohne offenes Fenster nach kurzer Zeit.
+- `git pull` meldet geänderte Dateien bei `install.sh`: Das kommt von `chmod +x`. Mit `git restore install.sh` zurücksetzen und erneut aktualisieren.
+- `uv: command not found`: neues Debian-Fenster öffnen oder `source "$HOME/.local/bin/env"` ausführen.
+- `No module named pip`: Umgebung mit `uv venv --python 3.11 --seed --clear .venv` neu anlegen, dann `bash install.sh` erneut starten.
 
 ---
 
@@ -486,6 +561,8 @@ cd Silvesto/Trading
 chmod +x install.sh && ./install.sh --seed   # Umgebung, Pakete, Admin-Login, Wertpapierliste
 .venv/bin/streamlit run asset_analyzer.py
 ```
+
+Debian 13 und Debian unter WSL: Python kommt dort von `uv`, siehe [Debian unter WSL (mit uv)](#debian-unter-wsl-mit-uv).
 
 Danach wie unter [Daten laden](#daten-laden).
 

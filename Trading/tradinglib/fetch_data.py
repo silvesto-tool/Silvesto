@@ -187,17 +187,25 @@ class FetchData(tt.TickerTools):
         """
         # Connect to the SQLite database
         asset_db = self.get_path(path = self.database_path, file_name='asset_info.db')
-        conn = open_db(asset_db, readonly=True)
 
         # Function to load data for a specific ticker symbol into a DataFrame
-        def load_data_into_dataframe(conn, symbol):
-            # Parameterised queries — no f-string with user values (SQL injection guard)
-            if symbol == '':
-                df = pd.read_sql_query("SELECT ticker FROM asset_info", conn)
-            else:
-                df = pd.read_sql_query(
-                    "SELECT * FROM asset_info WHERE ticker = ?", conn, params=(symbol,)
-                )
+        def load_data_into_dataframe(symbol):
+            # Fresh installation: no file yet, or a file without the table.
+            if not os.path.exists(asset_db):
+                return pd.DataFrame()
+            conn = open_db(asset_db, readonly=True)
+            try:
+                if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'asset_info'").fetchone():
+                    return pd.DataFrame()
+                # Parameterised queries — no f-string with user values (SQL injection guard)
+                if symbol == '':
+                    df = pd.read_sql_query("SELECT ticker FROM asset_info", conn)
+                else:
+                    df = pd.read_sql_query(
+                        "SELECT * FROM asset_info WHERE ticker = ?", conn, params=(symbol,)
+                    )
+            finally:
+                conn.close()
 
             # Convert JSON columns (lists) back to lists
             for col in df.columns:
@@ -209,7 +217,7 @@ class FetchData(tt.TickerTools):
 
             return pd.DataFrame(df)
 
-        df = load_data_into_dataframe(conn, symbol)
+        df = load_data_into_dataframe(symbol)
 
         # Fallback: fetch ticker info from Yahoo and store locally when not found
         if symbol != '' and df.empty:
@@ -229,13 +237,10 @@ class FetchData(tt.TickerTools):
                     DataUtils.bulk_upsert_dicts(conn2, 'asset_info', [row_map])
                     conn2.close()
                     # Neu laden
-                    conn3 = open_db(asset_db, readonly=True)
-                    df = load_data_into_dataframe(conn3, symbol)
-                    conn3.close()
+                    df = load_data_into_dataframe(symbol)
             except Exception as e:
                 self.logger.warning("load_ticker_data Yahoo-Fallback fuer %s fehlgeschlagen: %s", symbol, e)
 
-        conn.close()
         return df
     
     # Kalendertage je period-Einheit. Bewusst KALENDARISCH und nicht in
@@ -419,6 +424,8 @@ class FetchData(tt.TickerTools):
         table = "asset_simulation"
         db_name = self.get_path(path = 'database', file_name=f"{table}_.db")
 
+        if not os.path.exists(db_name):         # opening it would create an empty file
+            return pd.DataFrame().reset_index()
         conn = open_db(db_name)
         try:
             conn.execute("CREATE INDEX IF NOT EXISTS idx_sim_ticker_date ON asset_simulation (ticker, Date)")
@@ -638,6 +645,11 @@ class FetchData(tt.TickerTools):
             df = self.add_current_price(df_p, symbol)
         else:
             df = df_p
+
+        # No prices at all (fresh installation, unknown ticker): nothing to
+        # compute, and every formula would report its columns as unknown.
+        if not self.get_num_rows(df):
+            return pd.DataFrame(), pd.DataFrame(df_t, index=[0]) if isinstance(df_t, dict) else df_t
 
         # Debug: log number of rows before slicing by max_periods
             try:

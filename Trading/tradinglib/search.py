@@ -147,7 +147,11 @@ class FullTextSearch(tools.Db_tools):
             # asset_simulation_.db / asset_info.db may not exist yet (asset_perf2.py /
             # get_asset_info.py have not run yet on a fresh install) — tolerate that
             # by returning an empty DataFrame instead of crashing the page.
-            tools.attach_db(db.conn, tools.Tools().get_path(path = db_path, file_name='asset_simulation_.db'), "performance_db")
+            # Without a simulation the queries that only need names still work.
+            try:
+                tools.attach_db(db.conn, tools.Tools().get_path(path = db_path, file_name='asset_simulation_.db'), "performance_db")
+            except FileNotFoundError:
+                pass
             tools.attach_db(db.conn, tools.Tools().get_path(path = db_path, file_name='asset_info.db'), "info_db")
             query = mq.make_query(perf_table, index=index, q=q, conn=db.conn)
             self.df = pd.read_sql_query(query, db.conn)
@@ -342,7 +346,11 @@ class MarketSearch(tools.Db_tools):
             # get_asset_info.py have not run yet on a fresh install), or asset_info.db
             # may exist but have no ticker column yet — tolerate all of that by
             # returning an empty DataFrame instead of crashing the page.
-            tools.attach_db(db.conn, tools.Tools().get_path(path = db_path, file_name=perf_db_file), "performance_db")
+            # Without a simulation the queries that only need names still work.
+            try:
+                tools.attach_db(db.conn, tools.Tools().get_path(path = db_path, file_name=perf_db_file), "performance_db")
+            except FileNotFoundError:
+                pass
             tools.attach_db(db.conn, tools.Tools().get_path(path = db_path, file_name='asset_info.db'), "info_db")
             query = mq.make_query(perf_table, index=index, q=q, q_ext="", conn=db.conn)
             self.df = pd.read_sql_query(query, db.conn)

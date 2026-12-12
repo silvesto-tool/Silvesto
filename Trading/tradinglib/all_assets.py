@@ -62,6 +62,9 @@ class AllAssetsView(tt.TickerTools):
     def render(self):
         """Render the full screener: filtered asset table, Excel export, and optional mini-chart grid."""
         db_name = self.db_name
+        from tradinglib import data_ready
+        if not data_ready.require(sim_db=f'{db_name}.db'):
+            return
         _sk = db_name  # session-state key suffix — prevents state collisions between All/ETP views
         db = tt.tools.Db_tools(db_path='database', database_name=f'{db_name}.db')
         # Attach die anderen Datenbanken

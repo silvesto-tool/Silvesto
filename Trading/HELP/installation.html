@@ -66,6 +66,29 @@ sudo dnf install -y python3.11 git
 # Kontrolle
 python3.11 --version</pre>
 <div class="info">Für TA-Lib braucht Linux zusätzlich die C-Bibliothek (<code>libta-lib-dev</code> bzw. <code>ta-lib-devel</code>). Ohne sie läuft die App trotzdem, einige Indikatoren fehlen dann. Unter Windows lädt der Installer ein vorkompiliertes Paket.</div>
+<h3>Debian 13 oder Debian unter WSL</h3>
+<p>Debian 13 hat kein <code>python3.11</code> in den Paketquellen. Python und <code>pip</code> kommen dort von <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a>. Diese Befehle ersetzen die Schritte 1 bis 3 und 5; die Fragen des Installers erklärt Schritt 4.</p>
+<pre># nur WSL: in der PowerShell unter Windows, alles Weitere im Debian-Fenster
+wsl --install -d Debian
+
+# uv installieren
+sudo apt update &amp;&amp; sudo apt install -y git curl ca-certificates
+curl -LsSf https://astral.sh/uv/install.sh | sh
+source "$HOME/.local/bin/env"
+
+# Code in den Linux-Ordner holen, nicht nach /mnt/c (dort sind die Datenbanken langsam)
+cd ~
+git clone https://github.com/silvesto-tool/Silvesto
+cd Silvesto/Trading
+
+# Umgebung mit Python 3.11; --seed legt pip hinein
+uv python install 3.11
+uv venv --python 3.11 --seed .venv
+
+# Installer erkennt die Umgebung, danach die App starten
+bash install.sh --seed
+.venv/bin/streamlit run asset_analyzer.py</pre>
+<div class="info">Im Browser unter Windows <code>http://localhost:8080</code> öffnen. Das Debian-Fenster offen lassen: Ohne offenes Fenster beendet Windows das Debian nach kurzer Zeit. Meldet <code>git pull</code> eine Änderung an <code>install.sh</code>, hilft <code>git restore install.sh</code>.</div>
 
 <h2>2. Programmcode herunterladen</h2>
 <h3>Variante A – mit Git (empfohlen, erleichtert Updates)</h3>

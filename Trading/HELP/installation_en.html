@@ -66,6 +66,29 @@ sudo dnf install -y python3.11 git
 # Check
 python3.11 --version</pre>
 <div class="info">On Linux, TA-Lib additionally needs its C library (<code>libta-lib-dev</code> or <code>ta-lib-devel</code>). The app runs without it, but some indicators are then unavailable. On Windows the installer fetches a prebuilt package.</div>
+<h3>Debian 13 or Debian on WSL</h3>
+<p>Debian 13 has no <code>python3.11</code> package. Python and <code>pip</code> come from <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a> instead. These commands replace steps 1 to 3 and 5; step 4 explains the questions the installer asks.</p>
+<pre># WSL only: in PowerShell on Windows, everything else in the Debian window
+wsl --install -d Debian
+
+# install uv
+sudo apt update &amp;&amp; sudo apt install -y git curl ca-certificates
+curl -LsSf https://astral.sh/uv/install.sh | sh
+source "$HOME/.local/bin/env"
+
+# get the code into the Linux home, not /mnt/c (databases are slow there)
+cd ~
+git clone https://github.com/silvesto-tool/Silvesto
+cd Silvesto/Trading
+
+# environment with Python 3.11; --seed adds pip
+uv python install 3.11
+uv venv --python 3.11 --seed .venv
+
+# the installer uses this environment, then start the app
+bash install.sh --seed
+.venv/bin/streamlit run asset_analyzer.py</pre>
+<div class="info">Open <code>http://localhost:8080</code> in your browser on Windows. Keep the Debian window open: without one, Windows shuts Debian down after a short time. If <code>git pull</code> reports a change to <code>install.sh</code>, run <code>git restore install.sh</code>.</div>
 
 <h2>2. Download the program code</h2>
 <h3>Option A – with Git (recommended, makes updates easier)</h3>

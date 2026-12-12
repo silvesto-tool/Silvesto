@@ -1,4 +1,5 @@
 from tradinglib import tools
+from tradinglib import data_ready
 from tradinglib.tools import open_db
 from tradinglib import scheduler as sc
 from tradinglib import file_explorer as fe
@@ -988,7 +989,7 @@ class Admin():
                         ORDER BY s.Ticker
                     """).fetchall()
 
-                if os.path.exists(_mi_info_db):
+                if data_ready.has_rows('asset_info.db', 'asset_info', self.db_path):
                     with open_db(_mi_info_db, readonly=True) as _mic2:
                         try:
                             for _r in _mic2.execute(

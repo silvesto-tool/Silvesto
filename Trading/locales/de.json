@@ -4520,5 +4520,11 @@
   "cmd.rollback-tz": "Umstellung der Minutendaten zurücknehmen",
   "cmd.refill": "Letzte Minuten- und Stundenkurse nachladen (startet sofort)",
   "cmd.migrate-groups": "Rohstoffe, Währungen und Krypto aus der Gruppe INDEX herauslösen",
-  "cmd.migrate-jobs": "Scheduler-Jobs auf silvesto.py umstellen"
+  "cmd.migrate-jobs": "Scheduler-Jobs auf silvesto.py umstellen",
+  "main.no_data": "Für **{ticker}** sind keine Kurse vorhanden. Der Titel ist noch nicht geladen, oder die Datenquelle kennt ihn nicht.",
+  "data.not_loaded": "**Hier fehlen noch Daten.** Richte zuerst eine Datenquelle ein (FMP-Schlüssel oder CSV-Dateien, siehe Hilfe (❓) → Datenquellen). Lade dann deine Titel im Ordner `Trading` auf der Kommandozeile:",
+  "data.step_prices": "Kurse laden",
+  "data.step_info": "Namen, Sektor und Fundamentaldaten laden",
+  "data.step_sim": "Signale und Kennzahlen berechnen",
+  "data.steps_hint": "AAPL und MSFT sind Beispiele – trage deine eigenen Ticker ein, durch Komma getrennt. Lade die Seite danach neu."
 }

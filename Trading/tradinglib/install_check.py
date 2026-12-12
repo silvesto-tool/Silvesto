@@ -67,7 +67,8 @@ def main(argv=None) -> int:
     root = Path(__file__).resolve().parent.parent
     db_dir = Path(argv[0]) if argv else Path(os.environ.get('TradingDB') or root / 'database')
     try:
-        for level, msg in check(root, db_dir):
+        # Never silent: the installers read empty output as a failed check.
+        for level, msg in list(check(root, db_dir)) or [('OK', 'nichts zu beanstanden')]:
             print('%s|%s' % (level, msg))
     except Exception as e:
         print('WRN|Pruefung abgebrochen: %s' % e)
