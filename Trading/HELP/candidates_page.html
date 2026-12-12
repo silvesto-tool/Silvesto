@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Kandidaten – Hilfe</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fef7e0;border-left:4px solid #f9ab00;padding:7px 11px;margin:8px 0;font-size:.9em}
+h3{color:#174ea6;font-size:.97em;margin:11px 0 3px}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f1f3f4;padding:1px 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<h1>Kandidaten <small style="font-size:.6em;color:#888">candidates_page.py · candidates.py</small></h1>
+
+<p>Die Seite führt vom Gesamtuniversum zu einer <b>Prüfliste</b>: einer Handvoll Werte, die
+eine Einzelanalyse im Asset Viewer lohnen. Die Bausteine gab es schon vorher, aber verteilt
+über fünf Seiten — Marktlage im Dashboard, Rotation unter Market, Formelfilter in der
+Asset-Übersicht, Signal im Own-Trades-Tab. Hier hängen sie in einer Kette, und jeder Schritt
+zeigt, wieviel er wegnimmt.</p>
+
+<div class="warn"><b>Die Liste ist eine Prüfliste, kein Kaufbefehl.</b> Sie sagt, welche Werte
+die Analyse lohnen — nicht, welche zu kaufen sind. Die Entscheidung bleibt beim Chart und
+bei Ihnen.</div>
+
+<h2>Die Kette</h2>
+<p>Die Reihenfolge ist Absicht: die Schritte laufen von billig nach teuer. Die breiten Filter
+arbeiten auf der Simulationsdatenbank (ein Durchgang über alle Ticker), die Relativstärke
+braucht eine Kursreihe je Titel, und der Live-Signalpfad rechnet einzeln.</p>
+
+<table>
+<tr><th>Schritt</th><th>Was er macht</th><th>Woher die Daten kommen</th></tr>
+<tr><td><b>Werte mit Simulationsdaten</b></td>
+  <td>Ausgangsmenge: alle Ticker, für die in den letzten zehn Tagen gerechnet wurde.</td>
+  <td><code>asset_simulation_*.db</code> + <code>asset_info.db</code></td></tr>
+<tr><td><b>Vorfilter</b></td>
+  <td>Die Formel aus dem Filterfeld. Läuft als SQL-Bedingung.</td>
+  <td>dieselbe Zeile</td></tr>
+<tr><td><b>Universum</b></td>
+  <td>Beschränkung auf gewählte Indizes/Gruppen. Ohne Auswahl entfällt der Schritt.</td>
+  <td><code>yf_tickers.db</code></td></tr>
+<tr><td><b>Handelbar</b></td>
+  <td>Als umbenannt oder delistet vermerkte Werte fallen raus.</td>
+  <td><code>asset_status</code></td></tr>
+<tr><td><b>ISIN vorhanden</b></td>
+  <td>Optional, grobe Näherung für orderbar.</td>
+  <td><code>yf_tickers.db/stocks.ISIN</code></td></tr>
+<tr><td><b>Qualität</b></td>
+  <td>Optional. <b>Warnzeichen ausschließen</b> entfernt Aktien mit hoher Verschuldung,
+  schwacher Zinsdeckung, Cash-Verbrauch, Verlusten ohne operativen Cashflow oder zwei
+  verfehlten Gewinnschätzungen in Folge; Werte ohne Score (ETFs, Indizes) bleiben.
+  <b>Nur die oberen %</b> behält das beste Segment nach sektor-relativem Rang.
+  <b>Nur Elite</b> behält Stufe 1 (Score ab 85) ohne Warnzeichen — ein fester Schnitt statt
+  eines Rangs, die Länge der Liste schwankt also mit der Datenlage. Bei Short gespiegelt
+  (Stufe-1-Werte raus, die unteren % bzw. nur Stufe 4).</td>
+  <td><code>quality_scores</code> (asset_info.db)</td></tr>
+<tr><td><b>Risikoprofil</b></td>
+  <td>Schneidet auf die Titel zu, die zum gewählten Profil passen (ATR im Verhältnis
+  zum Kurs). Steht bewusst <i>vor</i> dem Trendfilter — siehe unten.</td>
+  <td><code>atr</code>/<code>close</code>, sonst <code>logVola</code></td></tr>
+<tr><td><b>Trendwert</b></td>
+  <td>Nähe zum eigenen Rekordhoch, 0–100. Für Short gespiegelt. 0 heißt „noch nicht
+  berechnet“ und fällt raus, nicht durch.</td>
+  <td><code>trendScore</code></td></tr>
+<tr><td><b>Wochentrend</b></td>
+  <td>4PS-Phase 3/4 (Einstieg und Halten über einem <i>steigenden</i> 40-Wochen-Schnitt)
+  oder <code>sma50</code> gegen <code>sma200</code>. Strukturell, damit ein Rücksetzer
+  ihn nicht aushebelt.</td>
+  <td><code>fps_phase</code>, <code>sma50/sma200</code></td></tr>
+<tr><td><b>Level-Test</b></td>
+  <td>Läuft der Kurs seine Unterstützung (long) bzw. seinen Widerstand (short) an, oder
+  ist er nach einem Bruch dorthin zurückgekehrt?</td>
+  <td>Tagesreihe aus <code>asset_simulation</code></td></tr>
+<tr><td><b>Regressionskanal</b></td>
+  <td>Optional. Abstand des Schlusskurses zur Regressionslinie des Standardabweichungs-Kanals
+  (Overlay <code>sdc</code>) in σ. Long behält Werte auf oder unter der Long-Schwelle
+  (Vorgabe −3 = unteres Band), Short auf oder über der Short-Schwelle (Vorgabe +1 = oberes
+  Band). Bei 10 Jahren aus den gespeicherten Spalten, bei jeder anderen Länge live aus den
+  Tageskursen der bis hierhin verbliebenen Werte — dieselbe Rechnung wie im Chart.
+  Ohne volle Historie über die Länge kein Kanal, der Wert fällt raus. Mit „Qualität &gt;“
+  vorher ein eigener Schritt „Kanal-Qualität“: Long behält nur Werte mit Qualitäts-Score über
+  dem Wert, Short nur unter 100 minus dem Wert; Werte ohne Score fallen raus.</td>
+  <td><code>sdc_pos</code>/<code>sdc_std</code> bzw. Tageskurse</td></tr>
+<tr><td><b>Sektor mit Zufluss</b></td>
+  <td>Behält nur Sektoren, deren ETF relative Stärke zeigt (Mansfield-RSC); bei Short
+  die mit dem stärksten Abfluss.</td>
+  <td>Sektorrotation, wie im Dashboard</td></tr>
+<tr><td><b>Vorauswahl nach Stärke</b></td>
+  <td>Kappung vor dem teuren Teil, gleichmäßig auf die zugelassenen Sektoren verteilt.</td>
+  <td>gewählte Kennzahl</td></tr>
+<tr><td><b>Schlägt den eigenen Sektor</b></td>
+  <td>Vier-Wochen-Rendite gegen den <i>eigenen</i> Sektor-ETF.</td>
+  <td>Kursreihen (Download)</td></tr>
+<tr><td><b>Bestenliste</b></td>
+  <td>Sortiert nach Sektorstärke, darin nach Vorsprung; Obergrenze je Sektor.</td>
+  <td>—</td></tr>
+<tr><td><b>Signal</b></td>
+  <td>Die kurze Liste durch denselben Live-Pfad wie der Chart, mit den eigenen
+  Buy-/Sell-Formeln.</td>
+  <td>OHLC + Formeln</td></tr>
+</table>
+
+<div class="info"><b>Warum das Risikoprofil vor dem Trendfilter steht.</b> Gemessen über
+2020–2026: eine Trendauswahl über das ganze Universum bringt keinen verlässlichen
+Renditevorteil. Beschränkt man zuerst auf das ruhige Ende, verdoppelt sich der Vorteil
+derselben Auswahl und die Trefferquote steigt. Andersherum bleibt davon nichts. Die
+Profile selbst stehen auf der Seite <i>Risikoprofil</i>; „mein Profil“ übernimmt, was dort
+eingestellt ist. Der Trendwert ist dabei ein Qualitätsfilter — er verbessert Trefferquote
+und Drawdown, nicht die Durchschnittsrendite.</div>
+
+
+<h2>Der Qualitäts-Score</h2>
+<p>Zwölf Kriterien mit festen Punkten (zusammen 100), gerechnet im wöchentlichen
+Stammdatenlauf (<code>get_asset_info.py</code>, sonntags) aus den aktuellen Stammdaten:</p>
+<table>
+<tr><th>Bereich</th><th>Kriterium</th><th>Punkte</th></tr>
+<tr><td rowspan="3">Rentabilität</td><td>Eigenkapitalrendite &gt; 15 %</td><td>8</td></tr>
+<tr><td>Operative Marge &gt; 15 %</td><td>9</td></tr>
+<tr><td>Bruttomarge stabil oder steigend (letztes Jahr gegen Ø der Vorjahre, höchstens −2 Pp)</td><td>8</td></tr>
+<tr><td rowspan="3">Bilanz</td><td>Nettoschulden / EBITDA &lt; 2,5</td><td>10</td></tr>
+<tr><td>Zinsdeckung (EBIT / Zinsaufwand) &gt; 5</td><td>8</td></tr>
+<tr><td>Current Ratio &gt; 1,5</td><td>7</td></tr>
+<tr><td rowspan="3">Cash-Qualität</td><td>Operativer Cashflow ≥ Gewinn</td><td>10</td></tr>
+<tr><td>Freier Cashflow 5 Jahre in Folge positiv</td><td>8</td></tr>
+<tr><td>Aktienvergütung &lt; 5 % vom Umsatz</td><td>7</td></tr>
+<tr><td rowspan="2">Bewertung</td><td>PEG &lt; 1,5</td><td>10</td></tr>
+<tr><td>FCF-Rendite &gt; 4 %</td><td>8</td></tr>
+<tr><td>Wachstum</td><td>Umsatzwachstum laut Analysten-Konsens &gt; 8 % (sonst rückblickend)</td><td>7</td></tr>
+</table>
+<ul>
+<li><b>Fehlende Daten zählen nicht.</b> Score = 100 × erreichte / verfügbare Punkte; ohne
+  mindestens 40 verfügbare Punkte gibt es keinen Score. Stufen: ab 85 Elite, ab 70 Qualität,
+  ab 50 Durchschnitt, darunter Schwach.</li>
+<li><b>Banken und Versicherer</b> werden ohne die Bilanz- und Cashflow-Kriterien bewertet —
+  Schulden, Zinsdeckung und freier Cashflow beschreiben dort das Geschäftsmodell.</li>
+<li><b>Sektorbereinigter Rang:</b> jedes Kriterium wird zusätzlich innerhalb des Sektors eingeordnet
+  und nach Punkten gewichtet. Feste Schwellen wie „Marge über 15 %“ würden sonst Handel und
+  Industrie systematisch aussortieren. „Obere 15 %“ bezieht sich auf diesen Rang über alle
+  bewerteten Aktien — ein fester Schnitt, der nicht vom gewählten Universum abhängt.</li>
+</ul>
+<div class="info"><b>Nicht rückwirkend gemessen.</b> Die Eingaben sind eine Momentaufnahme;
+eine Historie gibt es erst seit August 2026. Der Score taugt deshalb für die heutige Auswahl,
+nicht für Backtests — rückwirkend eingesetzt würde er die heutigen Zahlen in die Vergangenheit
+tragen. Jede Änderung wird in <code>quality_score_history</code> mitgeschrieben, damit er sich
+später prüfen lässt. Gemessen ist nur ein Warnzeichen: zwei verfehlte Gewinnschätzungen in
+Folge lagen 2020–2026 im Mittel 1,5 Pp hinter dem Markt (63 Tage, 7 von 7 Jahren negativ).
+Für Backtests gibt es die Gewinnüberraschung als Spalte (<code>eps_surprise</code>,
+<code>eps_surprise_prev</code>, <code>eps_days</code>).</div>
+
+<h2>Warum zwei verschiedene Filter?</h2>
+<p>Der <b>Vorfilter</b> ist bewusst <b>nicht</b> Ihre Buy-Formel. Zwei Gründe:</p>
+<ul>
+<li>Die Buy-Formel darf Spalten verwenden, die es nur live gibt (Indikatoren ohne Spalte in
+  <code>asset_simulation</code>). Als SQL gegen die Datenbank gefahren, läuft sie auf einen
+  Fehler.</li>
+<li>Die Chart-Marker sind <b>positionsabhängig</b>: ein Verkaufssignal gilt nur, wenn man
+  hält. Eine reine Spaltenabfrage kann das nicht abbilden.</li>
+</ul>
+<p>Deshalb hier ein breiterer, datenbanktauglicher Vorfilter — und am Ende, auf der kurzen
+Liste, die maßgebliche Prüfung über den Live-Pfad.</p>
+
+<div class="info"><b>Vorfilter-Fehler lesen sich hilfreich:</b> nennt die Meldung eine
+fehlende Spalte, ist das genau die Auskunft — die Spalte gibt es nur live. Verfügbar sind
+alle Spalten aus <code>asset_simulation</code>, etwa
+<code>ewo</code>, <code>ewo_ema</code>, <code>relvol_ratio</code>, <code>sup_support</code>,
+<code>sup_resistance</code>, <code>adx</code>, <code>rsi</code>, <code>fps_phase</code> sowie
+die Roh-OHLC <code>Open</code>/<code>High</code>/<code>Low</code>/<code>close</code>.</div>
+
+<h2>Einstellungen</h2>
+<table>
+<tr><th>Feld</th><th>Bedeutung</th></tr>
+<tr><td>Richtung</td><td>Long oder Short. Dreht jeden richtungsabhängigen Schritt um:
+  schwächste statt stärkste Sektoren, Rückstand statt Vorsprung, Widerstand statt
+  Unterstützung.</td></tr>
+<tr><td>Wochentrend</td><td>Fünf Zuschnitte: <b>4PS-Phase 3/4</b> (Ausbruch vollzogen),
+  <b>2/3/4</b> (ab der engen Basis), <b>1/2</b> (vor dem Ausbruch), <code>sma50</code> gegen
+  <code>sma200</code>, oder aus. Für Short greifen die 4PS-Zuschnitte nicht — die Methode kennt
+  keinen fallenden Trend, dort wird auf das strukturelle Maß zurückgefallen.</td></tr>
+<tr><td>Nur Werte, die ihr Level testen</td><td>Schaltet den Zeitreihen-Schritt ein und
+  aus. Fenster, Toleranz und „vorher entfernt“ steuern, was als Test gilt. Aus heißt aus:
+  der Schritt entfällt, und die Spalten Level und Abstand verschwinden.</td></tr>
+<tr><td>Universum</td><td>Leer = alle Werte mit Simulationsdaten. Mehrfachauswahl möglich.</td></tr>
+<tr><td>Vorsortierung</td><td>Kennzahl, nach der vor der teuren Messung sortiert wird.</td></tr>
+<tr><td>Vorfilter</td><td>Die SQL-Bedingung, <b>eine je Zeile</b>. Innerhalb einer Zeile mit
+  <code>&amp;</code> verknüpfen, jede Teilbedingung in Klammern.</td></tr>
+<tr><td>Bedingungen über (Bars)</td><td>1 = alle Zeilen müssen am selben (jüngsten) Tag
+  zutreffen. Größer = jede Zeile darf innerhalb dieser Zahl von <b>Handelstagen</b> erfüllt
+  worden sein; das Signal trägt den Tag, an dem die letzte dazukam.</td></tr>
+<tr><td>Mindest-Sektorstärke</td><td>Mansfield-RSC des Sektor-ETF. 0 = alle Sektoren mit
+  positivem Wert.</td></tr>
+<tr><td>Schlägt den eigenen Sektor</td><td>Schaltet den Relativstärke-Schritt ganz ab. Aus
+  ist wirklich aus: der Download entfällt, und es fällt niemand mehr wegen fehlender Kursreihe
+  raus. Innerhalb eines Sektors sortiert dann die gewählte Kennzahl.</td></tr>
+<tr><td>Mindest-Vorsprung</td><td>Prozentpunkte, die der Wert über vier Wochen vor seinem
+  Sektor-ETF liegen muss.</td></tr>
+<tr><td>Pool für die Messung</td><td>So viele Werte gehen in die Relativstärke-Messung.
+  Größer = genauer und langsamer (ein Kursreihen-Download je Titel).</td></tr>
+<tr><td>Höchstens je Sektor</td><td>Verhindert, dass ein Sektor die ganze Liste füllt.
+  0 = ohne Begrenzung.</td></tr>
+<tr><td>Qualität / Obere %</td><td>Schaltet den Qualitäts-Schritt (aus, Warnzeichen
+  ausschließen, nur die oberen %, nur Elite) und legt den Anteil für „obere %“ fest.</td></tr>
+<tr><td>Regressionskanal / Länge / Long: σ ≤ / Short: σ ≥ / Qualität &gt;</td><td>Schaltet den
+  Kanal-Schritt, legt die Regressionslänge in Jahren fest (10 = gespeicherte Spalten, schnell;
+  sonst live, je Wert ein Lesezugriff auf die Tageskurse) und die Schwellen je Richtung.
+  „Qualität &gt;“ ist der Mindest-Score (0–100) für Long, bei Short gespiegelt; 0 = aus.
+  Nicht gemessen — ein Rücksetzer-Filter, kein belegtes Signal.</td></tr>
+<tr><td>Nur mit Einstiegssignal</td><td>Behält nur Werte, deren letzter Marker ein Einstieg
+  war. Kürzt die Liste unter die eingestellte Länge.</td></tr>
+</table>
+
+<h2>Spalten im Ergebnis</h2>
+<table>
+<tr><th>Spalte</th><th>Bedeutung</th></tr>
+<tr><td>Level</td><td><b>Test</b> = läuft das Level von der richtigen Seite an.
+  <b>Re-Test</b> = war durch das Niveau hindurch und steht wieder dort.</td></tr>
+<tr><td>Abstand %</td><td>Abstand zum aktuellen Level. Positiv = auf der sicheren Seite
+  (long über der Unterstützung, short unter dem Widerstand).</td></tr>
+<tr><td>Sektorstärke</td><td>Mansfield-RSC des Sektor-ETF. Gleicher Wert für alle Titel eines
+  Sektors — er ordnet die Sektoren, nicht die Titel.</td></tr>
+<tr><td>vs. Sektor</td><td>Vier-Wochen-Rendite abzüglich der des eigenen Sektor-ETF, in
+  Prozentpunkten. <b>Das</b> ist die Spalte, die den Titel im Sektor einordnet.</td></tr>
+<tr><td>Qualität / Qual.-Rang % / Warnzeichen</td><td>Score (0–100), Rang über alle
+  bewerteten Aktien und die gefundenen Warnzeichen. Stehen immer da, wenn Daten vorliegen —
+  auch wenn der Schritt aus ist.</td></tr>
+<tr><td>Kanal σ</td><td>Abstand des Schlusskurses zur Regressionslinie in
+  Standardabweichungen (nur bei eingeschaltetem Kanal-Schritt).</td></tr>
+<tr><td>Kurs / Währung</td><td>Letzter simulierter Schlusskurs in der Notierungswährung —
+  <b>nicht</b> umgerechnet. LSE-Werte stehen in Pence (GBp).</td></tr>
+<tr><td>Signal</td><td>Art und Datum des letzten Markers. <code>⚡</code> heißt: das Signal
+  steht auf der letzten Kerze, ist also frisch.</td></tr>
+</table>
+
+<h2>Fallstricke</h2>
+<ul>
+<li><b><code>sup_support</code> ist kein festes Niveau, sondern ein mitlaufender
+  Boden.</b> Nachgemessen über rund 150 000 Zeilen: der Schlusskurs liegt nur in
+  <b>zwei</b> darunter, und nie tiefer als 1,21 %. Zwei Folgen: eine Formel wie
+  <code>close &lt; sup_support*1.008</code> findet nicht „unter der Unterstützung“,
+  sondern „höchstens 0,8 % darüber“ — und ein Bruch muss gegen das <i>eingefrorene</i>
+  Niveau vom Fensteranfang gemessen werden. Am laufenden gemessen sähe jeder stetig
+  fallende Wert aus wie einer, der seinen Support testet (nachgerechnet an ABEV: durch
+  3,00 gefallen, weiter bis −6,7 %, Unterstützung auf 2,76 nachgezogen, laufender
+  Abstand +1,45 %).</li>
+<li><b>Die Toleranz ist absolut, nicht volatilitätsbezogen.</b> Schwankungsarme Papiere
+  (Anleihenfonds) erfüllen „1,5 % am Level“ leichter als volatile Aktien und sind bei
+  den Re-Tests entsprechend überrepräsentiert.</li>
+<li><b>Short ist gespiegelt, aber nicht gleichwertig.</b> 4PS kennt keinen fallenden
+  Trend, dort greift nur das strukturelle Maß; und der Signalpfad ist long-only, sodass
+  als Zustimmung lediglich der Ausstieg der Long-Strategie zählt.</li>
+<li><b>Ein Fenster lockert bewusst.</b> Eine Bedingung zählt weiter, auch wenn sie
+  inzwischen wieder falsch ist — gemeint ist „das Setup ist passiert, dann kam der Auslöser“,
+  nicht „alles gilt gleichzeitig“. Bei MDT trug am 3. Juni die EWO-Kreuzung vom 28. Mai, obwohl
+  sie an dem Tag selbst nicht mehr galt. Je größer das Fenster, desto schwächer die Aussage:
+  über die Beispielformel gemessen 0 Treffer bei 1 Bar, 29 bei 3, 113 bei 5, 613 bei 10 und
+  2180 bei 20.</li>
+<li><b>Bars sind Handelstage mit echter Abdeckung.</b> Wochenenden stehen mit 11 bis 36 Zeilen
+  in der Tabelle (Krypto und Devisen handeln durch) und zählen nicht mit — sonst verschenkte
+  ein Fenster von 5 Bars zwei Plätze ans Wochenende.</li>
+<li><b>Der jüngste Tag ist oft unvollständig.</b> Läuft der Simulationslauf noch, stehen für
+  heute nur ein paar hundert Ticker in der Datenbank. Die Seite nimmt deshalb je Ticker die
+  jüngste Zeile aus den letzten zehn Tagen, nicht den jüngsten Tag insgesamt.</li>
+<li><b>ISIN-Filter vorsichtig einsetzen.</b> Nur rund 70 % der Ticker haben eine hinterlegte
+  ISIN; fehlt sie, heißt das meist „noch nicht aufgelöst“ und nicht „nicht handelbar“.</li>
+<li><b>Ein Lauf kostet Zeit</b> (typisch 25–40 Sekunden), fast ausschließlich im
+  Relativstärke-Schritt und im Signalpfad. Das Ergebnis bleibt in der Sitzung stehen, bis
+  eine Einstellung geändert wird — Sortieren und Auswählen in der Tabelle rechnet nichts neu.</li>
+<li><b>Ein Vorfilter auf Schwäche und der Sektorvergleich widersprechen sich.</b> Wer mit
+  <code>close &lt; sup_support</code> gezielt Rücksetzer sucht, findet Werte, die gerade
+  <i>hinter</i> ihrem Sektor liegen — der Schritt „Schlägt den eigenen Sektor“ räumt sie dann
+  restlos ab. Für solche Filter den Schritt abschalten.</li>
+<li><b>Leeres Ergebnis?</b> Meist ist die Sektorschwelle zu hoch (in einem schwachen Markt
+  qualifiziert sich kein Sektor) oder der Vorfilter zu eng. Der Trichter zeigt, welcher
+  Schritt zugeschlagen hat.</li>
+</ul>
+
+</body>
+</html>

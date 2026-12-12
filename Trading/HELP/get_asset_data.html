@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>get_asset_data.py – Hilfe</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code,pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6px 10px;font-family:'Consolas','Courier New',monospace;font-size:.87em;display:block;margin:6px 0;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h1>Datenabruf <small style="font-size:.6em;color:#888">get_asset_data.py</small></h1>
+
+<p>Lädt historische OHLCV-Kursdaten (Open, High, Low, Close, Volume) von der Datenquelle herunter und speichert sie lokal in SQLite-Datenbanken je Ticker (<code>yf_{TICKER}.db</code>).</p>
+
+<h2>Aufruf</h2>
+<pre>python get_asset_data.py [interval:period] [Filter]</pre>
+
+<h2>Intervall / Zeitraum</h2>
+<table>
+<tr><th>Beispiel</th><th>Bedeutung</th></tr>
+<tr><td><code>1d:1y</code></td><td>Tages-Kerzen, letztes Jahr</td></tr>
+<tr><td><code>1h:6mo</code></td><td>Stunden-Kerzen, letzte 6 Monate</td></tr>
+<tr><td><code>5m:2d</code></td><td>5-Minuten-Kerzen, letzte 2 Tage</td></tr>
+<tr><td><code>1wk:5y</code></td><td>Wochen-Kerzen, letzte 5 Jahre</td></tr>
+</table>
+<p>Mehrere Kombinationen gleichzeitig möglich: <code>python get_asset_data.py 1d:1y 1h:6mo</code></p>
+
+<h2>Filter-Parameter (Ticker-Auswahl)</h2>
+<p>Ohne Filter wird die Ticker-Liste aus <code>All_Assets.xlsx</code> importiert (neue Gruppen und Verknüpfungen werden dabei angelegt) und anschließend heruntergeladen.</p>
+<table>
+<tr><th>Parameter</th><th>Wirkung</th></tr>
+<tr><td><code>/index_member</code></td><td>Nur Mitglieder echter Börsen-Indizes. Das sind genau die Gruppen, deren Name mit <code>^</code> beginnt (<code>^GDAXI</code>, <code>^MDAXI</code>, <code>^SPX</code>, …). Kategorie-Gruppen werden hier <b>nicht</b> mitgenommen.</td></tr>
+<tr><td><code>/group:ETP</code></td><td>Nur Mitglieder der genannten Gruppe(n) aus der <code>indices</code>-Tabelle. Mehrere kommagetrennt: <code>/group:METALS,COMMODITIES</code>. Groß-/Kleinschreibung egal. So werden ETP, CRYPTO, CURRENCIES usw. gezielt in eigenen Läufen abgerufen.</td></tr>
+<tr><td><code>/inverse</code></td><td>Nur Ticker, die <b>keiner</b> Gruppe zugeordnet sind (Einzeltitel ohne Index-/Gruppen-Verknüpfung).</td></tr>
+<tr><td><code>/tickers:A,B,C</code></td><td>Nur die genannten Titel, z.B. <code>/tickers:AAPL,MSFT</code>.</td></tr>
+<tr><td><code>/loaded</code></td><td>Nur Titel, für die es schon eine lokale Kursdatenbank gibt. Passend für ein kleines Depot: einmal mit <code>/tickers:</code> laden, danach täglich <code>1d:1mo /loaded</code>.</td></tr>
+<tr><td><code>/all</code></td><td>Alle bekannten Ticker (jede Gruppe + ungruppierte).</td></tr>
+<tr><td><code>/index</code></td><td>Nur die Nicht-Aktien-Gruppen (INDEX, COMMODITIES, METALS, CURRENCIES, CRYPTO) plus Währungspaare (<code>…=X</code>).</td></tr>
+</table>
+
+<h2>Parallele Downloads</h2>
+<table>
+<tr><th>Parameter</th><th>Wirkung</th></tr>
+<tr><td><code>/worker:N</code></td><td>N parallele Download-Threads (Default 1 = sequenziell). Empfehlung 2–4 – mehr reizt das Rate-Limit der Datenquelle (HTTP&nbsp;429). Jeder Ticker schreibt in seine eigene <code>yf_{TICKER}.db</code>, daher kollisionsfrei.</td></tr>
+<tr><td><code>/batch:N</code></td><td>Ticker je Sammelanfrage (Default 50). Statt einer Anfrage je Ticker und Intervall geht eine Anfrage je Gruppe und Intervall raus; die festen Pausen zwischen Einzelanfragen entfallen. Ticker, die in der Antwort fehlen, werden danach einzeln geladen (wie bisher, mit Pausen). Antwortet eine ganze Gruppe nicht, wird einmal nach 20&nbsp;s wiederholt. <code>/batch:1</code> = alter Einzelpfad. Gilt nur für Datenquellen mit Sammelabruf; FMP/EODHD laden immer einzeln. Gemessen 60 Ticker: <code>60m:2d 1d:1mo</code> 228&nbsp;s &rarr; 18&nbsp;s, <code>1m:2d</code> 171&nbsp;s &rarr; 25&nbsp;s, gespeicherte Kurse identisch.</td></tr>
+</table>
+
+<h2>Gespeicherte Tabellen je Datenbank</h2>
+<ul>
+  <li><code>min_data</code> – Minuten-/Intraday-Kerzen</li>
+  <li><code>h60_data</code> – Stunden-Kerzen</li>
+  <li><code>day_data</code> – Tages-Kerzen</li>
+  <li><code>week_data</code> – Wochen-Kerzen</li>
+  <li><code>month_data</code> – Monats-Kerzen</li>
+</ul>
+
+<div class="info">Bereits vorhandene Daten werden inkrementell aktualisiert – nur neue Kerzen werden heruntergeladen. Bestehende Einträge bleiben erhalten.</div>
+
+<h2>Pipeline – nach dem Import sichtbar machen</h2>
+<p>Dieses Skript befüllt nur <code>yf_tickers.db</code> (Gruppen/Ticker) und die Kurs-DBs <code>yf_{TICKER}.db</code>. Damit neu importierte Assets in der App vollständig nutzbar werden, sind weitere Schritte nötig:</p>
+<table>
+<tr><th>#</th><th>Skript</th><th>Befüllt</th><th>Macht sichtbar</th></tr>
+<tr><td>1</td><td><code>get_asset_data.py</code> (dieses Skript)</td><td><code>yf_tickers.db</code>, <code>yf_{TICKER}.db</code></td><td>Markt im „Select by market" + Kursdaten</td></tr>
+<tr><td>2</td><td><code>get_asset_info.py /group:NAME</code></td><td><code>asset_info.db</code></td><td><b>„Select company"-Dropdown + Volltextsuche</b></td></tr>
+<tr><td>3</td><td><code>asset_perf2.py /group:NAME</code> oder <code>/all /group:NAME</code></td><td><code>asset_simulation_.db</code> (Jahres-DB) oder <code>asset_simulation_{name}.db</code> (eigene DB)</td><td>Indikator-Overlays, Buy/Sell-Signale, Kennzahlen</td></tr>
+</table>
+<p>Beispiel für eine neue Gruppe (z.B. ETP), Schritt für Schritt:</p>
+<pre>python get_asset_data.py 1d:1y /group:ETP /worker:3
+python get_asset_info.py /group:ETP /worker:4
+python asset_perf2.py /all /group:ETP /worker:2</pre>
+<p><b>Hinweis:</b> <code>/all /group:ETP</code> schreibt in die eigene Datenbank <code>asset_simulation_etp.db</code> (separates Universum, sichtbar unter <i>→ ETP Assets</i>). Ohne <code>/all</code> würde in die jahresbasierte <code>asset_simulation_.db</code> geschrieben.</p>
+</body>
+</html>

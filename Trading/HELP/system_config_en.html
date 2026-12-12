@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Settings – Help</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+h3{color:#444;font-size:.95em;margin:10px 0 4px}
+code,pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:4px 8px;font-family:'Consolas','Courier New',monospace;font-size:.87em;display:inline;white-space:pre-wrap}
+pre{display:block;margin:6px 0;padding:6px 10px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fff8e1;border-left:4px solid #fbbc04;padding:7px 11px;margin:8px 0;font-size:.9em}
+ul,ol{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+</style>
+</head>
+<body>
+<h1>⚙ Settings <small style="font-size:.6em;color:#888">system_config.py</small></h1>
+
+<p>The settings dialog opens via the gear icon <b>⚙</b> at the top right of the header and is organized into tabs.
+All values are stored per user in <code>config.db</code> and loaded automatically on the next app start.
+The <b>Admin</b> tab is only shown to admin users.</p>
+
+<h2>General</h2>
+<table>
+<tr><th style="width:30%">Setting</th><th>Description</th><th style="width:20%">Possible values</th></tr>
+<tr>
+  <td><b>Language</b></td>
+  <td>App language. Takes effect immediately on all labels, tabs and help texts.</td>
+  <td><code>de</code> · <code>en</code></td>
+</tr>
+<tr>
+  <td><b>Currency</b></td>
+  <td>System currency for portfolio values, profit calculations and displays (e.g. on the banner page and the strategies). Must be a valid ISO 4217 code.</td>
+  <td><code>EUR</code> · <code>USD</code> · …</td>
+</tr>
+<tr>
+  <td><b>Trading costs in %</b></td>
+  <td>Percentage surcharge per trade (entry + exit) deducted in the profit calculation. Typically 0.1–1.0 %.</td>
+  <td><code>0.6</code></td>
+</tr>
+<tr>
+  <td><b>Default ticker (start view)</b></td>
+  <td>Ticker preselected when the Asset Viewer opens without an explicit symbol.</td>
+  <td><code>^GDAXI</code> · <code>AAPL</code> · …</td>
+</tr>
+<tr>
+  <td><b>Default chart interval / period</b></td>
+  <td>Candle time frame and displayed range preset when the Asset Viewer is first loaded. The choice above the chart (quick pick or the <b>…</b> button) is also saved per user and replaces this value.</td>
+  <td>Interval: <code>1m</code> · <code>5m</code> · <code>15m</code> · <code>30m</code> · <code>1h</code> · <code>4h</code> · <code>1d</code> · <code>3d</code> · <code>1wk</code> · <code>2wk</code> · <code>1mo</code> · <code>2mo</code><br>Period: <code>1d</code> · <code>2d</code> · <code>1wk</code> … <code>1mo</code> · <code>3mo</code> · <code>6mo</code> · <code>1y</code> · <code>2y</code> · <code>3y</code> · <code>10y</code> · <code>20y</code> · <code>50y</code></td>
+</tr>
+<tr>
+  <td><b>Start page</b></td>
+  <td>Page shown on a fresh app load without an explicit route (e.g. after login). Mobile devices always open the Asset Viewer regardless of this setting.</td>
+  <td>Dashboard · Asset Viewer · Asset summary · Performance · Own transactions · Market overview · Market map · Sector rotation · Fear &amp; Greed · Edge Scores · Global Rotation · Asset search · 4PS · Candidates · Risk profile · Sector comparison · Briefing</td>
+</tr>
+<tr>
+  <td><b>Logo</b> <small style="color:#888">logo_mode</small></td>
+  <td><i>Watermark</i>: faint and fixed in the centre behind the main area. <i>Header</i>: small, top left above every page, below the menu. Watermark size and opacity have their own fields (% of window height, 4–10&nbsp;% opacity is typical).</td>
+  <td>Watermark · Header · Watermark and header · No logo</td>
+</tr>
+<tr>
+  <td><b>Full-page loading overlay</b> <small style="color:#888">loading_overlay</small></td>
+  <td><code>True</code>: while a page computes, a darkened overlay with a large spinner covers the window. <code>False</code>: only the small spinner where something is loading.</td>
+  <td><code>True</code> · <code>False</code></td>
+</tr>
+<tr>
+  <td><b>Default time zone</b></td>
+  <td>Time zone for displaying price data and signals. Stored data stays UTC-neutral — conversion only happens in the presentation.</td>
+  <td><code>Europe/Berlin</code> · <code>America/New_York</code> · …</td>
+</tr>
+<tr>
+  <td><b>Monitored assets</b></td>
+  <td>Comma-separated ticker list for the live ticker and push notifications (Pushover).</td>
+  <td><code>AAPL, ^GDAXI, TSLA</code></td>
+</tr>
+</table>
+
+<h2>Charts &amp; Indicators</h2>
+<p>These values define what is preset when the Asset Viewer is first loaded. They can be overridden per session at any time via the selectors at the top of the chart.</p>
+<table>
+<tr><th style="width:30%">Setting</th><th>Description</th><th style="width:20%">Possible values</th></tr>
+<tr>
+  <td><b>Default overlay</b></td>
+  <td>Comma-separated list of indicator short names placed on the price on first load.</td>
+  <td><code>heikin, sup, bos</code> · <code>candle, gan</code> · …</td>
+</tr>
+<tr>
+  <td><b>Default oscillator</b></td>
+  <td>Comma-separated list of indicators shown as sub-charts on first load.</td>
+  <td><code>ewo, adx, macd</code> · …</td>
+</tr>
+<tr>
+  <td><b>Show details tab</b></td>
+  <td>Shows an additional "Details" tab with extended metrics on the main page. Helpful for detailed analysis, but a wide screen is recommended.</td>
+  <td><code>True</code> · <code>False</code></td>
+</tr>
+<tr>
+  <td><b>Show Pine Script export</b></td>
+  <td>Shows the button below the chart to export the current indicator configuration as Pine Script v5 (TradingView).</td>
+  <td><code>True</code> · <code>False</code></td>
+</tr>
+<tr>
+  <td><b>Show regime / market-stress banner</b> <small style="color:#888">show_regime</small></td>
+  <td>Shows the early-warning banner about the market breadth of the associated index below the chart in the Asset Viewer (bull/bear/sideways change + divergence). <b>Off</b> by default, because the initial computation of large indices (e.g. ^RUT with ~1900 members) takes time; the result is then cached per day (see <code>warm_market_stress.py</code>).</td>
+  <td><code>True</code> · <code>False</code> (default <code>False</code>)</td>
+</tr>
+<tr>
+  <td><b>Mark non-trading times in bands</b> <small style="color:#888">mark_nontrading_times</small></td>
+  <td><code>True</code>: filled bands (Bollinger, Heikin EMA, G-FRAMA, DEMA, Ichimoku) break over weekends/bank holidays — the gaps mark non-trading times. <code>False</code>: continuous fill (smoother); for assets that trade on otherwise-closed days (e.g. futures) the fill can be imprecise at transitions.</td>
+  <td><code>True</code> · <code>False</code></td>
+</tr>
+<tr>
+  <td><b>Timeframe in the Rotation tab</b> <small style="color:#888">rotation_freq</small></td>
+  <td>Which timeframe is preselected in the Asset Viewer's "Rotation" tab. <code>Day</code> reacts quickly and is noisier, <code>Week</code> smooths and shows the big rotation. You can switch in the tab at any time; a changed default applies immediately.</td>
+  <td><code>Day</code> (default) · <code>Week</code></td>
+</tr>
+<tr>
+  <td><b>Extended hours in the chart</b> <small style="color:#888">chart_extended_hours</small></td>
+  <td>Off: regular session only (detected via volume; otherwise US assets show 16 instead of 6.5 hours a day, with bad prints from after-hours). On: every available bar. No effect on series without volume (indices).</td>
+  <td><code>False</code> (default) · <code>True</code></td>
+</tr>
+<tr>
+  <td><b>Initial chart zoom</b> <small style="color:#888">chart_zoom_factor</small></td>
+  <td>How much history is visible on opening: trend length (21) × factor candles from the right edge. Zooming out in the chart stays possible at any time.</td>
+  <td><code>4</code> (default)</td>
+</tr>
+</table>
+
+<h2>Strategies &amp; Trading</h2>
+<h3>Strategy configuration</h3>
+<table>
+<tr><th style="width:30%">Setting</th><th>Description</th></tr>
+<tr>
+  <td><b>Transactions</b></td>
+  <td>JSON configuration of the trading strategies. Outer keys = strategy name, inner keys = index name, value = maximum number of simultaneous positions in that index.<br>
+  Read by the banner page, Multi-Strategies and the trading agent.</td>
+</tr>
+</table>
+<p>Example transaction JSON:</p>
+<pre>{"Value Trend Strategy": {"^GDAXI": 3, "^SPX": 3}, "Support Strategy": {"^GDAXI": 2}}</pre>
+
+<h3>Buy and sell conditions</h3>
+<p>These expressions control which candles are marked as a buy or sell signal in the performance simulation (<code>asset_perf2.py</code>) and in the Asset Viewer.</p>
+<table>
+<tr><th style="width:30%">Setting</th><th>Description</th></tr>
+<tr>
+  <td><b>Buy condition</b></td>
+  <td>Python-like boolean expression over DataFrame columns. Every candle for which the expression is <code>True</code> is marked as a buy signal (green ▲ in the chart).</td>
+</tr>
+<tr>
+  <td><b>Sell condition</b></td>
+  <td>Analogous expression for the sell signal (red ▼ in the chart).</td>
+</tr>
+</table>
+<p>Available columns correspond to the computed indicators, e.g.:</p>
+<pre>(ha_close > ha_open) &amp; (Close > ha_ema_high) &amp; (macd > macd_signal) &amp; (rsi > 50) &amp; (markov_regime &lt; 2)</pre>
+<div class="warn">Only use column names that are actually computed for the chosen interval/period. Unknown columns lead to a silent error (no signal).</div>
+
+<h3>Other</h3>
+<table>
+<tr><th style="width:30%">Setting</th><th>Description</th></tr>
+<tr>
+  <td><b>Signal window (bars)</b> <small style="color:#888">signal_window</small></td>
+  <td>For multi-line buy/sell formulas (one condition per line): 1 = all lines on the same bar; larger = each line may have been met within that many bars. Affects the chart and the Strategy Finder; Multi Strategies overrides it per index via the <code>signal_window</code> field.</td>
+</tr>
+<tr>
+  <td><b>Strategy Finder</b> <small style="color:#888">sf_builder</small></td>
+  <td><i>Building blocks</i> (default): save, load and describe strategies, random comparison runs. <i>Classic</i>: the previous left column without these parts. With formula / column / formula both compute the same.</td>
+</tr>
+<tr>
+  <td><b>Tradable only (ISIN required)</b> <small style="color:#888">require_isin</small></td>
+  <td>Restricts the selection in Strategy Finder and Multi-Transactions to names with a valid ISIN (an approximation for "tradable at the broker"). Only sensible after a full <code>backfill_isin.py</code> run, otherwise names that are merely not yet resolved get filtered out too. Overridable per strategy/index via the <code>require_isin</code> field in the transaction JSON.</td>
+</tr>
+<tr>
+  <td><b>Trailing stop enabled</b> <small style="color:#888">trailing_stop_enabled</small></td>
+  <td>Enables the trailing-stop logic for live/paper trading positions opened by the trading agent.</td>
+</tr>
+<tr>
+  <td><b>Hard stop-loss (%) for Multi Strategies</b> <small style="color:#888">stop_loss_pct</small></td>
+  <td>Global hard stop-loss for the Multi Strategies backtest: sells an asset once its <b>daily low</b> falls this percentage below the entry price (0 = off, e.g. 10 = sell at −10%). Filled at the stop level, or at the open on a gap-down. Fixed at the buy price (does NOT move up with the price, unlike the trailing stop). Covers positions that would otherwise never get a sell signal. Overridable per strategy/index via a <code>stop_loss</code> field in the transactions JSON. The same value is used by the paper/live position guard (see below).</td>
+</tr>
+<tr>
+  <td><b>Position guard (paper/live trading)</b> <small style="color:#888">paper_position_guard</small></td>
+  <td>Protects open broker positions <b>regardless of whether the strategy that opened them still exists</b> — closes the gap where positions of a deleted/disabled strategy never get a sell signal again. Uses the global <code>stop_loss_pct</code> value. Four modes:
+    <ul>
+      <li><b>No action</b> (default): no intervention — only the existing ATR buy-stop and the strategies' sell conditions.</li>
+      <li><b>Hard %-stop</b>: on buy, a stop at <code>entry × (1 − %/100)</code> is attached as a <b>GTC broker order</b> (instead of ATR) → the broker holds the stop, so it fires even if the strategy is later deleted or the app is down. Additionally, every agent run checks all existing positions against the same threshold (sell net).</li>
+      <li><b>Close orphaned positions</b>: positions whose <i>named</i> strategy is no longer enabled are liquidated (external/imported and manual "quick" positions are left untouched).</li>
+      <li><b>Hard %-stop + orphan close</b>: both combined.</li>
+    </ul>
+    The buy-stop is broker-side (works even without a running agent); the sell net and orphan close require a running agent cycle. In paper mode (dry-run) nothing is actually closed.</td>
+</tr>
+</table>
+
+<h2>Admin (admin users only)</h2>
+
+<h3>Data provider</h3>
+<table>
+<tr><th style="width:30%">Setting</th><th>Description</th></tr>
+<tr>
+  <td><b>Data provider</b></td>
+  <td>Source for price data: <b>FMP</b> (Financial Modeling Prep, default, your own account with an API key in the KSP entry <code>fmp</code>), <b>EODHD</b> (API key in the KSP entry <code>eodhd</code>). Per provider with key status, ticker override mapping and a connection test (🔌).</td>
+</tr>
+<tr>
+  <td><b>AI models</b></td>
+  <td>Model lists per AI provider (Claude, Gemini, Groq, GitHub Models, Ollama), comma-separated; the first is primary, the rest are fallbacks on rate limits. Leave empty = built-in defaults.</td>
+</tr>
+</table>
+
+<h3>Logging</h3>
+<table>
+<tr><th style="width:30%">Setting</th><th>Description</th></tr>
+<tr>
+  <td><b>Logging</b></td>
+  <td>Enables output of debug messages to the console and log file.</td>
+</tr>
+<tr>
+  <td><b>Log file name</b></td>
+  <td>Path/name of the log file, relative to the app directory. Default: <code>logfile.txt</code>.</td>
+</tr>
+<tr>
+  <td><b>Log level</b></td>
+  <td>Minimum severity for logged messages: <code>DEBUG</code> &gt; <code>INFO</code> &gt; <code>WARNING</code> &gt; <code>ERROR</code> &gt; <code>CRITICAL</code>.</td>
+</tr>
+</table>
+<p>The Admin panel's <b>Log viewer</b> (System tab) reads directly from whichever file handler is attached here — enable logging first if you want to inspect log output there.</p>
+
+<h3>Advanced / Performance</h3>
+<table>
+<tr><th style="width:30%">Setting</th><th>Description</th></tr>
+<tr>
+  <td><b>S/R scaling</b></td>
+  <td>Scaling factor for support/resistance calculations. Higher values produce wider S/R zones; default value 100.</td>
+</tr>
+</table>
+
+<div class="info">All changes are only written permanently to <code>config.db</code> after clicking <b>Save</b>. A reload without saving discards the inputs.</div>
+</body>
+</html>

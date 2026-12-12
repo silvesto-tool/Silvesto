@@ -1,0 +1,29 @@
+# Example Apache reverse proxy for a Streamlit app on localhost:8080.
+# Replace example.com and the certificate paths with your own values.
+# Needs mod_proxy, mod_proxy_http, mod_proxy_wstunnel, mod_rewrite and mod_ssl.
+
+<VirtualHost *:80>
+    ServerName example.com
+    RewriteEngine on
+    # Redirect everything to HTTPS:
+    RewriteCond %{SERVER_NAME} =example.com
+    RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName example.com
+    RewriteEngine On
+
+    # Streamlit talks over a websocket (/_stcore/stream)
+    RewriteCond %{HTTP:Upgrade} =websocket
+    RewriteRule ^/(.*) ws://localhost:8080/$1 [P]
+    RewriteCond %{HTTP:Upgrade} !=websocket
+    RewriteRule ^/(.*) http://localhost:8080/$1 [P]
+    ProxyPass / http://localhost:8080/
+    ProxyPassReverse / http://localhost:8080/
+
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/certs/example.com.crt
+    SSLCertificateKeyFile /etc/ssl/private/example.com.key
+    SSLProtocol all -SSLv2 -SSLv3 -TLSv1 -TLSv1.1
+</VirtualHost>

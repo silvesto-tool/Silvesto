@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Fear &amp; Greed Index – Hilfe</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fef7e0;border-left:4px solid #f9ab00;padding:7px 11px;margin:8px 0;font-size:.9em}
+h3{color:#174ea6;font-size:.97em;margin:11px 0 3px}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f1f3f4;padding:1px 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<h1>Fear &amp; Greed Index <small style="font-size:.6em;color:#888">fear_greed_page.py</small></h1>
+
+<p>Der <b>Fear &amp; Greed Index</b> verdichtet sieben Marktsignale zu <b>einem Wert von
+0 bis 100</b>. Er misst nicht die Kursrichtung, sondern die <b>Stimmung</b> dahinter:
+<b>0 = extreme Angst</b> (panisches Verkaufen, günstige Bewertungen), <b>100 = extreme
+Gier</b> (Sorglosigkeit, überkaufte Märkte). Als kontrarischer Kompass gedacht –
+extreme Werte markieren oft Wendepunkte.</p>
+
+<table>
+<tr><th>Bereich</th><th>Einordnung</th></tr>
+<tr><td>0–24</td><td>Extreme Angst</td></tr>
+<tr><td>25–44</td><td>Angst</td></tr>
+<tr><td>45–55</td><td>Neutral</td></tr>
+<tr><td>56–75</td><td>Gier</td></tr>
+<tr><td>76–100</td><td>Extreme Gier</td></tr>
+</table>
+
+<h2>Die sieben Komponenten &amp; ihre Quellen</h2>
+<table>
+<tr><th>Komponente</th><th>Was sie misst</th><th>Datenquelle</th></tr>
+<tr><td><b>Momentum</b></td><td>Index über/unter seinem SMA125 – normiert an der eigenen
+  Historie. Weit über dem Schnitt = Gier.</td><td><code>yf_&lt;Index&gt;</code> (Tages-Close)</td></tr>
+<tr><td><b>Marktbreite</b></td><td>Mittel aus % der Mitglieder über SMA200, % mit RSI&nbsp;&gt;&nbsp;50
+  und dem Bullen-Anteil (Markov-Regime). Breite Beteiligung = Gier.</td><td><code>asset_simulation</code>
+  (alle Indexmitglieder)</td></tr>
+<tr><td><b>52-Wochen-Stärke</b></td><td>Netto neue 52-Wochen-Hochs minus Tiefs
+  (perzentil-normiert gegen die eigene Mehrjahres-Historie).</td>
+  <td><code>asset_simulation</code> (<code>lyHigh</code>/<code>lyLow</code>)</td></tr>
+<tr><td><b>Volatilität</b></td><td>VIX relativ zu seiner 1-Jahres-Spanne. Hoher VIX = Angst
+  (invertiert).</td><td><code>yf_^VIX</code></td></tr>
+<tr><td><b>Terminstruktur</b></td><td>VIX gegen VIX3M. Kippt die Kurve in Backwardation
+  (kurzfristig teurer als 3M), steigt die Angst. <b>Ersetzt die klassische Put/Call-Ratio</b>,
+  die über die Datenquelle nicht verfügbar ist.</td><td><code>yf_^VIX</code>, <code>yf_^VIX3M</code></td></tr>
+<tr><td><b>Safe-Haven</b></td><td>60-Tage-Rendite des Index minus TLT (Staatsanleihen).
+  Schlagen Aktien die Anleihen = Gier.</td><td><code>yf_&lt;Index&gt;</code>, <code>yf_TLT</code></td></tr>
+<tr><td><b>Junk-Bond-Nachfrage</b></td><td>60-Tage-Rendite HYG (High-Yield) minus LQD
+  (Investment-Grade). Enge Credit-Spreads = Risikofreude.</td><td><code>yf_HYG</code>, <code>yf_LQD</code></td></tr>
+</table>
+
+<h2>Wie der Wert entsteht</h2>
+<ul>
+  <li><b>Jede</b> Komponente wird gegen ihre <b>eigene Mehrjahres-Historie</b> normiert
+      (Perzentil bzw. z-Score → 0–100). Wichtig bei der Marktbreite: 71 % über SMA200
+      klingen nach Gier, sind im Bullenmarkt aber normal – erst der Vergleich mit der
+      Historie (inkl. der Bärenmärkte 2020/2022, ~6,5 Jahre) macht daraus ein
+      Stimmungssignal (z. B. 71 % → 68. Perzentil → 68 Punkte).</li>
+  <li>Die Breadth-Historie stammt aus den Jahres-DBs <code>asset_simulation_{JAHR}.db</code>
+      (2020–Vorjahr) plus dem laufenden Jahr aus <code>_all.db</code> – Letzteres allein
+      enthält nur das aktuelle Jahr und würde jeden Aufwärtsmarkt als „Gier" lesen.</li>
+  <li>Der Gesamtwert ist der <b>gleichgewichtete Mittelwert</b> aller verfügbaren
+      Komponenten. Fehlt eine Reihe, wird über die restlichen gemittelt.</li>
+</ul>
+
+<h2>Bedienung</h2>
+<ul>
+  <li><b>Index-Auswahl:</b> die Marktbreite wird für den gewählten Index lokal gerechnet
+      (^SPX, ^GDAXI, ^FTSE, …).</li>
+  <li><b>Gauge:</b> der Gesamtwert mit Farbverlauf Angst&nbsp;→&nbsp;Gier.</li>
+  <li><b>Komponenten-Balken:</b> jeder Teilwert mit Kurz-Begründung (z. B. „VIX 18,2
+      (64. Perzentil)").</li>
+  <li><b>🔄 Aktualisieren:</b> erzwingt eine Neuberechnung (sonst tagesaktuell gecacht).</li>
+</ul>
+
+<h2>Wie die Komponenten funktionieren</h2>
+
+<p>Die sieben Bausteine messen sehr verschiedene Dinge; erst die gemeinsame
+Normierung macht sie addierbar. <b>Jede Komponente wird gegen ihre eigene
+Mehrjahres-Historie in einen Perzentilrang 0–100 übersetzt</b> — nicht gegen eine
+feste Skala. „VIX 18" ist für sich genommen bedeutungslos; entscheidend ist, wo 18
+in der Verteilung der letzten Jahre liegt. Dadurch bleibt der Index über
+Marktphasen hinweg vergleichbar.</p>
+
+<table>
+<tr><th>Baustein</th><th>Was gemessen wird</th><th>Was ein hoher Wert bedeutet</th></tr>
+<tr><td><b>Momentum</b></td>
+    <td>Abstand des Index zu seinem SMA125</td>
+    <td>Kurs deutlich über dem Halbjahresschnitt — Trendstärke, aber auch
+        Überdehnung</td></tr>
+<tr><td><b>Marktbreite</b></td>
+    <td>Anteil der Indexmitglieder über SMA200, mit RSI&nbsp;&gt;&nbsp;50 und im
+        Bullen-Regime</td>
+    <td>Der Anstieg wird breit getragen, nicht nur von wenigen Schwergewichten</td></tr>
+<tr><td><b>52-Wochen-Stärke</b></td>
+    <td>Neue 52-Wochen-Hochs minus Tiefs</td>
+    <td>Viele Titel markieren Jahreshochs — spätzyklisches Gier-Signal</td></tr>
+<tr><td><b>Volatilität</b></td>
+    <td>VIX in seiner eigenen 1-Jahres-Spanne</td>
+    <td><b>Invertiert:</b> niedriger VIX = hoher Wert = Sorglosigkeit</td></tr>
+<tr><td><b>Terminstruktur</b></td>
+    <td>VIX gegen VIX3M</td>
+    <td>Normale Contango-Kurve = ruhig. Backwardation (VIX&nbsp;&gt;&nbsp;VIX3M)
+        = akute Angst, der Wert bricht ein</td></tr>
+<tr><td><b>Safe Haven</b></td>
+    <td>60-Tage-Rendite Aktien minus Staatsanleihen (TLT)</td>
+    <td>Aktien schlagen Anleihen deutlich — Risikobereitschaft</td></tr>
+<tr><td><b>Junk-Bond-Nachfrage</b></td>
+    <td>60-Tage-Rendite HYG minus LQD</td>
+    <td>Hochzins schlägt Investment-Grade — Anleger werden für Kreditrisiko
+        bezahlt und nehmen es</td></tr>
+</table>
+
+<h2>Wie der Gesamtwert zustande kommt</h2>
+<p>Der Index ist der <b>gleichgewichtete Mittelwert der verfügbaren</b> Komponenten.
+Fehlt eine Reihe (z. B. weil VIX3M für einen Index nicht sinnvoll ist), wird sie
+weggelassen statt mit 0 gewertet — die Zahl unter dem Gauge nennt deshalb, wie
+viele Bausteine eingeflossen sind. Weniger Bausteine heißt nicht „falsch", aber
+schmaler abgestützt.</p>
+
+<h2>Wie man ihn liest</h2>
+<ul>
+  <li><b>Extreme sind Kontraindikatoren.</b> Große Gier tritt gehäuft an Hochs auf,
+      große Angst an Tiefs. Der Index ist ein Stimmungsmaß, kein Trendfolger —
+      er sagt nicht „kaufen", sondern „die Stimmung ist einseitig".</li>
+  <li><b>Die Richtung schlägt den Stand.</b> Ein Fall von 80 auf 60 ist ein anderes
+      Signal als ein Anstieg von 40 auf 60, obwohl beide bei 60 enden. Deshalb
+      steht neben dem Wert die Veränderung über rund 30 Tage.</li>
+  <li><b>Mittlere Werte sagen wenig.</b> Zwischen etwa 45 und 55 ist die Aussage
+      schwach; dort lohnt der Blick auf die Einzelbalken mehr als auf die Summe.</li>
+  <li><b>Divergenzen sind das Interessanteste.</b> Steigender Kurs bei fallender
+      Marktbreite heißt: der Anstieg wird von immer weniger Titeln getragen.</li>
+</ul>
+
+<h2>Grenzen</h2>
+<ul>
+  <li>Die Makro-Reihen (VIX, TLT, HYG, LQD) sind <b>US-Daten</b>. Bei einem
+      DAX- oder Nikkei-Index ist nur die Marktbreite lokal, der Rest bleibt eine
+      globale Risikoaussage.</li>
+  <li>Die Perzentil-Normierung braucht Historie. Kurz nach dem Anlegen eines
+      Index sind die Werte instabil.</li>
+  <li>Der Index kann <b>lange</b> im Extrem verharren. „Extreme Gier" ist ein
+      Zustand, kein Zeitpunkt — als alleiniger Auslöser ist er untauglich.</li>
+</ul>
+
+<div class="info">Die <b>Marktbreite</b> ist je Index lokal; die <b>Makro-Reihen</b>
+(VIX, Anleihen, Credit) sind US-/global geprägt und dienen als Risiko-Hintergrund –
+auch bei einem europäischen oder asiatischen Index.</div>
+
+<div class="warn">Der Index ist ein <b>Stimmungsindikator, kein Kauf- oder Verkaufssignal</b>.
+Ist eine Makro-Reihe (z. B. VIX3M) nicht tagesaktuell geladen, verwendet der Index den
+letzten verfügbaren Stand – ein Routine-Datenabruf hält ihn frisch.</div>
+
+</body>
+</html>

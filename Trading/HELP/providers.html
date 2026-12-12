@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Datenquellen – Hilfe</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+h3{color:#444;font-size:.97em;margin:10px 0 4px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em;border-radius:0 4px 4px 0}
+.warn{background:#fff8e1;border-left:4px solid #fbbc04;padding:7px 11px;margin:8px 0;font-size:.9em;border-radius:0 4px 4px 0}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:2px 6px;font-family:monospace;font-size:.87em}
+.alert{background:#fdecea;border-left:5px solid #d93025;padding:9px 13px;margin:8px 0 14px;font-size:.95em;border-radius:0 4px 4px 0}
+</style>
+</head>
+<body>
+<h1>Datenquellen <small style="font-size:.6em;color:#888">tradinglib/providers/</small></h1>
+
+<div class="alert"><b>⚠️ Lizenz- und Nutzungsbedingungen beachten:</b> Für jeden Datenprovider (FMP, EODHD u.&nbsp;a.) gelten <b>dessen eigene Lizenz- und Nutzungsbedingungen</b> – z.&nbsp;B. zu automatisierten Abrufen, Speicherung und kommerzieller Nutzung. Bitte lies und beachte sie selbst: <a href="https://site.financialmodelingprep.com/terms-of-service" target="_blank" rel="noopener">FMP</a> · <a href="https://eodhd.com/financial-apis/terms-conditions" target="_blank" rel="noopener">EODHD</a>. Die vollständige Linkliste steht im Hilfe-Tab <b>⚖️ Rechtliches</b>.</div>
+
+
+<p>Alle Kurs- und OHLC-Daten laufen über eine austauschbare <b>Provider-Schicht</b>. Standardmäßig wird <b>Financial Modeling Prep (FMP)</b> verwendet; dafür ist ein <b>eigenes FMP-Konto mit API-Schlüssel</b> nötig (kostenloser Tarif verfügbar). Alternativ kann <b>EOD Historical Data (EODHD)</b> gewählt werden. Ohne Schlüssel lassen sich eigene Tageskurse als CSV-Dateien einbinden (Abschnitt „CSV-Dateien“).</p>
+
+<h2>Provider umschalten</h2>
+<p>Über den 🏵-Button (Konfiguration, nur für Admins sichtbar) → Abschnitt <b>Datenprovider</b>:</p>
+<ul>
+  <li><b>Aktiver Datenprovider:</b> <code>fmp</code> (Standard), <code>eodhd</code>, <code>csv</code> oder eine eigene Quelle</li>
+  <li>Die Auswahl gilt global für alle Module, die Kursdaten abrufen (<code>fetch_data.py</code>, <code>market_data.py</code>, <code>get_asset_data.py</code> …)</li>
+  <li>Fehlt bei <code>fmp</code>/<code>eodhd</code> der API-Schlüssel, nutzt die App die nächste verwendbare Quelle der Reihenfolge (keine Fehlermeldung, nur ein Log-Eintrag)</li>
+</ul>
+
+
+<h2>Financial Modeling Prep (FMP)</h2>
+<h3>Voraussetzung: API-Schlüssel</h3>
+<ul>
+  <li>Kostenlosen API-Key auf <code>financialmodelingprep.com</code> erstellen</li>
+  <li>Im Admin-Panel unter <b>API-Zugänge</b> einen KSP-Eintrag <code>fmp</code> anlegen, Passwort = API-Key</li>
+  <li>Im Konfigurationsdialog zeigt ein grüner Hinweis <i>„API-Schlüssel gefunden"</i> an, sobald der Eintrag erkannt wurde</li>
+  <li>Mit <b>🔌 Verbindung testen</b> lässt sich der Zugang sofort prüfen</li>
+</ul>
+
+<h3>Ticker-Kompatibilität</h3>
+<p>FMP verwendet teilweise andere Ticker-Symbole als Yahoo Finance. Die Umrechnung erfolgt automatisch:</p>
+<table>
+<tr><th>Wertpapierart</th><th>Yahoo-Symbol</th><th>FMP-Symbol</th></tr>
+<tr><td>US-Aktien</td><td><code>AAPL</code></td><td><code>AAPL</code> (identisch)</td></tr>
+<tr><td>Deutsche Aktien (Xetra)</td><td><code>SAP.DE</code></td><td><code>SAP.DE</code> (identisch, nicht im kostenlosen Tarif)</td></tr>
+<tr><td>Kryptowährungen</td><td><code>BTC-USD</code></td><td><code>BTCUSD</code></td></tr>
+<tr><td>Indizes</td><td><code>^GDAXI</code>, <code>^SPX</code>, <code>^TNX</code></td><td>identisch</td></tr>
+<tr><td>Sonstige Börsenplätze</td><td>—</td><td>meist identisch, sonst manuell überschreibbar</td></tr>
+</table>
+
+<h3>Manuelle Ticker-Überschreibungen</h3>
+<p>Passt die automatische Umrechnung für einen Ticker nicht, kann im Konfigurationsdialog eine individuelle Zuordnung <i>Yahoo-Ticker → FMP-Ticker</i> hinzugefügt werden. Die Liste wird unter <code>_app:fmp_ticker_overrides</code> in <code>config.db</code> gespeichert und ist über das ✕-Symbol wieder entfernbar.</p>
+
+<h3>Was der kostenlose Tarif liefert</h3>
+<ul>
+  <li><b>Enthalten:</b> Tageskurse für US-Aktien, Indizes und Devisen; Stammdaten (Profil, Kurs, Kennzahlen der letzten zwölf Monate); Gewinn-, Bilanz- und Cashflow-Rechnung (je bis zu 5 Jahre bzw. 5 Quartale); Gewinntermine, Dividenden, Splits, Analystenschätzungen zum Umsatz.</li>
+  <li><b>Nicht enthalten:</b> Werte außerhalb der USA (z.&nbsp;B. <code>SAP.DE</code>), Intraday-Kurse, ISIN-Suche, Nachrichten. Solche Anfragen beantwortet FMP mit „nicht im Tarif“; die App fragt dann für dieses Symbol bzw. diese Funktion bis zum nächsten Neustart nicht mehr nach. Für diese Werte eignet sich der CSV-Import (siehe unten).</li>
+</ul>
+<div class="warn"><b>Rate-Limits (kostenloser FMP-Tarif):</b> 250 Anfragen/Tag. Die Stammdaten eines Titels kosten rund 11 Anfragen (Profil, Kurs, Kennzahlen, drei Bilanzen, Quartale, Termine, Schätzungen), ein Kursabruf eine je Ticker und Intervall. Der kostenlose Tarif passt also zu einem kleinen Depot von etwa 20 Titeln. Für mehr Titel ist ein bezahlter Tarif oder der CSV-Import nötig.</div>
+
+<h2>EOD Historical Data (EODHD)</h2>
+<h3>Voraussetzung: API-Schlüssel</h3>
+<ul>
+  <li>API-Key auf <code>eodhd.com</code> erstellen</li>
+  <li>Im Admin-Panel unter <b>API-Zugänge</b> einen KSP-Eintrag <code>eodhd</code> anlegen, Passwort = API-Key</li>
+  <li>Ablauf ansonsten identisch zu FMP: grüner Hinweis bei erkanntem Schlüssel, <b>🔌 Verbindung testen</b> prüft den Zugang</li>
+</ul>
+
+<h3>Ticker-Kompatibilität</h3>
+<p>EODHD verwendet <b>immer</b> das Format <code>CODE.BÖRSE</code> – auch US-Werte brauchen ein Suffix. Die Umrechnung erfolgt automatisch:</p>
+<table>
+<tr><th>Wertpapierart</th><th>Yahoo-Symbol</th><th>EODHD-Symbol</th></tr>
+<tr><td>US-Aktien</td><td><code>AAPL</code></td><td><code>AAPL.US</code></td></tr>
+<tr><td>Deutsche Aktien (Xetra)</td><td><code>SAP.DE</code></td><td><code>SAP.XETRA</code></td></tr>
+<tr><td>London</td><td><code>VOD.L</code></td><td><code>VOD.LSE</code></td></tr>
+<tr><td>Indizes</td><td><code>^GSPC</code>, <code>^GDAXI</code></td><td><code>GSPC.INDX</code>, <code>GDAXI.INDX</code></td></tr>
+<tr><td>Kryptowährungen</td><td><code>BTC-USD</code></td><td><code>BTC-USD.CC</code></td></tr>
+<tr><td>Devisen</td><td><code>EURUSD=X</code></td><td><code>EURUSD.FOREX</code></td></tr>
+<tr><td>Sonstige Börsenplätze</td><td><code>AIR.PA</code>, <code>NESN.SW</code></td><td>meist identisch (<code>.AX</code>→<code>.AU</code>, <code>.SS</code>→<code>.SHG</code> u.&nbsp;a. werden umgesetzt)</td></tr>
+<tr><td>Futures</td><td><code>CT=F</code></td><td>kein verlässliches Äquivalent → manuell überschreiben</td></tr>
+</table>
+
+<h3>Intervalle</h3>
+<p>EODHD liefert intraday nur <code>1m</code>, <code>5m</code> und <code>1h</code>. Andere Intervalle werden aus der nächstfeineren Auflösung <b>lokal aggregiert</b> (z.&nbsp;B. <code>15m</code> aus <code>5m</code>-Kerzen), damit die angeforderte Granularität stimmt. Historie je Intervall: 1m ≈ 120 Tage, 5m ≈ 600 Tage, 1h ≈ 7200 Tage – ältere Startdaten werden automatisch begrenzt. Tages-/Wochen-/Monatsdaten (<code>1d</code>/<code>1wk</code>/<code>1mo</code>) sind unbegrenzt.</p>
+
+<div class="warn"><b>Rate-Limits:</b> kostenloser EODHD-Tarif nur <b>20 Anfragen/Tag</b> (zum Testen); kostenpflichtige Tarife 100.000 Anfragen/Tag. Ein EOD-Abruf = 1 Anfrage pro Ticker.</div>
+
+<h3>Manuelle Ticker-Überschreibungen</h3>
+<p>Wie bei FMP: individuelle Zuordnung <i>Yahoo-Ticker → EODHD-Ticker</i> im Konfigurationsdialog. Gespeichert unter <code>_app:eodhd_ticker_overrides</code> in <code>config.db</code>.</p>
+
+<h2>CSV-Dateien</h2>
+<p>Für eigene Kursdaten, z.&nbsp;B. Exporte aus dem Depot, einem Börsenportal oder anderer Software. Die Quelle liest nur Dateien, sie lädt nichts aus dem Internet.</p>
+<ul>
+  <li>Im Datenbank-Verzeichnis (dort, wo <code>config.db</code> liegt) einen Ordner <code>csv</code> anlegen, je Wert eine Datei <code>&lt;TICKER&gt;.csv</code>, z.&nbsp;B. <code>SAP.DE.csv</code>.</li>
+  <li>Spalten <code>Date,Open,High,Low,Close,Volume</code>, Datum als JJJJ-MM-TT, Komma als Trenner, Punkt als Dezimalzeichen.</li>
+  <li>Nur Tageskurse; Anfragen nach Intraday-Daten bleiben leer.</li>
+  <li>Unter <b>Datenprovider</b> den Eintrag <code>CSV files</code> in die Reihenfolge aufnehmen. Ohne den Ordner gilt die Quelle als nicht verfügbar, dann wird die nächste der Liste genutzt.</li>
+  <li>Ein Wert mit Datei kommt immer aus der Datei, alle anderen aus der ersten nutzbaren Quelle der Liste. So lassen sich z.&nbsp;B. US-Aktien über FMP und deutsche Aktien über CSV mischen.</li>
+  <li>Optional: <code>info.csv</code> im selben Ordner mit der Spalte <code>ticker</code> und beliebigen Stammdaten (<code>longName</code>, <code>sector</code>, <code>industry</code>, <code>currency</code>, <code>quoteType</code>, <code>isin</code>). Ohne sie steht der Ticker selbst als Name in der Firmenauswahl.</li>
+  <li>Danach laden: <code>get_asset_data.py /tickers:SAP.DE 1d:max 1mo:max</code> und <code>get_asset_info.py /tickers:SAP.DE</code>. Nach jeder Änderung an den Dateien wiederholen.</li>
+</ul>
+<pre><code>Date,Open,High,Low,Close,Volume
+2026-12-10,240.10,243.50,239.80,242.95,1834500
+2026-12-11,242.90,244.20,241.30,243.70,1512300</code></pre>
+<div class="warn">Für Herkunft und Nutzungsrechte der Daten in den CSV-Dateien ist jeder selbst verantwortlich.</div>
+<p>Weitere eigene Quellen: ein Modul in <code>tradinglib/providers/plugins/</code> (Vorlage <code>csv_provider.py</code>).</p>
+
+<div class="info">Alle Provider liefern Daten im selben Format (Open/High/Low/Close/Volume). Ein Wechsel des Providers erfordert keine Änderung an bestehenden Datenbanken oder Auswertungen – nur künftige Abrufe nutzen die neue Quelle.</div>
+
+<div class="info"><b>ISIN-Auflösung:</b> FMP und EODHD können beide ISINs zu Tickern auflösen (genutzt vom Scalable-Import und <code>backfill_isin.py</code>). Verwendet wird bevorzugt der aktive Datenprovider; ist dort kein Schlüssel hinterlegt, greift der jeweils andere. Ein EODHD-Schlüssel allein genügt also – ein zusätzlicher FMP-Key ist nicht nötig.</div>
+</body>
+</html>

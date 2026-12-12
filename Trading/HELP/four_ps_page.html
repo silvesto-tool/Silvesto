@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>4PS Methode – Hilfe</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fef7e0;border-left:4px solid #f9ab00;padding:7px 11px;margin:8px 0;font-size:.9em}
+h3{color:#174ea6;font-size:.97em;margin:11px 0 3px}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f1f3f4;padding:1px 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<h1>4PS Methode <small style="font-size:.6em;color:#888">four_ps_page.py · four_ps.py · indicator/fps.py</small></h1>
+
+<p>Die <b>4-Phasen-Sequenz</b> sucht Aktien, die <b>bereits bewiesen haben</b>, dass sie
+stärker laufen als ihr Index, und steigt am Beginn ihres nächsten Trendschubs ein.
+Grundgedanke: Der Leitindex prallt historisch an seinem <b>200-Wochen-Durchschnitt</b> ab und
+läuft danach 60–90 %. Wer den Index schlagen soll, muss in der Vergangenheit deutlich mehr
+geschafft haben – und tut das erfahrungsgemäß wieder.</p>
+
+<h2>Die vier Phasen</h2>
+<table>
+<tr><th>Phase</th><th>Bedeutung</th><th>Prüfung in der App</th></tr>
+<tr><td><b>1 – Historie</b></td><td>Bewährte Trendhistorie</td>
+  <td>Monats-Zickzack (Standard 25 % Umkehr): mindestens ein <b>abgeschlossener</b>
+  Aufwärtsschub ≥ Schwelle (Standard 90 %)</td></tr>
+<tr><td><b>2 – Basis</b></td><td>Seitwärtskonsolidierung nahe den Hochs</td>
+  <td>Längstes Wochenfenster (min. 8 Wochen), dessen Hoch/Tief-Spanne ≤ Basisbreite
+  (Standard 25 %) bleibt und dessen Hoch nahe am <b>Rekordhoch</b> liegt (Standard ≤ 15 %
+  darunter, Rekord-Fenster 10 Jahre)</td></tr>
+<tr><td><b>3 – Ausbruch</b></td><td>Beginn des neuen Trends, Einstieg</td>
+  <td>Schlusskurs über dem Basis-Hoch (+ Puffer, Standard 0,5 %) <b>und</b> über dem
+  steigenden 40-Wochen-SMA; Stop = max(Basis-Tief, Ausbruch − 12 %); Ziel = Einstieg + 80 %</td></tr>
+<tr><td><b>4 – Trend</b></td><td>Trend bestätigt, Position wird gehalten</td>
+  <td>Kurs hält sich mehrere Wochen (Standard 2) über dem Ausbruchsniveau und über dem
+  40-Wochen-SMA</td></tr>
+</table>
+
+<p><b>Verkauf:</b> Schlusskurs unter dem 40-Wochen-SMA (Trendbruch) oder unter dem Stop.
+Optional Trailing-Stop und Gewinnmitnahme am Ziel (beides standardmäßig aus – die Methode
+hält typischerweise 12–18 Monate).</p>
+
+<div class="info"><b>Kausal, damit backtestfähig:</b> Basislevel stammen ausschließlich aus
+<b>abgeschlossenen</b> Wochen, die Phase-1-Historie aus <b>bestätigten</b> Monatsschüben
+(ein Hoch zählt erst, wenn die Gegenbewegung es bestätigt hat). Kein Wert am Tag D benutzt
+Daten nach D – die Signale sind damit im Backtest verwendbar und keine Rückschau.</div>
+
+<h2>Die Seite</h2>
+<ul>
+  <li><b>Index-Regime</b> (Kopfbereich): Vergleichsindex gegen seinen 200-Wochen-SMA,
+      Größe des laufenden Aufwärtsschubs sowie die vergangenen Schübe als Tabelle.</li>
+  <li><b>🔎 Screener:</b> alle Mitglieder der gewählten Indizes, sortiert nach Phase und
+      relativer Stärke. Filter nach Phase, RS und Abstand zum Ausbruch. Ergebnis lässt sich
+      als <i>überwachte Assets</i> speichern oder als Ticker-Liste kopieren; Klick auf eine
+      Zeile füllt den Detail-Tab.</li>
+  <li><b>📈 Detail:</b> Wochenchart mit Basis, Ausbruch, Stop, Ziel und Signalen sowie
+      Monatschart mit allen vergangenen Aufwärtsschüben (grün = Phase-1-Nachweis).
+      Dazu der Handelsplan mit Stop, Ziel und CRV.</li>
+  <li><b>📘 Methode:</b> Kurzbeschreibung und fertiger Strategie-Block zum Einfügen in
+      Multi-Strategien.</li>
+</ul>
+
+<h2>Kandidaten schnell finden: der Setup-Score</h2>
+<p>Nicht jeder Ausbruch ist gleich viel wert. Fünf Merkmale, die <b>vor</b> dem Ausbruch
+bekannt sind, trennen über 3.561 Ausbrüche seit 2015 Gewinner von Verlierern. Der
+<b>Setup-Score</b> zählt, wie viele davon erfüllt sind (Spalte <code>fps_setup</code>,
+Regeln in <code>four_ps.SETUP_RULES</code>):</p>
+<table>
+<tr><th>Merkmal</th><th>Bedingung</th><th>Belegt durch</th></tr>
+<tr><td>Kurze Basis</td><td>≤ 12 Wochen</td><td>8–12 W: 48 % Treffer, PF 3,38 — 30–60 W nur 38 %, PF 1,72</td></tr>
+<tr><td>Enge Basis</td><td>Spanne ≤ 20 %</td><td>10–15 %: PF 3,26 gegen 2,27 bei 20–26 %</td></tr>
+<tr><td>Steigender Trend</td><td>Wochen-SMA +5 % in 8 Wochen</td><td>47 % Treffer, PF 3,37 statt 40 % / 2,19</td></tr>
+<tr><td>Vorsprung</td><td>Auslöser ≥ 20 % über dem SMA</td><td>20–40 %: 49 % Treffer, PF 3,30 — knapp über dem SMA nur 36 %</td></tr>
+<tr><td>Relative Stärke</td><td>RS 52W ≥ 20 pp</td><td>ab +50 pp: Ø +14,0 % je Trade, PF 3,16</td></tr>
+</table>
+<table>
+<tr><th>Score</th><th>Ausbrüche</th><th>Treffer</th><th>Ø</th><th>PF</th></tr>
+<tr><td>0</td><td>1.611</td><td>38,1 %</td><td>+3,7 %</td><td>1,86</td></tr>
+<tr><td>1</td><td>944</td><td>40,0 %</td><td>+5,4 %</td><td>2,14</td></tr>
+<tr><td>2</td><td>458</td><td>42,6 %</td><td>+8,8 %</td><td>2,86</td></tr>
+<tr><td><b>3</b></td><td>309</td><td><b>48,9 %</b></td><td><b>+11,0 %</b></td><td><b>3,37</b></td></tr>
+<tr><td><b>4</b></td><td>205</td><td><b>51,7 %</b></td><td><b>+17,1 %</b></td><td><b>3,86</b></td></tr>
+</table>
+<div class="info"><b>Der schnelle Weg zu einer kurzen Liste:</b> Phase auf <i>2 · Basis</i>
+filtern, <i>min. Setup-Score</i> auf 3 stellen, <i>max. Abstand zum Ausbruch</i> auf etwa
+3–5 %. Die Tabelle ist bereits nach Phase, Score und relativer Stärke sortiert — oben
+stehen die Werte, die kurz vor dem Auslöser stehen <b>und</b> die günstigen Merkmale
+mitbringen. Beispiel S&amp;P 500 am 30.08.2026: von 457 Werten blieben sechs übrig
+(INCY Score 5, FTNT 4, BMY/GOOGL/MGM/CMI 3).</div>
+<p>Der Score ist auch eine Spalte in der Simulations-DB, also in Buy/Sell-Formeln nutzbar:
+<code>(fps_buy &gt; 0) &amp; (fps_setup &gt;= 3)</code>. In der Detailansicht steht unter den
+Kennzahlen, welche der fünf Bedingungen erfüllt sind und mit welchem Wert.</p>
+<p><b>Nicht aussagekräftig</b> waren dagegen das <b>Volumen</b> am Ausbruch (höheres
+Volumen war eher schlechter: PF 1,91 bei über 1,3× gegen 2,46 bei unterdurchschnittlichem)
+und die <b>Größe des Vergangenheitstrends</b> — ein Wert mit 4.000 % Historie bricht nicht
+besser aus als einer mit 200 %. Beide sind deshalb bewusst nicht im Score.</p>
+
+<h2>Spalten im Screener</h2>
+<table>
+<tr><th>Spalte</th><th>Bedeutung</th></tr>
+<tr><td><b>Phase</b></td><td>0 keine Historie · 1 Watchlist · 2 Basis · 3 Ausbruch · 4 Trend</td></tr>
+<tr><td><b>Basis (W)</b></td><td>Länge der aktuellen Seitwärtsbasis in Wochen. Leer = derzeit
+  keine gültige Basis (zu breit, zu kurz oder zu weit unter dem Rekordhoch).</td></tr>
+<tr><td><b>bis Ausbruch %</b></td><td>Wie viel der Kurs noch steigen muss, um das Basis-Hoch zu
+  nehmen (0,4 = 0,4 % unter dem Auslöser). <b>Ab Phase 3 leer</b> — der Ausbruch ist bereits
+  passiert.</td></tr>
+<tr><td><b>bester Trend %</b></td><td>Größter <b>abgeschlossener</b> Aufwärtsschub der
+  Vergangenheit (Monats-Zickzack) — der Phase-1-Nachweis. Was der Wert früher geschafft hat,
+  traut die Methode ihm wieder zu.</td></tr>
+<tr><td><b>läuft %</b></td><td>Der <b>laufende</b> Schub: Kurs gegen das letzte bestätigte
+  Zickzack-Tief. Im Vergleich zu <i>bester Trend</i> zeigt es, wie viel Weg dieser Trend
+  historisch noch vor sich haben könnte. Fällt der Wert gerade, misst es die Erholung seit dem
+  laufenden Tief. Entspricht <code>fps_trend_gain</code>.</td></tr>
+<tr><td><b>RS 52W (pp)</b></td><td>Relative Stärke: eigene 52-Wochen-Rendite minus die des
+  Vergleichsindex, in Prozentpunkten. Entspricht <code>fps_rs</code>.</td></tr>
+<tr><td><b>Sektor</b></td><td>Branche aus <code>asset_info</code>.</td></tr>
+<tr><td><b>vs. Sektor (pp)</b></td><td>Eigene 52-Wochen-Rendite minus <b>Median</b> des Sektors.
+  Positiv = schlägt den eigenen Sektor. Leer bei weniger als 5 Sektor-Kollegen.</td></tr>
+<tr><td><b>Rang im Sektor %</b></td><td>Perzentil unter den Sektor-Kollegen: 100 = bester Wert
+  des Sektors, 50 = genau der Median.</td></tr>
+<tr><td><b>vom Hoch %</b></td><td>Abstand zum höchsten je erreichten <b>Schlusskurs</b> der
+  lokalen Historie (<b>Allzeithoch</b>), immer ≤ 0. Entspricht <code>fps_dist_high</code>.
+  <b>Nicht verwechseln:</b> der Phase-2-Filter misst gegen das <b>Rekord-Fenster</b>
+  (<code>record_weeks</code>, Standard 10 Jahre). Commerzbank steht 86 % unter dem Hoch von 2007,
+  aber auf dem Höchststand der letzten 10 Jahre — und qualifiziert sich deshalb.</td></tr>
+<tr><td><b>Kurs</b></td><td>Letzter Schlusskurs in Notierungswährung.</td></tr>
+<tr><td><b>Stop / Ziel</b></td><td>Nur bei offener Position (Phase 3/4): Stop = max(Basis-Tief,
+  Ausbruch − Stop-Prozent), Ziel = Einstieg + Zielprozent.</td></tr>
+<tr><td><b>letztes Signal</b></td><td>Letztes Kauf-/Verkaufssignal der Methode mit Datum.</td></tr>
+</table>
+<p>Die Detailansicht zeigt dieselben Größen als Kennzahlen (<i>bester Trend</i>,
+<i>laufender Trend</i>, <i>RS 52W</i>, <i>vom Allzeithoch</i>, <i>vs. Sektor</i>). Dieselbe
+Tabelle steht in der App im Tab <b>📘 Methode</b>.</p>
+
+<h2>Spalten in Chart und Backtest (fps_*)</h2>
+<table>
+<tr><th>Spalte</th><th>Bedeutung</th></tr>
+<tr><td><code>fps_phase</code></td><td>0 = keine Historie, 1 = Watchlist, 2 = Basis, 3 = Ausbruch, 4 = Trend</td></tr>
+<tr><td><code>fps_best_trend</code></td><td>bester abgeschlossener Monatsschub bis heute (%)</td></tr>
+<tr><td><code>fps_trend_gain</code></td><td>laufender Aufwärtsschub seit dem letzten bestätigten Tief (%)</td></tr>
+<tr><td><code>fps_base_high</code> / <code>fps_base_low</code></td><td>Hoch/Tief der aktiven Basis (0 = keine Basis)</td></tr>
+<tr><td><code>fps_base_weeks</code></td><td>Länge der Basis in Wochen</td></tr>
+<tr><td><code>fps_breakout</code></td><td>1 am Tag des Ausbruchs, sonst 0</td></tr>
+<tr><td><code>fps_buy</code> / <code>fps_sell</code></td><td>Kurs am Signaltag (sonst leer bzw. 0 in der DB)</td></tr>
+<tr><td><code>fps_stop</code> / <code>fps_target</code></td><td>Stop- und Zielniveau der offenen Position</td></tr>
+<tr><td><code>fps_rs</code></td><td>relative Stärke 52 Wochen gegen den Vergleichsindex (Prozentpunkte)</td></tr>
+<tr><td><code>fps_dist_high</code></td><td>Abstand zum Allzeithoch (%, ≤ 0)</td></tr>
+</table>
+
+<h2>Sektor-Vergleich</h2>
+<p>Screener und Detailansicht zeigen zusätzlich, wo der Wert <b>innerhalb seines Sektors</b>
+steht — auf Sicht von 52 Wochen:</p>
+<ul>
+  <li><b>Sektor</b> — aus <code>asset_info.sector</code>.</li>
+  <li><b>vs. Sektor (pp)</b> — eigene 52-Wochen-Rendite minus <b>Median</b> des Sektors.
+      Positiv = der Wert outperformt seinen Sektor.</li>
+  <li><b>Rang im Sektor %</b> — Perzentil unter den Sektor-Kollegen (100 = bester Wert).</li>
+  <li>Der Filter <b>„Nur Werte über dem Sektor-Median“</b> blendet die Nachzügler aus.</li>
+</ul>
+<p><b>Vergleichsgruppe</b> sind die Sektor-Kollegen <i>im gewählten Universum</i>, nicht ein
+Sektor-ETF und kein globaler Sektorindex — die Aussage lautet also „besser als der typische
+Wert dieses Sektors in meiner Auswahl“. Sektoren mit weniger als 5 Werten bleiben leer, ein
+Median aus zwei Titeln sägt keine Aussage. Die Referenz wird einmal pro Tag berechnet und in
+<code>rotation_cache.db</code> abgelegt (~8 s für 656 Ticker).</p>
+<div class="warn">Der Sektor-Vergleich ist eine <b>Momentaufnahme</b> und geht bewusst
+<b>nicht</b> als <code>fps_*</code>-Spalte in die Simulations-DB: er hängt vom gewählten
+Universum ab und ist keine kausale Zeitreihe. Für Backtest-Formeln bleibt <code>fps_rs</code>
+(relative Stärke gegen den Index) die richtige Größe.</div>
+
+<h2>Verwendung in Chart, Strategy Finder und Multi-Strategien</h2>
+<ul>
+  <li><b>Asset Viewer:</b> Overlay <code>fps</code> aktivieren – zeichnet Basis, Ausbruch,
+      Stop, Ziel und die Kauf-/Verkaufsmarker.</li>
+  <li><b>Buy/Sell-Formeln:</b> z. B. Kauf <code>(fps_buy &gt; 0)</code>, strenger
+      <code>(fps_breakout &gt; 0) &amp; (fps_rs &gt; 0) &amp; (fps_best_trend &gt; 150)</code>,
+      Verkauf <code>(fps_sell &gt; 0)</code>. Alternativ Positionslogik ohne Signalspalten:
+      <code>(fps_phase &gt;= 3)</code> kaufen, <code>(fps_phase &lt; 3)</code> verkaufen.</li>
+  <li><b>Sortierung</b> der Kandidaten je Index über <code>'order_by': 'fps_best_trend'</code>
+      oder <code>'fps_rs'</code>.</li>
+</ul>
+
+<div class="warn"><b>Voraussetzung für den Backtest:</b> Die Spalten müssen einmal in die
+Simulations-Datenbanken geschrieben werden:
+<code>python asset_perf2.py /backfill:fps /force</code> (zusätzlich je Jahr
+<code>/year:2024</code> bzw. <code>/all</code>). Ein vollständiger <code>init</code>-Lauf
+füllt sie ebenfalls. Ohne Backfill stehen überall Nullen – die Formeln liefern dann keine
+Signale.</div>
+
+<h2>Parameter</h2>
+<p>Alle Schwellen sind im Expander <b>⚙ Parameter der Methode</b> einstellbar und werden
+pro Nutzer in <code>config.db</code> (<code>fps_params</code>) gespeichert. Der Indikator
+<code>fps</code> hat dieselben Parameter im ⚙-Dialog der Indikator-Einstellungen; beide
+Wege greifen auf denselben Rechenkern zu (<code>tradinglib/four_ps.py</code>).</p>
+
+<div class="warn"><b>Warum diese zwei Filter wichtig sind:</b> Ohne sie qualifiziert sich
+auch ein Wert, der seit einem Jahr fällt — das 52-Wochen-Hoch sinkt mit dem Kurs mit, und
+eine Erholungsrallye im Abwärtstrend sieht dann wie ein Ausbruch aus (Beispiel Kimberly-Clark
+2026: 26 % unter dem Rekordhoch, fallender Wochen-SMA, trotzdem Kaufsignal). Gemessen über
+S&amp;P 500 + DAX/MDAX/SDAX seit 2015 heben die beiden Filter die Trefferquote von 37,2 % auf
+40,8 % und den Profit-Faktor von 1,96 auf 2,02, bei rund einem Drittel weniger Signalen.</div>
+
+<h2>Was die Methode leistet</h2>
+<p>Backtest über dieselben 656 Werte seit 2015 (Signal zu Signal, ohne Kosten):
+3.615 Trades, <b>41,2 % Gewinner</b>, Mittel <b>+6,6 %</b>, Profit-Faktor <b>2,40</b>,
+Haltedauer im Schnitt <b>190 Tage</b>. Das ist das typische Trendfolge-Profil: viele
+kleine Verluste am Stop, getragen von wenigen großen Gewinnern. Wer den Median als
+Maßstab nimmt (er ist negativ), wird die Methode falsch einschätzen — sie lebt vom
+rechten Rand der Verteilung.</p>
+
+<p>Die Ausstiegslänge ist der größte Hebel: SMA20 kommt auf PF 1,68, SMA30 auf 2,03,
+SMA40 (Standard) auf 2,32, SMA50 auf 2,46 — der Profit-Faktor steigt <b>monoton</b> mit
+der Haltedauer (99 → 209 Tage), annualisiert bleibt es aber bei rund 12 % je Position.
+Trailing-Stop und Gewinnmitnahme am Ziel <b>schaden</b> (PF 1,99 bzw. 1,93), weil sie
+genau den rechten Rand kappen — beide sind deshalb ab Werk aus. Der Standard SMA40 +
+Stop 12 % war in allen drei Teilperioden (2015–19, 2020–22, 2023–26) und in beiden
+Regionen besser als SMA30 + Stop 8 %.</p>
+
+<div class="warn"><b>Achtung bei der Übertragung auf Multi-Strategien:</b> Diese Zahlen
+sind je Position gerechnet (Signal zu Signal), nicht als Portfolio mit begrenzten Plätzen.
+Längere Haltedauern binden Kapital — mit <code>num_assets</code> kann die Reihenfolge der
+Varianten anders ausfallen.</div>
+
+<h2>Einstiegs-Auslöser</h2>
+<p>Der Artikel kauft den <b>Ausbruch aus der Basis</b>. Gemessen über 656 Indexmitglieder seit
+2015 (gleicher Ausstieg, gleiche Filter) gibt es ebenbürtige bis bessere Auslöser — wählbar
+über den Parameter <code>entry_mode</code> bzw. im Expander <b>⚙ Parameter der Methode</b>:</p>
+<table>
+<tr><th>Auslöser</th><th>Trades</th><th>Treffer</th><th>Ø</th><th>PF</th><th>p.&nbsp;a.</th></tr>
+<tr><td>Basis-Ausbruch (Standard)</td><td>3.560</td><td>41,2 %</td><td>+6,5 %</td><td>2,41</td><td>+12,6 %</td></tr>
+<tr><td><b>Neues Rekordhoch</b></td><td>3.053</td><td>42,3 %</td><td>+7,8 %</td><td><b>2,59</b></td><td><b>+14,5 %</b></td></tr>
+<tr><td>Neues 52-Wochen-Hoch</td><td>4.175</td><td>41,3 %</td><td>+7,5 %</td><td>2,52</td><td>+14,4 %</td></tr>
+<tr><td>Ausbruch <b>oder</b> Rekordhoch</td><td>3.762</td><td>41,0 %</td><td>+7,2 %</td><td>2,55</td><td>+13,9 %</td></tr>
+<tr><td>Rücklauf an das gebrochene Niveau</td><td>3.830</td><td>40,1 %</td><td>+6,2 %</td><td>2,39</td><td>+12,7 %</td></tr>
+<tr><td>Rückeroberung des SMA</td><td>6.855</td><td>18,6 %</td><td>+1,4 %</td><td>1,87</td><td>+11,2 %</td></tr>
+<tr><td>Rücksetzer an den SMA</td><td>11.023</td><td>21,1 %</td><td>+1,8 %</td><td>2,03</td><td>+12,0 %</td></tr>
+</table>
+<p><b>Neue Hochs zu kaufen ist der stärkste Auslöser</b> — in allen drei Teilperioden und beiden
+Regionen besser als der Basis-Ausbruch. Der Grund: ein Wert, der durchmarschiert, bildet nie die
+enge Basis, die Phase 2 verlangt, und bliebe sonst unerreichbar. Nur 861 von rund 3.000 Einsätzen
+sind bei beiden Arten identisch. <b>Auf Rücksetzer zu warten lohnt nicht</b>: dreimal so viele
+Trades, Trefferquote um 20 %, kurze Haltedauer — das ist eine andere Strategie.</p>
+
+<div class="info"><b>Legs sind Rückschau, Signale sind es nicht.</b> Die Schübe im Monatschart
+stehen erst fest, wenn die Gegenbewegung sie bestätigt — bei Waters (WAT) wurde der Schub
+10/2023 → 01/2025 (+74 %) erst im Juli 2025 bei 288,76 bestätigt, also 30 % unter dem Hoch und
+ein halbes Jahr später. Ein Kauf am Leg-Anfang ist deshalb unmöglich; die Marker im Monatschart
+(✕ = Bestätigung, Dreiecke = Signale) machen den Abstand sichtbar. Bei WAT kaufte der
+Basis-Ausbruch 11/2024 zu 387, das Rekordhoch-Signal hätte schon 02/2024 zu 338 gekauft.</div>
+
+<h2>Datenqualität: Brüche in der Kursreihe</h2>
+<p>Die Methode rechnet über Jahrzehnte — ein <b>Stufensprung</b> in der lokalen Kursreihe
+verfälscht deshalb alles: Rekordhoch, Zickzack-Schübe, 52-Wochen-Rendite und in der Folge
+die Phasen. Typischer Fall ist ein Split, der nur ab dem Umstellungstag eingepflegt wurde;
+jede einzelne Kerze ist dabei in sich stimmig, nur der Pegel der Reihe springt.</p>
+<p><b>Beispiel Interactive Brokers:</b> Am 12.12.2023 fällt der Kurs in
+<code>yf_IBKR.db</code> von 83,44 auf 20,94 (Faktor 0,25 = Split 4:1, nicht rückwirkend
+bereinigt). Das Hoch von vor dem Bruch (94,88) bleibt zehn Jahre im Rekord-Fenster stehen,
+also verlangt Phase 2 eine Basis über 80,65 — während der Kurs zwischen 21 und 71 lief.
+Der gesamte Anstieg 2024/2025 blieb deshalb ohne Signal; erst 2026, zurück nahe dem alten
+Niveau, kam wieder ein Kauf. Mit bereinigten Daten hätte die Methode am 22.01.2024 bei
+22,77 gekauft (heute rund +313 %).</p>
+<ul>
+  <li>Die Detailansicht zeigt einen <b>Warnhinweis</b>, sobald die geladene Historie einen
+      solchen Bruch enthält; im Screener steht er als <code>⚠</code> in der Spalte
+      <b>Daten</b>.</li>
+  <li>Prüfen lässt sich das für ein ganzes Universum mit
+      <code>python -m tradinglib.data_quality /gaps /index:^SPX</code> (Windows: über
+      PowerShell, sonst mangelt MSYS die <code>/flags</code>). Der Lauf nennt Ticker, Datum,
+      Faktor, vermutliche Ursache und die passenden Bereinigungs-Befehle.</li>
+  <li><b>Bereinigung</b> = Kurse neu laden (<code>python get_asset_data.py /tickers:IBKR,NFLX 1d:max</code>), danach die
+      Simulation der betroffenen Indizes neu rechnen (<code>asset_perf2.py /index:^SPX</code>).
+      Wichtig ist <code>1d:max</code> — ein normaler Tageslauf schreibt nur die letzten Zeilen
+      und laesst den alten, falsch skalierten Teil stehen. Verifiziert: nach dem Neu-Laden ist
+      die IBKR-Reihe durchgehend und die Methode kauft am 22.01.2024 zu 22,77.</li>
+</ul>
+<p>Abzugrenzen von <code>scan_ohlc_issues</code>: das prüft <i>einzelne Zeilen</i>
+(<code>close</code> ausserhalb <code>[Low, High]</code>) in der Simulations-DB und findet
+Reihen-Brüche prinzipbedingt <b>nicht</b>.</p>
+
+<h2>Grenzen</h2>
+<ul>
+  <li>Es werden nur Werte mit ausreichend Historie bewertet (Standard 8 Jahre) – junge
+      IPOs fallen heraus.</li>
+  <li>Die Methode ist <b>long-only</b> und trendfolgend; in Seitwärts- oder Bärenmärkten
+      entstehen Fehlausbrüche. Das Index-Regime im Kopfbereich ist dafür der Kontext.</li>
+  <li>Kurse stammen aus den lokalen <code>yf_&lt;TICKER&gt;.db</code>-Dateien; Splits oder
+      Pence-Notierungen (LSE) verzerren die Historie, solange sie nicht bereinigt sind.
+      Im Backtest schlagen genau diese Datenfehler als scheinbare „Trades“ mit −30 %
+      bis −90 % durch (16 von 4.209) — prüfbar mit <code>tradinglib/data_quality.py</code>.</li>
+  <li>Ein Scan über mehrere Indizes dauert beim ersten Mal etwa eine Minute; das Ergebnis
+      wird tageweise zwischengespeichert (<code>rotation_cache.db</code>).</li>
+</ul>
+</body>
+</html>

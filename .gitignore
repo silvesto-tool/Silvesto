@@ -1,0 +1,13 @@
+
+# Claude Code lokale Settings & Agent-Worktrees (nicht versionieren)
+.claude/
+
+# Python-Artefakte (u.a. aus liveticker-pi)
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+*.bak
+
+# Lokale MCP-Server-Registrierung (enthaelt keine Secrets, aber maschinenlokal)
+.mcp.json

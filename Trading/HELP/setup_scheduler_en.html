@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Setup &amp; Scheduler – Help</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+h3{color:#444;font-size:.97em;margin:10px 0 4px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em;border-radius:0 4px 4px 0}
+.warn{background:#fff8e1;border-left:4px solid #fbbc04;padding:7px 11px;margin:8px 0;font-size:.9em;border-radius:0 4px 4px 0}
+ul,ol{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code,pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6px 10px;font-family:'Consolas','Courier New',monospace;font-size:.87em;display:block;margin:6px 0;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h1>Setup &amp; Scheduler</h1>
+
+<p>This page summarises the order in which the app is initially set up and which CLI scripts should then run <b>regularly in the background</b> so that price data, indicators and signals stay up to date.</p>
+
+<h2>1. First installation (once)</h2>
+<ol>
+  <li><code>python seed_db.py</code> – create the ticker database with index members</li>
+  <li><code>python get_asset_info.py</code> – load fundamentals</li>
+  <li><code>python get_asset_data.py 1d:2y</code> – load historical daily prices</li>
+  <li><code>python asset_perf2.py</code> – compute indicators</li>
+  <li><code>streamlit run asset_analyzer.py</code> – start the app</li>
+</ol>
+<div class="info">For details on each step see the "Initialise database (seed_db.py)" help. The complete setup on a new computer (Python, installer, admin login) is described in the "Installationsanleitung" (installation guide) help.</div>
+
+<h2>2. Recommended background jobs</h2>
+<table>
+<tr><th>When</th><th>Command</th><th>Purpose</th></tr>
+<tr><td>Mon–Fri, 18:00</td><td><code>python get_asset_data.py 1d:5d</code></td><td>Incrementally update daily prices of all tickers (after Xetra close, before NYSE close)</td></tr>
+<tr><td>Mon–Fri, 22:15</td><td><code>python get_asset_data.py 1d:5d /index_member:SPX</code></td><td>Update US names again after NYSE close (22:00 CET / 16:00 ET)</td></tr>
+<tr><td>Mon–Fri, 22:30</td><td><code>python asset_perf2.py</code></td><td>Recompute indicators</td></tr>
+<tr><td>Sun, 06:00</td><td><code>python get_asset_info.py</code></td><td>Refresh fundamentals weekly (they rarely change daily)</td></tr>
+<tr><td>Once a month</td><td><code>python backfill_isin.py /limit:200</code></td><td>Gradually fill in missing ISINs</td></tr>
+</table>
+
+<div class="warn"><b>Mind the trading hours:</b> Xetra closes at 17:30 CET, the NYSE at 22:00 CET (16:00 ET; without DST adjustment possibly ±1 hour). The trading agent and stop-loss check should only run within this window, the daily data fetch afterwards.</div>
+
+<h2>3. Two ways to schedule jobs</h2>
+<table>
+<tr><th>Variant</th><th>Advantages</th><th>Disadvantages</th></tr>
+<tr><td><b>schedserver.py</b> (in-app)</td><td>Configure jobs conveniently in the admin panel, runs platform-independently, status in <code>scheduler.db</code></td><td>must run as a continuous process – after a restart, trigger it again manually or via autostart</td></tr>
+<tr><td><b>OS scheduler</b> (Task Scheduler / cron)</td><td>runs reliably even without the app open, survives restarts automatically, standard tooling</td><td>jobs are configured outside the app (text files / GUI)</td></tr>
+</table>
+<div class="warn">Use only <b>one</b> of the two ways for the same job – otherwise, for example, trading orders would be triggered twice.</div>
+
+<h2>4. Windows – Task Scheduler</h2>
+<p>Examples with <code>schtasks</code> (PowerShell/CMD as administrator). <code>&lt;APP&gt;</code> = installation directory, e.g. <code>C:\Silvesto\Trading</code>:</p>
+<pre># Update daily prices (Mon-Fri, 18:00)
+schtasks /create /tn "Trading-DailyData" /tr "\"&lt;APP&gt;\.venv\Scripts\python.exe\" \"&lt;APP&gt;\get_asset_data.py\" 1d:5d" /sc weekly /d MON,TUE,WED,THU,FRI /st 18:00
+
+# Recompute indicators (Mon-Fri, 22:30)
+schtasks /create /tn "Trading-Perf" /tr "\"&lt;APP&gt;\.venv\Scripts\python.exe\" \"&lt;APP&gt;\asset_perf2.py\"" /sc weekly /d MON,TUE,WED,THU,FRI /st 22:30</pre>
+
+<h2>5. Linux – Cron</h2>
+<p><code>crontab -e</code>, <code>&lt;APP&gt;</code> = installation directory:</p>
+<pre># Update daily prices (Mon-Fri 18:00)
+0 18 * * 1-5 cd &lt;APP&gt; && .venv/bin/python get_asset_data.py 1d:5d
+
+# US names after NYSE close (Mon-Fri 22:15)
+15 22 * * 1-5 cd &lt;APP&gt; && .venv/bin/python get_asset_data.py 1d:5d /index_member:SPX
+
+# Recompute indicators (Mon-Fri 22:30)
+30 22 * * 1-5 cd &lt;APP&gt; && .venv/bin/python asset_perf2.py
+
+# Fundamentals weekly (Sun 06:00)
+0 6 * * 0 cd &lt;APP&gt; && .venv/bin/python get_asset_info.py
+
+# ISIN gaps monthly (1st of the month, 03:00)
+0 3 1 * * cd &lt;APP&gt; && .venv/bin/python backfill_isin.py /limit:200</pre>
+
+<h2>6. External services: registration &amp; recommendations</h2>
+
+<h3>Data source (market data)</h3>
+<ul>
+  <li><b>Financial Modeling Prep (FMP), default:</b> register a free API key at <code>financialmodelingprep.com</code> and store it as a KSP entry <code>fmp</code>; new installations already use FMP as data provider (🏵). For details see the "Data sources (FMP / EODHD / CSV)" help.</li>
+</ul>
+
+<h3>Broker (paper / live trading)</h3>
+<table>
+<tr><th>Broker</th><th>Registration</th><th>Credentials</th></tr>
+<tr><td><b>Alpaca</b></td><td>Create a free account at <code>alpaca.markets</code> (paper trading is usable immediately without verification)</td><td>In the Alpaca dashboard under "API Keys", generate a <b>Paper</b> key (Key ID + Secret) and store it as a KSP entry (username = Key ID, password = Secret). Enter the name of the entry under "Paper / Live Trading" → ⚙ Settings → <code>alpaca_ksp_name</code> (default: <code>av-paper</code>)</td></tr>
+<tr><td><b>IBKR</b> (Interactive Brokers)</td><td>Open a regular securities account at IBKR (incl. verification); for live trading additionally a real-money account</td><td>No API key needed – instead install <b>TWS</b> or <b>IB Gateway</b> locally, start it and enable "API" access (port 7497 = paper, 7496 = live). Enter host/port under "Paper / Live Trading" → ⚙ Settings</td></tr>
+</table>
+<div class="info">For details on operating both brokers see the "Paper / Live Trading" help.</div>
+</body>
+</html>

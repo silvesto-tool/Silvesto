@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>silvesto.py – Hilfe</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fff8e1;border-left:4px solid #fbbc04;padding:7px 11px;margin:8px 0;font-size:.9em}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:1px 5px;font-family:'Consolas','Courier New',monospace;font-size:.87em}
+pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6px 10px;font-family:'Consolas','Courier New',monospace;font-size:.87em;display:block;margin:6px 0;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h1>Kommandozeile <small style="font-size:.6em;color:#888">silvesto.py</small></h1>
+
+<p>Ein gemeinsamer Einstieg für alle Werkzeuge auf der Kommandozeile. Im Ordner <code>Trading</code> ausführen; unter Linux <code>python3</code> statt <code>python</code>.</p>
+
+<h2>Aufruf</h2>
+<table>
+<tr><td><code>python silvesto.py</code></td><td>Übersicht aller Befehle</td></tr>
+<tr><td><code>python silvesto.py help prices</code></td><td>Was ein Befehl tut und welche Optionen er kennt</td></tr>
+<tr><td><code>python silvesto.py prices 1d:1mo /loaded</code></td><td>Befehl ausführen</td></tr>
+</table>
+
+<h2>Befehle</h2>
+<h3>App und Dienste</h3>
+<table>
+<tr><th>Befehl</th><th>Zweck</th><th>Skript</th></tr>
+<tr><td><code>app</code></td><td>App im Browser starten</td><td>asset_analyzer.py</td></tr>
+<tr><td><code>scheduler</code></td><td>Hintergrund-Jobs ausführen, läuft dauerhaft</td><td>schedserver.py</td></tr>
+<tr><td><code>keyring</code></td><td>Schlüssel der Zugangsdaten in den Schlüsselbund des Systems verschieben oder zurück</td><td>tradinglib.ksplib</td></tr>
+</table>
+<h3>Daten</h3>
+<table>
+<tr><th>Befehl</th><th>Zweck</th><th>Skript</th></tr>
+<tr><td><code>seed</code></td><td>Ticker-Datenbank anlegen</td><td>seed_db.py</td></tr>
+<tr><td><code>prices</code></td><td>Kurse laden</td><td>get_asset_data.py</td></tr>
+<tr><td><code>info</code></td><td>Stammdaten und Kennzahlen laden</td><td>get_asset_info.py</td></tr>
+<tr><td><code>isin</code></td><td>Fehlende ISINs nachtragen</td><td>backfill_isin.py</td></tr>
+<tr><td><code>freshness</code></td><td>Prüfen, ob die Kurse aktuell sind</td><td>check_freshness.py</td></tr>
+<tr><td><code>data-quality</code></td><td>Fehlerhafte Kurse in der Simulation finden</td><td>tradinglib.data_quality</td></tr>
+</table>
+<h3>Auswertung</h3>
+<table>
+<tr><th>Befehl</th><th>Zweck</th><th>Skript</th></tr>
+<tr><td><code>simulate</code></td><td>Indikatoren und Kennzahlen berechnen</td><td>asset_perf2.py</td></tr>
+<tr><td><code>simulate-index</code></td><td>Mitglieder eines Index neu berechnen</td><td>recalc_index.py</td></tr>
+<tr><td><code>quality</code></td><td>Qualitäts-Score berechnen oder anzeigen</td><td>tradinglib.quality_score</td></tr>
+<tr><td><code>risk-profile</code></td><td>Risikoprofile anzeigen oder neu kalibrieren</td><td>tradinglib.risk_profile</td></tr>
+<tr><td><code>score-eval</code></td><td>Aussagekraft von Scores und Filtern messen</td><td>score_eval.py</td></tr>
+<tr><td><code>correlation</code></td><td>Korrelationsindex neu berechnen</td><td>recalc_correlation.py</td></tr>
+<tr><td><code>fear-greed</code></td><td>Fear & Greed-Verlauf fortschreiben</td><td>log_fear_greed.py</td></tr>
+<tr><td><code>edge-scores</code></td><td>Wochenverlauf der Edge Scores fortschreiben</td><td>log_edge_scores.py</td></tr>
+<tr><td><code>warm-rotation</code></td><td>Rotationsseite vorberechnen</td><td>warm_rotation.py</td></tr>
+<tr><td><code>warm-stress</code></td><td>Market Stress vorberechnen</td><td>warm_market_stress.py</td></tr>
+<tr><td><code>pine-export</code></td><td>Strategien als Pine-Skripte exportieren</td><td>tradinglib.pine_strategy_export</td></tr>
+</table>
+<h3>Depot</h3>
+<table>
+<tr><th>Befehl</th><th>Zweck</th><th>Skript</th></tr>
+<tr><td><code>briefing</code></td><td>Depot-Briefing erstellen</td><td>morning_briefing.py</td></tr>
+<tr><td><code>trailing-stops</code></td><td>Trailing-Stops des eigenen Depots melden</td><td>notify_own_trails.py</td></tr>
+</table>
+<h3>Wartung (ändert vorhandene Daten, nur bei Bedarf)</h3>
+<table>
+<tr><th>Befehl</th><th>Zweck</th><th>Skript</th></tr>
+<tr><td><code>sim-repair</code></td><td>Simulation nach Aktiensplits reparieren</td><td>sim_repair.py</td></tr>
+<tr><td><code>sim-recompute</code></td><td>Simulationszeilen aus korrigierten Tageskursen neu rechnen</td><td>recompute_sim_rows.py</td></tr>
+<tr><td><code>repair-daily</code></td><td>Falsch zusammengefasste Tageskurse ersetzen</td><td>repair_daily_resample.py</td></tr>
+<tr><td><code>repair-hourly</code></td><td>Doppelte Stundenkurse in Ortszeit entfernen</td><td>repair_h60_local_copies.py</td></tr>
+<tr><td><code>repair-tz</code></td><td>Intraday-Zeiten von Ortszeit auf UTC umstellen</td><td>repair_intraday_tz.py</td></tr>
+<tr><td><code>rollback-tz</code></td><td>Umstellung der Minutendaten zurücknehmen</td><td>rollback_intraday_tz.py</td></tr>
+<tr><td><code>refill</code></td><td>Letzte Minuten- und Stundenkurse nachladen (startet sofort)</td><td>refill_recent.py</td></tr>
+<tr><td><code>migrate-groups</code></td><td>Rohstoffe, Währungen und Krypto aus der Gruppe INDEX herauslösen</td><td>migrate_asset_groups.py</td></tr>
+<tr><td><code>migrate-jobs</code></td><td>Scheduler-Jobs auf silvesto.py umstellen</td><td>tradinglib.scheduler_paths</td></tr>
+</table>
+
+<h2>Gut zu wissen</h2>
+<ul>
+  <li><code>help</code> startet nie etwas, es liest nur die Beschreibung. Auch <code>/help</code> hinter einem Befehl zeigt nur die Hilfe.</li>
+  <li>Statt des Befehls geht auch der Skriptname: <code>python silvesto.py get_asset_data 1d:1mo /loaded</code>.</li>
+  <li>Es wird immer das Python aus <code>.venv</code> benutzt, und der Befehl läuft im Programmordner. Relative Dateipfade gelten also von dort aus.</li>
+  <li>Die Skripte lassen sich weiterhin direkt aufrufen. Jobs im Scheduler müssen nicht geändert werden; wer sie umstellen möchte, stoppt den Scheduler und ruft <code>python silvesto.py migrate-jobs /apply</code> auf (ohne <code>/apply</code> nur Vorschau).</li>
+  <li>Argumente mit <code>^</code> in der Windows-Eingabeaufforderung (cmd) in Anführungszeichen setzen: <code>"/index:^GDAXI"</code>.</li>
+  <li>In Git Bash <code>MSYS2_ARG_CONV_EXCL='*'</code> voranstellen, sonst macht die Shell aus <code>/loaded</code> einen Dateipfad.</li>
+</ul>
+</body>
+</html>

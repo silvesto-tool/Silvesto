@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Eigene Transaktionen – Hilfe</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+</style>
+</head>
+<body>
+<h1>Eigene Transaktionen <small style="font-size:.6em;color:#888">own_trades_analysis.py</small></h1>
+
+<p>Vollständige Portfolio-Analyse aller offenen und geschlossenen Positionen aus der lokalen Trades-Datenbank (<code>trades{Jahr}.db</code>).</p>
+
+<h2>Eigenes Depot je Benutzer</h2>
+<p>Das Depot in <code>trades.db</code> gehört den Administratoren. Jeder Benutzer <b>ohne</b> Admin-Recht arbeitet in einem eigenen Depot (<code>trades_&lt;benutzer&gt;.db</code>), das beim ersten Login mit einem <b>Musterdepot</b> startet. Es folgt festen Regeln statt ausgesuchter Termine: ab Januar 2025 ein MSCI-World-ETF als Kern (20.000 € zum Start, dann 500 € Sparplan im Monat), dazu DAX-Werte, die nach der Standard-Kauf- und Verkaufsformel der App gehandelt werden – einmal im Monat geprüft, höchstens 8 Positionen zu je 2.500 €, mit den echten Dividenden. So zeigt es, was diese Signale getan hätten, nicht was man im Nachhinein weiß. Es ist ein Beispiel, kein Beleg für einen Vorteil der Formel; die DAX-Liste ist die heutige.</p>
+<ul><li>Kaufkurse sind die lokalen Schlusskurse am Handelstag (US-Werte in EUR umgerechnet), Gebühr 0,99 € je Order. Die Dividenden sind runde Beispielwerte, keine echten Zahlungen.</li>
+<li>Import, manuelle Buchungen, Trailing-Stops gelten nur für dieses Depot. Depot-Bewertung, Marktkarte, Übersicht, Sektorvergleich, Entnahme-Simulator und die Kauf-/Verkaufsmarker im Chart lesen ebenfalls das eigene Depot.</li>
+<li><b>↺ Musterdaten</b> (rechts oben auf der Seite) löscht alle Buchungen, Trailing-Stops des eigenen Depots und spielt die Beispieldaten neu ein. Das Admin-Depot kann so nicht zurückgesetzt werden.</li>
+<li>Nicht je Benutzer getrennt: die Ticker-Korrektur im Scalable-Import (schreibt die gemeinsame Ticker-Zuordnung) sowie Paper Trading und Multi Strategies.</li></ul>
+
+<h2>Bereichsübersicht</h2>
+<table>
+<tr><th>Bereich</th><th>Inhalt</th></tr>
+<tr><td><b>Offene Positionen</b></td><td>Aktuell gehaltene Titel mit Kaufpreis, aktuellem Kurs und unrealisiertem Gewinn/Verlust</td></tr>
+<tr><td><b>Normierte Kursverläufe</b></td><td>Drei Sichten der Kursentwicklung: gemeinsames Startdatum (Peer-Vergleich) sowie zwei „seit Einstieg"-Charts (je Position auf Basis 100 am Kaufdatum)</td></tr>
+<tr><td><b>Geschlossene Positionen</b></td><td>Abgeschlossene Trades mit Kauf-/Verkaufsdatum, Rendite in % und absolut</td></tr>
+<tr><td><b>Kumulierter Gewinn-Chart</b></td><td>Zeitlicher Verlauf des realisierten Gesamtgewinns als Linienchart</td></tr>
+<tr><td><b>Strategie-Kennzahlen</b></td><td>Profit-Faktor, Trefferquote, beste/schlechteste Trades je Strategie</td></tr>
+<tr><td><b>Monatliche Heatmap</b></td><td>Farbkodierter Monat × Jahr – Gewinne (grün) und Verluste (rot)</td></tr>
+<tr><td><b>Portfolio-Overlap</b></td><td>Warnung bei Doppelpositionen über mehrere Strategien hinweg</td></tr>
+<tr><td><b>Position Sizing Calculator</b></td><td>Berechnet die erlaubte Stückzahl, damit der maximale Verlust eines Trades dein festgelegtes Risikolimit nicht überschreitet</td></tr>
+<tr><td><b>Trailing-Stop-Verwaltung</b></td><td>Führt je offener Position einen mitziehenden Stop auf ATR-Basis und markiert, wenn er gerissen wurde</td></tr>
+</table>
+
+<h2>Normierte Kursverläufe – offene Positionen</h2>
+<p>Bei den offenen Positionen gibt es <b>drei</b> normierte Charts. „Normiert" heißt: jeder Kurs wird auf einen Startwert von <b>100</b> gesetzt, damit unterschiedlich teure Titel direkt vergleichbar werden. Entscheidend ist, <em>wann</em> dieses 100 gesetzt wird – das beantwortet jeweils eine andere Frage.</p>
+
+<table>
+<tr><th>Chart</th><th>Basis 100</th><th>X-Achse</th><th>Beantwortet</th></tr>
+<tr><td><b>Normalised Price Chart</b></td><td>gemeinsames Startdatum (oben wählbar)</td><td>Kalenderdatum</td><td>„Welcher meiner Titel lief im gewählten Zeitfenster am besten?" – echter <b>Peer-Vergleich</b></td></tr>
+<tr><td><b>Seit Einstieg (Kalender)</b></td><td>jeweiliger Kauftag der Position</td><td>Kalenderdatum</td><td>„Wie steht jede <em>meiner</em> Positionen seit dem Einstieg?" – entspricht der <b>unrealisierten P&amp;L</b> je Position</td></tr>
+<tr><td><b>Seit Einstieg (nach Haltedauer)</b></td><td>jeweiliger Kauftag der Position</td><td>Handelstage seit Kauf (0, 1, 2 …)</td><td>„Welche Position entwickelt sich seit Einstieg besser als die Peers?" – Verlaufsvergleich <b>unabhängig vom Kaufzeitpunkt</b></td></tr>
+</table>
+
+<div class="info"><b>Break-even-Linie:</b> In den beiden „seit Einstieg"-Charts markiert die gepunktete Linie bei <b>100</b> deinen Einstand. Eine Linie <b>über</b> 100 = Position im Plus, <b>unter</b> 100 = im Minus.</div>
+
+<p><b>Warum drei Sichten?</b> Für den reinen Peer-Vergleich ist der erste Chart das richtige Werkzeug, weil alle Titel dieselbe Basis und dasselbe Zeitfenster teilen. Die beiden „seit Einstieg"-Charts zeigen dagegen deine tatsächliche Position-Performance ab dem Kauftag:</p>
+<ul>
+  <li><b>Kalender-Variante</b> – die Linien starten an verschiedenen Kalendertagen (= an deinen jeweiligen Kaufdaten). Direkt ablesbar: der aktuelle Gewinn/Verlust je Position.</li>
+  <li><b>Haltedauer-Variante</b> – alle Linien starten links bei 100 und sind nach „Tagen seit Kauf" ausgerichtet. So lässt sich z. B. ablesen, welche Position 30 Handelstage nach dem Einstieg besser lief als die anderen – egal, wann du sie gekauft hast.</li>
+</ul>
+
+<div class="info">Das Kaufdatum je Titel ist der <b>früheste Kauf</b> der Position. Bei Nachkäufen bleibt also der ursprüngliche Einstieg der Bezugspunkt. Titel ohne lokale Kursdaten erscheinen nicht im Chart.</div>
+
+<h2>Position Sizing Calculator (Positionsgrößen-Rechner)</h2>
+<p>Dieser Rechner beantwortet <b>eine einzige Frage</b>: <em>„Wie viele Aktien darf ich kaufen, damit ich bei diesem Trade nicht mehr verliere, als ich bereit bin zu riskieren?"</em> Er bestimmt also <b>nicht</b>, wie viel Geld du investierst, sondern wie groß deine Position sein darf, damit dein maximaler Verlust (falls der Stop-Loss greift) einen festen Prozentsatz deines Kontos nicht überschreitet.</p>
+
+<h3 style="color:#444;font-size:.97em;margin:12px 0 4px">Eingaben</h3>
+<table>
+<tr><th>Feld</th><th>Bedeutung</th></tr>
+<tr><td><b>Kontogröße</b></td><td>Dein gesamtes Handelskapital</td></tr>
+<tr><td><b>Risiko pro Trade (%)</b></td><td>Wie viel Prozent des Kontos du bei diesem Trade maximal verlieren willst (Faustregel: 1–2 %)</td></tr>
+<tr><td><b>Einstiegskurs</b></td><td>Geplanter Kaufpreis je Aktie</td></tr>
+<tr><td><b>Stop-Loss-Kurs</b></td><td>Kurs, bei dem du die Position mit Verlust schließt (muss unter dem Einstieg liegen)</td></tr>
+<tr><td><b>Take-Profit (optional)</b></td><td>Zielkurs für den Ausstieg mit Gewinn – nur für das Chance-Risiko-Verhältnis</td></tr>
+</table>
+
+<h3 style="color:#444;font-size:.97em;margin:12px 0 4px">Die Rechnung (Beispiel)</h3>
+<p>Beispiel: Konto 100.000 €, Risiko 2 %, Einstieg 84 €, Stop-Loss 82 €.</p>
+<table>
+<tr><th>Schritt</th><th>Formel</th><th>Beispielwert</th></tr>
+<tr><td>Risiko pro Aktie</td><td>Einstieg − Stop-Loss</td><td>84 − 82 = <b>2 €</b></td></tr>
+<tr><td>Risikobetrag (Konto)</td><td>Kontogröße × Risiko %</td><td>100.000 × 2 % = <b>2.000 €</b></td></tr>
+<tr><td>Empfohlene Stückzahl</td><td>Risikobetrag ÷ Risiko pro Aktie</td><td>2.000 ÷ 2 = <b>1.000 Aktien</b></td></tr>
+<tr><td>Positionswert</td><td>Stückzahl × Einstieg</td><td>1.000 × 84 = <b>84.000 €</b></td></tr>
+</table>
+
+<div class="info"><b>Wichtig:</b> Der <b>Positionswert</b> (84.000 €) ist nur das gebundene Kapital, <b>nicht</b> dein Risiko. Dein tatsächliches Verlustrisiko bleibt der Risikobetrag (2.000 €) – das eigentliche Sicherheitsnetz ist der Stop-Loss.</div>
+
+<p><b>Kernidee:</b> Der Stop-Loss-Abstand steuert die Positionsgröße. Ein enger Stop-Loss (hier 2 € Abstand) erlaubt eine große Position; ein tieferer Stop-Loss (z. B. 79 € = 5 € Abstand) erlaubt nur 400 Aktien (2.000 ÷ 5) – das Konto-Risiko bleibt in beiden Fällen identisch bei 2.000 €.</p>
+
+<p><b>Take-Profit:</b> Trägst du einen Take-Profit über dem Einstieg ein, zeigt der Rechner zusätzlich das <b>Chance-Risiko-Verhältnis</b>. Beispiel Take-Profit 90 € → Gewinn 6 € je Aktie ÷ Risiko 2 € = <b>1 : 3</b> (du riskierst 1 €, um 3 € zu gewinnen; Faustregel: mindestens 1 : 2).</p>
+
+<h2>Kennzahlen</h2>
+<table>
+<tr><th>Kennzahl</th><th>Formel / Bedeutung</th></tr>
+<tr><td>Profit-Faktor</td><td>Summe Gewinne ÷ Summe Verluste (Ziel: &gt; 1,5)</td></tr>
+<tr><td>Trefferquote</td><td>Anzahl Gewinn-Trades ÷ Gesamtzahl Trades × 100</td></tr>
+<tr><td>Ø Gewinn/Trade</td><td>Realisierter Gewinn ÷ Anzahl abgeschlossener Trades</td></tr>
+<tr><td>Max. Drawdown</td><td>Größter kumulierter Rückgang vom Hoch (Risikokennzahl)</td></tr>
+</table>
+
+<h2>Trailing-Stop-Verwaltung</h2>
+<p>Ein <b>mitziehender</b> Stop: Er wandert mit dem höchsten Kurs nach oben, den die
+Position seit dem Einstieg erreicht hat, und bleibt stehen, wenn der Kurs fällt. Der
+Abstand richtet sich nach der Schwankungsbreite des Titels (ATR), nicht nach einem
+festen Prozentsatz — ein ruhiger Wert bekommt einen engen Stop, ein volatiler einen
+weiten.</p>
+
+<table>
+<tr><th>Schritt</th><th>Rechnung</th></tr>
+<tr><td>High-Water-Mark (HWM)</td><td><code>max(bisheriger HWM, aktueller Kurs)</code> · Startwert = Einstandskurs</td></tr>
+<tr><td>Stop-Level</td><td><code>HWM − Multiplikator × ATR</code> · Multiplikator einstellbar, Standard <b>2,5</b></td></tr>
+<tr><td>Ohne ATR</td><td><code>HWM × 0,92</code> (8 % Abstand) — Ersatzregel, wenn für den Titel kein ATR vorliegt</td></tr>
+<tr><td>Gerissen</td><td><code>aktueller Kurs ≤ Stop-Level</code> → die Zeile wird rot markiert</td></tr>
+</table>
+
+<p>Der ATR stammt aus <code>asset_simulation_*.db</code> (jüngster gespeicherter Wert),
+die Kurse aus der lokalen Tagesreihe. Gespeichert wird je Titel in
+<code>trades.db</code> → <code>own_trades_trails</code>.</p>
+
+<div class="warn"><b>Der HWM wächst nur, wenn du „Trailing Stops aktualisieren" drückst.</b>
+Es gibt keinen automatischen Job dafür. Zwischenhochs, die zwischen zwei Klicks
+entstehen, kennt die Marke nicht — der Stop steht dann zu tief. Wer den Stop ernsthaft
+nutzt, sollte regelmäßig aktualisieren.</div>
+
+<div class="info"><b>Alle Beträge stehen in der Systemwährung.</b> Einstand, Kurs, HWM,
+Stop und ATR werden auf dieselbe Währung gebracht, bevor gerechnet wird — die Spalte
+„Währung" zeigt welche. Nötig ist das, weil die Einstände aus <code>trades.db</code> in
+der Abrechnungswährung gebucht sind (Scalable bucht in EUR), Kurse und ATR aber in der
+Notierungswährung des Listings stehen: bei einem LSE-Titel in <b>Pence</b>, in New York
+in <b>USD</b>. Lässt sich für einen Titel kein Wechselkurs ermitteln, wird er
+<b>übersprungen</b> und gemeldet, statt einen Stop in der falschen Währung anzuzeigen.</div>
+
+<div class="info">Die Verwaltung ist rein <b>informativ</b> — sie markiert einen
+gerissenen Stop, verkauft aber nichts.</div>
+
+<h2>Depot-Bewertung: Anleihen-Beimischung</h2>
+<p>Im Tab <b>Depot-Bewertung</b> steht unter den Klumpen ein Abschnitt, der eine Frage beantwortet:
+<b>Wie viel Staatsanleihen bräuchte das Depot, damit es im gewählten Risiko bleibt?</b> Gerechnet wird mit dem
+heutigen Zusammenspiel von Aktien und Anleihen. Die Rechnung ist auf ältere Anleger mit einem Anlagehorizont von
+5–10 Jahren ausgelegt. Sie ist eine Risikorechnung, keine Renditeprognose: Schwankungen und Zusammenhänge lassen sich
+messbar gut vorhersagen, Renditen kaum.</p>
+<table>
+<tr><th>Schritt</th><th>Regel</th></tr>
+<tr><td>Risikobudget</td><td>Jedes Risikoprofil hat eine <b>Ziel-Vola für das ganze Depot</b>: konservativ 6 %, ausgewogen 8 %,
+dynamisch 10 %, offensiv 12 % p.a. (einstellbar). Das entspricht grob einer Mischung 25/75, 45/55, 60/40 bzw. 75/25
+Aktien/Anleihen seit 2003. Vorgeschlagen wird der <b>kleinste</b> Anleihen-Anteil, mit dem das Depot dieses Ziel
+einhält. Der Rest bleibt in Aktien, die über 5–10 Jahre die höhere Renditeerwartung tragen.</td></tr>
+<tr><td>Zusammenspiel heute</td><td>Die Schwankungen stammen aus dem letzten Jahr. Die Korrelationen nimmt die Rechnung
+je Paar aus dem <b>höheren</b> Wert von 1 und 3 Jahren, also mit dem schwächeren Schutz. Seit 2022 springt die Korrelation
+zwischen Aktien und Anleihen innerhalb weniger Wochen zwischen −0,5 und +0,2. Eine kurze negative Phase soll den Schutz
+nicht schönrechnen.</td></tr>
+<tr><td>Laufzeiten</td><td>Der Anleiheteil wird auf kurze (1–3 J.), mittlere (7–10 J.) und lange (15–30 J. bzw. 20+ J.)
+Staatsanleihen-ETFs verteilt. Die mittlere <b>Duration liegt bei etwa der Hälfte des Horizonts</b>, nie darüber: Bei
+gleichmäßigen Entnahmen ist das Geld im Schnitt nach halber Zeit fällig. Ein Zinsanstieg wird bis dahin durch den höheren
+Zins wieder aufgeholt. Innerhalb dieses Bandes gewinnt die ruhigste Mischung. Lange Anleihen bekommen also nur Gewicht,
+solange sie das Depot tatsächlich absichern. Bei 5 Jahren Horizont bleiben meist nur Kurzläufer, bei 10 Jahren eine
+Mischung aus kurz und lang.</td></tr>
+<tr><td>Krisentest</td><td>Die Mischung wird mit den heutigen Depotgewichten durch drei Krisen gerechnet: Finanzkrise
+2008/09, Corona 2020 und Zinswende 2022. 2022 ist der Fall, in dem Aktien und Anleihen gemeinsam fielen und den eine
+Vola-Zahl allein nicht zeigt. Fehlt für über 40 % des Depotwerts die Kurshistorie, bleibt die Spalte leer.</td></tr>
+</table>
+<table>
+<tr><th>Auswahl „Anleihen“</th><th>ETFs (Beispiele je Laufzeit)</th><th>Hinweis</th></tr>
+<tr><td>Euro-Staatsanleihen</td><td>iShares € Govt Bond 1-3yr / 7-10yr / 15-30yr</td><td>kein Währungsrisiko</td></tr>
+<tr><td>US-Treasuries</td><td>iShares $ Treasury Bond 1-3yr / 7-10yr / 20+yr (Xetra, in EUR)</td><td>Ohne Währungssicherung:
+Der Dollarkurs schwankt mit und hat in Krisen oft gegen Aktien gewirkt. Die Zeit vor der Notierung ist mit SHY/IEF/TLT in
+Euro ergänzt. Gesicherte Varianten gibt es erst seit 2017/18, zu kurz für den Krisentest.</td></tr>
+<tr><td>Beides</td><td>je Laufzeit halb Euro, halb US</td><td></td></tr>
+</table>
+<p>Die Kurse der Anleihe-ETFs kommen mit wieder angelegten Ausschüttungen von der Datenquelle und werden nicht in die lokalen
+Kurs-Datenbanken geschrieben. Anleihe-Fonds, die schon im Depot liegen (erkannt am Namen, z. B. „Govt Bond“, „Treasury“,
+„Anleihe“), zählen als vorhandener Anleiheteil. Verkaufen schlägt die Rechnung sie nie vor. Ziel-Vola, Horizont und Region
+werden je Benutzer gespeichert und gelten auch für das Briefing.</p>
+<div class="info"><b>Im Briefing:</b> Weicht der rechnerische Anteil um 10 Prozentpunkte oder mehr vom gehaltenen ab, erscheint
+im Wochenbericht ein Anpassungshinweis mit eigener Push-Zeile. Im Tagesbericht erscheint er nur, wenn er neu ist oder sich
+der Vorschlag seit dem Vortag um mindestens 10 Prozentpunkte bewegt hat. Sonst bleibt der Block zugeklappt.</div>
+<div class="info">Die genannten ETFs sind Beispiele für die Laufzeitklassen, keine Produktempfehlung. Kosten, Steuern und die
+Höhe der Zinsen sind nicht berücksichtigt. Die Rechnung beruht auf vergangenen Kursen und ist keine Anlageberatung.</div>
+
+<h2>Was wäre wenn: das Depot vor 5, 10, 15 oder 20 Jahren</h2>
+<p>Der Tab <b>Was wäre wenn</b> rechnet das heutige Depot rückwärts: einmal so, wie es ist, und je Risikoprofil mit
+Staatsanleihen und Rohstoffen daneben. Alle Zeilen laufen über dieselben Jahre und lassen sich direkt vergleichen.</p>
+<table>
+<tr><th>Zeile</th><th>Inhalt</th></tr>
+<tr><td>Depot heute</td><td>Die heutigen Positionen mit ihren heutigen Gewichten. Ist ein Titel jünger als der Zeitraum,
+steht bis zu seinem ersten Kurs der Index seines Heimatmarkts (DAX, IBEX, FTSE, CAC, S&amp;P 500).</td></tr>
+<tr><td>Depot-Märkte</td><td>Dieselben Gewichte, aber jeder Titel durch seinen Index ersetzt. Der Abstand zu „Depot heute“
+ist der Effekt der Titelauswahl. Die ist mit heutigem Wissen getroffen und schmeichelt der Rückrechnung.</td></tr>
+<tr><td>Konservativ … Offensiv</td><td>Aktienteil wie das Depot, dazu Anleihen und Rohstoffe. Der Anleihen-Anteil kommt aus
+der Anleihen-Beimischung oben (Ziel-Vola 6/8/10/12 %, heutige Zusammenhänge), die Laufzeiten ebenfalls. Rohstoffe:
+10 % bei konservativ und ausgewogen, 5 % bei dynamisch und offensiv. Alle Anteile sind in der Tabelle änderbar.</td></tr>
+</table>
+<p>Wählbar sind Gold, ein breiter Rohstoff-Korb oder beides, jährliches Umschichten auf die Zielanteile oder kaufen und
+halten, sowie der Anlagebetrag. Gezeigt werden Wertentwicklung, Rückgang vom Höchststand, Endwert, Rendite und Schwankung
+p. a., größter Rückgang, schlechtestes Kalenderjahr, längste Erholung (vom Hoch bis zum neuen Hoch) und Rendite je
+Schwankung, dazu Rendite und größter Rückgang für alle vier Zeiträume nebeneinander.</p>
+<p>Unter den Tabellen steht eine <b>Einordnung</b> für den gewählten Zeitraum. Sie entsteht regelbasiert aus den gerechneten Zahlen, ohne KI: was Ihr Profil an Rendite gekostet und an Rückgang erspart hätte, wie viel die Titelauswahl gegenüber den Indizes ausmacht, welche Mischung am meisten Rendite je Schwankung brachte, ob die Schwankung des Profils beim Ziel blieb, wie viel des Rückgangs in den Krisen 2008/09, 2020 und 2022 aufgefangen wurde, wie lange die längste Durststrecke war und ob das Bild über alle vier Zeiträume gleich bleibt.</p>
+<p>Die Anleihe-ETFs gibt es erst ab 2008. Der 20-Jahres-Zeitraum beginnt deshalb im Januar 2008, für alle Zeilen
+gemeinsam. Kurse kommen von der Datenquelle mit wieder angelegten Ausschüttungen, in Systemwährung, und werden nicht gespeichert.
+Bei IBEX, FTSE und CAC fehlen die Dividenden. Ein Tagessprung über 75 % gilt als Datenfehler.</p>
+<div class="info">Die Rückrechnung zeigt, wie sich die Mischungen verhalten hätten: wie tief die Rückgänge waren und wie
+lange die Erholung dauerte. Sie zeigt nicht, was ein Anleger damals verdient hätte, denn die Titel sind mit heutigem
+Wissen ausgewählt, und die Anleihen-Anteile stammen aus der heutigen Rechnung. Kosten, Steuern und Entnahmen sind nicht
+berücksichtigt. Keine Prognose, keine Anlageberatung.</div>
+
+<h3>Gewichtung im Vergleich</h3>
+<p>Darunter dieselben Titel, aber nach einer Regel verteilt statt nach den heutigen Gewichten (nur Aktienteil, ohne
+Anleihen und Rohstoffe daneben). Zeitraum und Umschichten wie oben eingestellt.</p>
+<table>
+<tr><th>Regel</th><th>Verteilung</th></tr>
+<tr><td>Depot heute</td><td>Die heutigen Gewichte, jedes Jahr darauf zurückgesetzt.</td></tr>
+<tr><td>Depot zum Einstand</td><td>Dieselben Titel nach Kaufbetrag gewichtet (heutiger Wert / (1 + Gewinn seit Kauf)). Der Abstand zu „Depot heute“ ist der Teil, der nur daher kommt, dass die Gewinner seit dem Kauf gewachsen sind.</td></tr>
+<tr><td>Gleichgewicht</td><td>Jeder Titel gleich viel. Nichts wird geschätzt.</td></tr>
+<tr><td>Inverse Volatilität</td><td>Gewicht umgekehrt zur Schwankung; ruhigere Titel bekommen mehr.</td></tr>
+<tr><td>Risikoparität</td><td>Jeder Titel trägt gleich viel zum Gesamtrisiko bei; Titel, die gleich laufen, zählen nicht doppelt.</td></tr>
+<tr><td>Minimum-Varianz</td><td>Die Mischung mit der geringsten Gesamtschwankung (nur Käufe). Neigt zu wenigen ruhigen Titeln.</td></tr>
+<tr><td>Hierarchische Risikoparität</td><td>Gruppen nach Korrelation, Risiko von oben nach unten auf die Gruppen verteilt.</td></tr>
+<tr><td>Depot-Märkte (Indizes)</td><td>Zum Vergleich: die heutigen Gewichte, jeder Titel durch den Index seines Heimatmarkts ersetzt.</td></tr>
+</table>
+<p>Schwankungen und Korrelationen werden bei jedem Umschichten nur aus den 252 Handelstagen davor geschätzt
+(Ledoit-Wolf-Schrumpfung), also ohne Kenntnis der Zukunft. Der Beginn rückt deshalb um ein Jahr nach hinten, wenn davor
+keine Kurse vorliegen. <b>Höchstens je Titel</b> begrenzt jede Regel außer „Depot heute“ (Vorgabe 20 %, mindestens
+1 / Anzahl Titel). Die Tabelle zeigt zusätzlich den <b>Umschlag je Umschichtung</b>: wie viel des Depots dabei im Mittel
+gekauft bzw. verkauft würde. Im Aufklapper „Gewichte heute je Regel“ steht, was jede Regel heute halten würde.</p>
+<div class="info">Gleiche Auswahl, andere Verteilung: Der Vergleich zeigt, wie die Regeln dieselben Titel verteilt hätten,
+nicht ob die Titel gut gewählt waren. Umschichten kostet in der Praxis Gebühren und auf Gewinne Steuer; beides ist nicht
+eingerechnet.</div>
+
+<h2>Meine Käufe gegen den Index</h2>
+<p>Jeder Kauf aus dem eigenen Depot wird einzeln mit dem Index verglichen, zu dem der Titel gehört – über genau dieselben Tage. Die Frage dahinter: Hätte ich mit dem Index allein mehr verdient?</p>
+<ul>
+<li><b>Kaufposten:</b> jeder Kauf ist ein Posten. Verkäufe schließen die ältesten Posten zuerst (FIFO); ein teilweise verkaufter Kauf zählt als verkaufter und als gehaltener Teil.</li>
+<li><b>Rendite:</b> verkauft = Verkaufskurs / Kaufkurs laut Abrechnung; gehalten = letzter Schlusskurs / Schlusskurs am Kauftag (Börsenwährung).</li>
+<li><b>Vergleichsindex:</b> der Index, in dem der Titel heute geführt wird (DAX vor MDAX vor SDAX vor TecDAX …), sonst der Heimatmarkt nach Börsenkürzel (.DE → DAX, .MC → IBEX, .L → FTSE, ohne Kürzel → S&amp;P 500).</li>
+<li><b>Oben</b> stehen die Rendite der Käufe und der Indizes (nach Kaufbetrag gewichtet), der Abstand in Prozentpunkten und wie viele Posten vor ihrem Index liegen.</li>
+<li><b>Je Titel:</b> Balken mit dem Abstand zum Index, mehrere Käufe eines Titels zusammengefasst.</li>
+<li><b>Kauf nach einem Kursrutsch:</b> die Posten gruppiert danach, wie weit der Titel beim Kauf unter seinem 52-Wochen-Hoch stand. Damit lässt sich prüfen, ob „kaufen, was stark gefallen ist“ bei den eigenen Käufen funktioniert hat. Bei wenigen Posten ist das eine Rückschau, kein Beleg.</li>
+</ul>
+<p><b>Nicht enthalten:</b> Dividenden (DAX, MDAX und SDAX sind Performance-Indizes mit Dividenden – für deutsche Titel ist der Vergleich daher etwas zu streng), Gebühren, Steuern, Wechselkurse gehaltener Titel in Fremdwährung. Alle Daten werden nur gelesen.</p>
+<h2>Zeitraum-Filter</h2>
+<p>Über das Jahres-Dropdown oben rechts lässt sich die Analyse auf ein bestimmtes Kalenderjahr einschränken. Standardmäßig wird das aktuelle Jahr gezeigt.</p>
+
+<div class="info">Die Daten liegen in <code>database/trades{Jahr}.db</code>. Für Paper-Trading werden dieselben Tabellen genutzt wie für Live-Trading, jedoch mit dem Modus-Flag <code>paper</code>.</div>
+</body>
+</html>

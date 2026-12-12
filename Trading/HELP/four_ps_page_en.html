@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>4PS Method – Help</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fef7e0;border-left:4px solid #f9ab00;padding:7px 11px;margin:8px 0;font-size:.9em}
+h3{color:#174ea6;font-size:.97em;margin:11px 0 3px}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f1f3f4;padding:1px 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<h1>4PS Method <small style="font-size:.6em;color:#888">four_ps_page.py · four_ps.py · indicator/fps.py</small></h1>
+
+<p>The <b>four phase sequence</b> looks for stocks that have <b>already proven</b> they can
+run harder than their index, and enters at the start of their next trend leg. The idea: the
+benchmark index historically bounces off its <b>200-week moving average</b> and then runs
+60–90 %. A name that is supposed to outperform must have done considerably more in the past
+— and tends to do it again.</p>
+
+<h2>The four phases</h2>
+<table>
+<tr><th>Phase</th><th>Meaning</th><th>How the app checks it</th></tr>
+<tr><td><b>1 – history</b></td><td>Proven trend history</td>
+  <td>Monthly zigzag (default 25 % reversal): at least one <b>completed</b> up-leg above the
+  threshold (default 90 %)</td></tr>
+<tr><td><b>2 – base</b></td><td>Sideways consolidation near the highs</td>
+  <td>Longest weekly window (min. 8 weeks) whose high/low range stays within the base width
+  (default 25 %) and whose high sits close to the <b>record high</b> (default ≤ 15 % below,
+  record window 10 years)</td></tr>
+<tr><td><b>3 – breakout</b></td><td>Start of the new trend, entry</td>
+  <td>Close above the base high (+ buffer, default 0.5 %) <b>and</b> above the rising
+  40-week SMA; stop = max(base low, breakout − 12 %); target = entry + 80 %</td></tr>
+<tr><td><b>4 – trend</b></td><td>Trend confirmed, position held</td>
+  <td>Price holds above the breakout level for a few weeks (default 2) and above the
+  40-week SMA</td></tr>
+</table>
+
+<p><b>Exit:</b> close below the 40-week SMA (trend break) or below the stop. Optional
+trailing stop and profit taking at the target (both off by default — the method typically
+holds for 12–18 months).</p>
+
+<div class="info"><b>Causal, therefore backtestable:</b> base levels come exclusively from
+<b>completed</b> weeks, the Phase 1 history from <b>confirmed</b> monthly legs (a high only
+counts once the counter-move has confirmed it). No value on day D uses data after D — the
+signals are usable in a backtest and are not hindsight.</div>
+
+<h2>The page</h2>
+<ul>
+  <li><b>Index regime</b> (header): benchmark vs its 200-week SMA, size of the running
+      up-leg and a table of past legs.</li>
+  <li><b>🔎 Screener:</b> every member of the selected indices, ranked by phase and relative
+      strength. Filters for phase, RS and distance to the breakout. The result can be stored
+      as <i>monitored assets</i> or copied as a ticker list; clicking a row fills the detail
+      tab.</li>
+  <li><b>📈 Detail:</b> weekly chart with base, breakout, stop, target and signals, plus a
+      monthly chart of all past up-legs (green = Phase 1 proof), together with the trade plan
+      (stop, target, R/R).</li>
+  <li><b>📘 Method:</b> short description and a ready-made strategy block for Multi
+      Strategies.</li>
+</ul>
+
+<h2>Finding candidates fast: the setup score</h2>
+<p>Not every breakout is worth the same. Five features known <b>before</b> the breakout
+separate winners from losers across 3,561 breakouts since 2015. The <b>setup score</b>
+counts how many are met (column <code>fps_setup</code>, rules in
+<code>four_ps.SETUP_RULES</code>):</p>
+<table>
+<tr><th>Feature</th><th>Condition</th><th>Evidence</th></tr>
+<tr><td>Short base</td><td>≤ 12 weeks</td><td>8–12 w: 48 % hit rate, PF 3.38 — 30–60 w only 38 %, PF 1.72</td></tr>
+<tr><td>Tight base</td><td>range ≤ 20 %</td><td>10–15 %: PF 3.26 vs 2.27 at 20–26 %</td></tr>
+<tr><td>Rising trend</td><td>weekly SMA +5 % over 8 weeks</td><td>47 % hit rate, PF 3.37 instead of 40 % / 2.19</td></tr>
+<tr><td>Lead</td><td>trigger ≥ 20 % above the SMA</td><td>20–40 %: 49 % hit rate, PF 3.30 — just above the SMA only 36 %</td></tr>
+<tr><td>Relative strength</td><td>RS 52w ≥ 20 pp</td><td>from +50 pp: avg +14.0 % per trade, PF 3.16</td></tr>
+</table>
+<table>
+<tr><th>Score</th><th>Breakouts</th><th>Win</th><th>Avg</th><th>PF</th></tr>
+<tr><td>0</td><td>1,611</td><td>38.1 %</td><td>+3.7 %</td><td>1.86</td></tr>
+<tr><td>1</td><td>944</td><td>40.0 %</td><td>+5.4 %</td><td>2.14</td></tr>
+<tr><td>2</td><td>458</td><td>42.6 %</td><td>+8.8 %</td><td>2.86</td></tr>
+<tr><td><b>3</b></td><td>309</td><td><b>48.9 %</b></td><td><b>+11.0 %</b></td><td><b>3.37</b></td></tr>
+<tr><td><b>4</b></td><td>205</td><td><b>51.7 %</b></td><td><b>+17.1 %</b></td><td><b>3.86</b></td></tr>
+</table>
+<div class="info"><b>The fast route to a short list:</b> filter phase to <i>2 · base</i>, set
+<i>min. setup score</i> to 3 and <i>max. distance to breakout</i> to roughly 3–5 %. The table
+is already sorted by phase, score and relative strength — the top rows are the names close
+to their trigger <b>and</b> carrying the favourable features. Example S&amp;P 500 on
+2026-08-30: six names remained out of 457 (INCY score 5, FTNT 4, BMY/GOOGL/MGM/CMI 3).</div>
+<p>The score is also a column in the simulation DB, so it works in buy/sell formulas:
+<code>(fps_buy &gt; 0) &amp; (fps_setup &gt;= 3)</code>. The detail view lists which of the five
+conditions are met and with what value.</p>
+<p><b>What did not help:</b> <b>volume</b> at the breakout (higher volume was slightly worse:
+PF 1.91 above 1.3× vs 2.46 below average) and the <b>size of the past trend</b> — a name with
+4,000 % history does not break out better than one with 200 %. Both are deliberately not in
+the score.</p>
+
+<h2>Screener columns</h2>
+<table>
+<tr><th>Column</th><th>Meaning</th></tr>
+<tr><td><b>Phase</b></td><td>0 no history · 1 watchlist · 2 base · 3 breakout · 4 trend</td></tr>
+<tr><td><b>Base (w)</b></td><td>Length of the current sideways base in weeks. Empty = no valid
+  base right now (too wide, too short, or too far below the record high).</td></tr>
+<tr><td><b>to breakout %</b></td><td>How much the price still has to rise to take out the base
+  high (0.4 = 0.4 % below the trigger). <b>Empty from phase 3 on</b> — the breakout already
+  happened.</td></tr>
+<tr><td><b>best trend %</b></td><td>Largest <b>completed</b> past up-leg (monthly zigzag) — the
+  Phase 1 proof. What the stock managed before, the method expects it to manage again.</td></tr>
+<tr><td><b>running %</b></td><td>The <b>current</b> leg: price against the last confirmed zigzag
+  low. Compared with <i>best trend</i> it shows how much room this trend historically still has.
+  While a stock is falling it measures the rebound off the running low. Equals
+  <code>fps_trend_gain</code>.</td></tr>
+<tr><td><b>RS 52w (pp)</b></td><td>Relative strength: own 52-week return minus the benchmark's,
+  in percentage points. Equals <code>fps_rs</code>.</td></tr>
+<tr><td><b>Sector</b></td><td>Sector from <code>asset_info</code>.</td></tr>
+<tr><td><b>vs. sector (pp)</b></td><td>Own 52-week return minus the sector <b>median</b>.
+  Positive = beats its own sector. Empty with fewer than 5 sector peers.</td></tr>
+<tr><td><b>Rank in sector %</b></td><td>Percentile among the sector peers: 100 = best of the
+  sector, 50 = exactly the median.</td></tr>
+<tr><td><b>off high %</b></td><td>Distance to the highest <b>close</b> ever reached in the local
+  history (<b>all-time high</b>), always ≤ 0. Equals <code>fps_dist_high</code>.
+  <b>Do not confuse:</b> the Phase 2 filter measures against the <b>record window</b>
+  (<code>record_weeks</code>, 10 years by default). Commerzbank sits 86 % below its 2007 high yet
+  at a 10-year high — which is why it qualifies.</td></tr>
+<tr><td><b>Price</b></td><td>Last close in quotation currency.</td></tr>
+<tr><td><b>Stop / Target</b></td><td>Only with an open position (phase 3/4): stop = max(base low,
+  breakout − stop percent), target = entry + target percent.</td></tr>
+<tr><td><b>last signal</b></td><td>The method's most recent buy/sell signal, with date.</td></tr>
+</table>
+<p>The detail view shows the same figures as metrics (<i>best trend</i>, <i>running trend</i>,
+<i>RS 52w</i>, <i>off all-time high</i>, <i>vs. sector</i>). The same table is available in the
+app under the <b>📘 Method</b> tab.</p>
+
+<h2>Columns in chart and backtest (fps_*)</h2>
+<table>
+<tr><th>Column</th><th>Meaning</th></tr>
+<tr><td><code>fps_phase</code></td><td>0 = no history, 1 = watchlist, 2 = base, 3 = breakout, 4 = trend</td></tr>
+<tr><td><code>fps_best_trend</code></td><td>best completed monthly up-leg so far (%)</td></tr>
+<tr><td><code>fps_trend_gain</code></td><td>running up-leg since the last confirmed low (%)</td></tr>
+<tr><td><code>fps_base_high</code> / <code>fps_base_low</code></td><td>high/low of the active base (0 = no base)</td></tr>
+<tr><td><code>fps_base_weeks</code></td><td>length of the base in weeks</td></tr>
+<tr><td><code>fps_breakout</code></td><td>1 on the breakout day, else 0</td></tr>
+<tr><td><code>fps_buy</code> / <code>fps_sell</code></td><td>price on the signal day (empty otherwise, 0 in the DB)</td></tr>
+<tr><td><code>fps_stop</code> / <code>fps_target</code></td><td>stop and target level of the open position</td></tr>
+<tr><td><code>fps_rs</code></td><td>52-week relative strength vs the benchmark (percentage points)</td></tr>
+<tr><td><code>fps_dist_high</code></td><td>distance to the all-time high (%, ≤ 0)</td></tr>
+</table>
+
+<h2>Sector comparison</h2>
+<p>Screener and detail view also show where a name stands <b>inside its sector</b>, over
+52 weeks:</p>
+<ul>
+  <li><b>Sector</b> — from <code>asset_info.sector</code>.</li>
+  <li><b>vs. sector (pp)</b> — own 52-week return minus the sector <b>median</b>.
+      Positive = the name outperforms its sector.</li>
+  <li><b>Rank in sector %</b> — percentile among the sector peers (100 = best).</li>
+  <li>The filter <b>“Only names above the sector median”</b> hides the laggards.</li>
+</ul>
+<p>The <b>peer group</b> is the sector <i>inside the selected universe</i> — not a sector ETF
+and not a global sector index — so the statement is "better than the typical name of that
+sector in my selection". Sectors with fewer than 5 members stay empty; a median of two names
+says nothing. The reference is computed once a day and stored in
+<code>rotation_cache.db</code> (~8 s for 656 tickers).</p>
+<div class="warn">The sector comparison is a <b>snapshot</b> and deliberately does <b>not</b>
+become an <code>fps_*</code> column in the simulation DB: it depends on the selected universe
+and is not a causal time series. For backtest formulas <code>fps_rs</code> (relative strength
+against the index) remains the right measure.</div>
+
+<h2>Use in the chart, Strategy Finder and Multi Strategies</h2>
+<ul>
+  <li><b>Asset Viewer:</b> enable the <code>fps</code> overlay — it draws base, breakout,
+      stop, target and the buy/sell markers.</li>
+  <li><b>Buy/sell formulas:</b> e.g. buy <code>(fps_buy &gt; 0)</code>, stricter
+      <code>(fps_breakout &gt; 0) &amp; (fps_rs &gt; 0) &amp; (fps_best_trend &gt; 150)</code>,
+      sell <code>(fps_sell &gt; 0)</code>. Or state-based without signal columns:
+      buy <code>(fps_phase &gt;= 3)</code>, sell <code>(fps_phase &lt; 3)</code>.</li>
+  <li><b>Ranking</b> per index via <code>'order_by': 'fps_best_trend'</code> or
+      <code>'fps_rs'</code>.</li>
+</ul>
+
+<div class="warn"><b>Prerequisite for the backtest:</b> the columns have to be written to the
+simulation databases once: <code>python asset_perf2.py /backfill:fps /force</code> (plus per
+year <code>/year:2024</code> or <code>/all</code>). A full <code>init</code> run fills them as
+well. Without the backfill everything is zero and the formulas produce no signals.</div>
+
+<h2>Parameters</h2>
+<p>Every threshold can be edited in the <b>⚙ Method parameters</b> expander and is stored per
+user in <code>config.db</code> (<code>fps_params</code>). The <code>fps</code> indicator
+exposes the same parameters in the indicator settings dialog; both paths use the same engine
+(<code>tradinglib/four_ps.py</code>).</p>
+
+<div class="warn"><b>Why those two filters matter:</b> without them a stock that has been
+falling for a year still qualifies — the 52-week high sinks along with the price, so a relief
+rally inside a downtrend looks like a breakout (example Kimberly-Clark 2026: 26 % below its
+record high, falling weekly SMA, buy signal anyway). Measured across S&amp;P 500 + DAX/MDAX/SDAX
+since 2015 the two filters lift the hit rate from 37.2 % to 40.8 % and the profit factor from
+1.96 to 2.02, at about a third fewer signals.</div>
+
+<h2>What the method delivers</h2>
+<p>Backtest over the same 656 names since 2015 (signal to signal, no costs): 3,615 trades,
+<b>41.2 % winners</b>, mean <b>+6.6 %</b>, profit factor <b>2.40</b>, average holding period
+<b>190 days</b>. That is the classic trend-following profile: many small losses at the stop,
+carried by a few large winners. Judging it by the median (which is negative) misreads the
+method — it lives off the right tail.</p>
+
+<p>Exit length is the biggest lever: SMA20 yields PF 1.68, SMA30 2.03, SMA40 (default) 2.32,
+SMA50 2.46 — the profit factor rises <b>monotonically</b> with the holding period (99 → 209
+days), while the annualised figure stays around 12 % per position. Trailing stop and profit
+taking at the target <b>hurt</b> (PF 1.99 and 1.93) because they cut off exactly that right
+tail — both are off by default. The SMA40 + 12 % stop default beat SMA30 + 8 % in all three
+sub-periods (2015–19, 2020–22, 2023–26) and in both regions.</p>
+
+<div class="warn"><b>Careful when carrying this into Multi Strategies:</b> these numbers are
+per position (signal to signal), not a portfolio with a limited number of slots. Longer holds
+tie up capital — with <code>num_assets</code> the ranking of the variants may differ.</div>
+
+<h2>Entry triggers</h2>
+<p>The article buys the <b>breakout out of the base</b>. Measured over 656 index members since
+2015 (same exit, same filters) there are equal-or-better triggers — selectable via the
+<code>entry_mode</code> parameter or the <b>⚙ Method parameters</b> expander:</p>
+<table>
+<tr><th>Trigger</th><th>Trades</th><th>Win</th><th>Avg</th><th>PF</th><th>p.a.</th></tr>
+<tr><td>Base breakout (default)</td><td>3,560</td><td>41.2 %</td><td>+6.5 %</td><td>2.41</td><td>+12.6 %</td></tr>
+<tr><td><b>New record high</b></td><td>3,053</td><td>42.3 %</td><td>+7.8 %</td><td><b>2.59</b></td><td><b>+14.5 %</b></td></tr>
+<tr><td>New 52-week high</td><td>4,175</td><td>41.3 %</td><td>+7.5 %</td><td>2.52</td><td>+14.4 %</td></tr>
+<tr><td>Breakout <b>or</b> record high</td><td>3,762</td><td>41.0 %</td><td>+7.2 %</td><td>2.55</td><td>+13.9 %</td></tr>
+<tr><td>Retest of the broken level</td><td>3,830</td><td>40.1 %</td><td>+6.2 %</td><td>2.39</td><td>+12.7 %</td></tr>
+<tr><td>Reclaim of the SMA</td><td>6,855</td><td>18.6 %</td><td>+1.4 %</td><td>1.87</td><td>+11.2 %</td></tr>
+<tr><td>Pullback to the SMA</td><td>11,023</td><td>21.1 %</td><td>+1.8 %</td><td>2.03</td><td>+12.0 %</td></tr>
+</table>
+<p><b>Buying new highs is the strongest trigger</b> — better than the base breakout in all three
+sub-periods and both regions. The reason: a name that marches straight up never forms the tight
+base Phase 2 demands and would stay out of reach. Only 861 of about 3,000 entries are identical
+between the two. <b>Waiting for pullbacks does not pay</b>: three times the trades, a ~20 % hit
+rate, short holds — that is a different strategy.</p>
+
+<div class="info"><b>Legs are hindsight, signals are not.</b> The monthly legs are only fixed once
+the counter-move confirms them — for Waters (WAT) the leg 10/2023 → 01/2025 (+74 %) was confirmed
+in July 2025 at 288.76, i.e. 30 % below the high and half a year later. Buying at the start of a
+leg is therefore impossible; the markers in the monthly chart (✕ = confirmation, triangles =
+signals) make that distance visible. For WAT the base breakout bought 11/2024 at 387, while the
+record-high trigger would have bought back in 02/2024 at 338.</div>
+
+<h2>Data quality: breaks in the price series</h2>
+<p>The method computes across decades — a <b>level shift</b> in the local price series
+therefore corrupts everything: record high, zigzag legs, 52-week return and hence the phases.
+The typical case is a split that was only applied from the changeover day on; every single
+candle stays internally consistent, only the level of the series jumps.</p>
+<p><b>Example Interactive Brokers:</b> on 2023-12-12 the price in <code>yf_IBKR.db</code>
+drops from 83.44 to 20.94 (factor 0.25 = a 4:1 split never applied backwards). The pre-break
+high (94.88) stays in the record window for ten years, so Phase 2 demands a base above 80.65
+— while the price traded between 21 and 71. The entire 2024/2025 advance produced no signal;
+only in 2026, back near the old level, did a buy appear. With adjusted data the method would
+have bought on 2024-01-22 at 22.77 (about +313 % today).</p>
+<ul>
+  <li>The detail view shows a <b>warning</b> as soon as the loaded history contains such a
+      break; in the screener it appears as <code>⚠</code> in the <b>Data</b> column.</li>
+  <li>Check a whole universe with
+      <code>python -m tradinglib.data_quality /gaps /index:^SPX</code> (on Windows run it from
+      PowerShell, otherwise MSYS mangles the <code>/flags</code>). The run lists ticker, date,
+      factor, likely cause and the matching cleanup commands.</li>
+  <li><b>Cleanup</b> = re-download the prices (<code>python get_asset_data.py /tickers:IBKR,NFLX 1d:max</code>), then recompute
+      the simulation of the affected indices (<code>asset_perf2.py /index:^SPX</code>).
+      <code>1d:max</code> matters — a normal daily run only writes the latest rows and leaves the
+      old, wrongly scaled part in place. Verified: after the re-download the IBKR series is
+      continuous and the method buys on 2024-01-22 at 22.77.</li>
+</ul>
+<p>Not to be confused with <code>scan_ohlc_issues</code>: that checks <i>individual rows</i>
+(<code>close</code> outside <code>[Low, High]</code>) in the simulation DB and by design does
+<b>not</b> find series breaks.</p>
+
+<h2>Limits</h2>
+<ul>
+  <li>Only names with enough history are scored (default 8 years) — recent IPOs drop out.</li>
+  <li>The method is <b>long only</b> and trend following; sideways or bear markets produce
+      failed breakouts. The index regime in the header provides that context.</li>
+  <li>Prices come from the local <code>yf_&lt;TICKER&gt;.db</code> files; splits or pence
+      quotations (LSE) distort the history until they are cleaned up. In a backtest those data
+      errors show up as apparent “trades” of −30 % to −90 % (16 out of 4,209) — check with
+      <code>tradinglib/data_quality.py</code>.</li>
+  <li>A scan across several indices takes about a minute the first time; the result is cached
+      per day (<code>rotation_cache.db</code>).</li>
+</ul>
+</body>
+</html>

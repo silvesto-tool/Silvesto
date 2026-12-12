@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Asset Details – Help</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+h3{color:#444;font-size:.97em;margin:10px 0 4px}
+code,pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6px 10px;font-family:'Consolas','Courier New',monospace;font-size:.87em;display:block;margin:6px 0;white-space:pre-wrap}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fff8e1;border-left:4px solid #fbbc04;padding:7px 11px;margin:8px 0;font-size:.9em}
+ul,ol{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+</style>
+</head>
+<body>
+<h1>Asset Details <small style="font-size:.6em;color:#888">main_page.py</small></h1>
+
+<p>The app's main view. Shows the interactive price chart of a security with technical indicators, fundamentals, financials and current news.</p>
+
+<h2>Selecting an asset</h2>
+<table>
+<tr><th>Field</th><th>Function</th></tr>
+<tr><td><b>Market: …</b></td><td>Button at the top left (shows the chosen market): pick a market or index, then the single name</td></tr>
+<tr><td><b>Search</b></td><td>Button next to it: free-text search by company name or ticker symbol</td></tr>
+<tr><td>URL parameter <code>/asset?symbol=…</code></td><td>Open an asset directly by URL, e.g. <code>/asset?symbol=AAPL</code></td></tr>
+</table>
+
+<h2>Chart controls</h2>
+<table>
+<tr><th>Control</th><th>Options / explanation</th></tr>
+<tr><td><b>Interval</b></td><td>Candle time frame. Quick picks 15m · 1h · 1d · 1wk · 1mo right in the bar; the <b>…</b> button next to them opens all values (1m to 2mo)</td></tr>
+<tr><td><b>Period</b></td><td>Displayed range. Quick picks 1mo · 3mo · 6mo · 1y · 3y; <b>…</b> opens all values (1d to 50y). Ranges too long for the chosen interval are disabled</td></tr>
+<tr><td><b>Overlay</b></td><td>Button showing the number and names of the active indicators; opens the choice of indicators drawn on the price (Heikin-Ashi, Candle, ATC …)</td></tr>
+<tr><td><b>Oscillator</b></td><td>Like Overlay, for the separate sub-charts (EWO, RSI …)</td></tr>
+</table>
+<p>The choice is saved per user and applies again next time. Change the visible section directly in the chart (zoom, see "Operating the price chart").</p>
+
+<h2>Tabs</h2>
+<p>Tabs without data are hidden (e.g. Fundamentals for indices, crypto or ETFs).</p>
+<table>
+<tr><th>Tab</th><th>Content</th></tr>
+<tr><td><b>Trend</b></td><td>Interactive Plotly price chart with buy/sell signals</td></tr>
+<tr><td><b>Key Data</b></td><td>Key-metrics overview of the asset: signal, price/performance, valuation, balance, risk, dividend (details below). At the end, collapsed, the raw <b>Income sheet</b> (recent quarters) and <b>Balance sheet</b> (assets, liabilities, equity), if available</td></tr>
+<tr><td><b>Fundamentals</b></td><td>Metric panels with industry percentile, four-year history and valuation over time (equities only, details below)</td></tr>
+<tr><td><b>🤖 AI Analysis</b></td><td>AI assessment from the same metrics, info and index status the page shows (only with the license feature <code>strategy_engine</code>)</td></tr>
+<tr><td><b>Seasonality</b></td><td>Typical course of the year from the price history (license feature only)</td></tr>
+<tr><td><b>Scorecard</b></td><td>Edge-score view: the market card for Edge markets, otherwise trend, relative strength and index environment from local daily prices</td></tr>
+<tr><td><b>Rotation</b></td><td>Rotation trail against index and sector (RRG) plus momentum against volume</td></tr>
+<tr><td><b>Info</b></td><td>Fundamentals: sector, P/E, market cap, analyst price target</td></tr>
+<tr><td><b>News</b></td><td>Current headlines from the data provider for the selected asset</td></tr>
+<tr><td><b>Details</b></td><td>Extra monthly and weekly charts over long ranges; only if "Show Main page Details-Tab" is on in the settings</td></tr>
+</table>
+
+<h2>Key Data – metrics in detail</h2>
+<p>The <b>"Key Data"</b> tab bundles an asset's most important metrics from three sources:
+the in-house <b>signal model</b> (<code>asset_simulation</code>), the <b>fundamentals</b>
+(<code>asset_info</code>) and the <b>local price history</b>. Tiles only appear when data is
+available – <b>indices, metals, ETFs and crypto</b> therefore show fewer than single stocks
+(no valuation/balance/dividend).</p>
+
+<h3>Silvesto Tool signal</h3>
+<table>
+<tr><th>Metric</th><th>Meaning</th><th>Use for your decision</th></tr>
+<tr><td><b>Trend D / W / M</b></td><td>Trend direction on a daily, weekly and monthly basis.</td><td>All three positive = a robust multi-timeframe trend. Conflicts = wait.</td></tr>
+<tr><td><b>Take-profit / Stop-loss</b></td><td>Modelled target and protection levels (derived from ATR/support).</td><td>Guidance for exit and position size (price↔stop distance defines the risk per share).</td></tr>
+<tr><td><b>Support / Resistance</b></td><td>Nearest support and resistance level.</td><td>Close to support = better entry with a tight stop; close to resistance = caution / take partial profit.</td></tr>
+<tr><td><b>Regime</b></td><td>Markov market regime: <b>Bull / Bear / Sideways</b>.</td><td>Bull = tailwind for longs, Bear = headwind, Sideways = range/breakout strategy.</td></tr>
+<tr><td><b>Sharpe / Sortino</b></td><td>Risk-adjusted return (Sortino only penalises <b>downside</b> risk).</td><td>&gt;1 good, &gt;2 very good, negative = the return did not compensate for the risk.</td></tr>
+<tr><td><b>Volatility / ATR</b></td><td>Magnitude of price swings.</td><td>Higher = larger moves → choose a smaller position and wider stops.</td></tr>
+<tr><td><b>Buy volume</b></td><td>Suggested position size for a total budget of 100,000&nbsp;€ across 40 positions (base 2,500&nbsp;€), weighted <b>inversely to volatility</b> and capped at 3× the base. The reference is the median equity volatility.</td><td>Calm names get more, volatile ones less capital (risk parity). The tooltip shows the approximate share count.</td></tr>
+</table>
+
+<h3>Price &amp; performance <small style="color:#888">(all asset types)</small></h3>
+<table>
+<tr><th>Metric</th><th>Meaning</th><th>Use</th></tr>
+<tr><td><b>Return 1W / 1M · 3M / 1Y · YTD</b></td><td>Price return over the respective periods (from local daily history).</td><td>Momentum check. Always compare against index/sector – absolute return alone says little.</td></tr>
+<tr><td><b>52W range (pos. x%)</b></td><td>52-week span and the price's position within it.</td><td>Near 0% = at the yearly low (contrarian opportunity <i>or</i> weakness); near 100% = at the high (momentum, but little buffer).</td></tr>
+<tr><td><b>vs 50d / 200d</b></td><td>Distance to the 50-/200-day moving averages.</td><td>Above both = uptrend intact. 50-day above 200-day = "golden cross" context.</td></tr>
+<tr><td><b>ATH</b></td><td>All-time high and distance to it.</td><td>A large negative distance = recovery potential or a structural decline – check the context.</td></tr>
+<tr><td><b>Rel. volume</b></td><td>Current trading volume versus its average.</td><td>&gt;1 = elevated interest; confirms breakouts and trend moves.</td></tr>
+</table>
+
+<h3>Valuation <small style="color:#888">(equities only)</small></h3>
+<table>
+<tr><th>Metric</th><th>Meaning</th><th>Use</th></tr>
+<tr><td><b>P/E fwd / ttm</b></td><td>Price-to-earnings ratio (forward / trailing).</td><td>Lower = cheaper, but always read against sector and history.</td></tr>
+<tr><td><b>PEG</b></td><td>P/E relative to earnings growth.</td><td>&lt;1 = growth is cheaply priced.</td></tr>
+<tr><td><b>Price / book · Price / sales</b></td><td>Further valuation multiples (substance and revenue).</td><td>Complement the P/E, especially for loss-making or asset-heavy names.</td></tr>
+<tr><td><b>EV / EBITDA</b></td><td>Enterprise value to operating earnings (capital-structure neutral).</td><td>Good for comparisons across differently leveraged companies.</td></tr>
+<tr><td><b>Price target avg</b></td><td>Analyst mean + distance (upside %) to the current price.</td><td>Guidance, not a rule – note the spread and number of analysts (tooltip).</td></tr>
+<tr><td><b>Rating</b></td><td>Analyst consensus (<code>strong_buy</code> … <code>sell</code>).</td><td>Sentiment gauge; cross-check with your own analysis.</td></tr>
+</table>
+
+<h3>Profitability &amp; balance <small style="color:#888">(equities only)</small></h3>
+<table>
+<tr><th>Metric</th><th>Meaning</th><th>Use</th></tr>
+<tr><td><b>Net / gross / EBITDA margin</b></td><td>Earnings power at different levels.</td><td>Higher &amp; stable = quality and pricing power.</td></tr>
+<tr><td><b>RoE / RoA</b></td><td>Return on equity / on assets.</td><td>High = efficient use of capital. RoE is also driven by leverage → always read with Debt/Equity.</td></tr>
+<tr><td><b>Revenue growth</b></td><td>Change in revenue versus the prior period.</td><td>Growth momentum; drives price and valuation over the long run.</td></tr>
+<tr><td><b>Debt / equity · Current ratio</b></td><td>Leverage and short-term liquidity.</td><td>High leverage = risk when rates rise or in a downturn. Current ratio &gt;1 = short-term solvent.</td></tr>
+<tr><td><b>Free cashflow</b></td><td>Cash left after investments.</td><td>Positive &amp; growing = healthy (funds dividends, buybacks, debt reduction).</td></tr>
+<tr><td><b>Market cap / Enterprise value</b></td><td>Equity value and total enterprise value.</td><td>Gauge the size class (liquidity, volatility, risk).</td></tr>
+</table>
+
+<h3>Risk</h3>
+<table>
+<tr><th>Metric</th><th>Meaning</th><th>Use</th></tr>
+<tr><td><b>Beta</b></td><td>Volatility relative to the overall market.</td><td>&gt;1 more aggressive (amplifies market moves), &lt;1 more defensive.</td></tr>
+<tr><td><b>Short (% float)</b></td><td>Short-sold share of the freely tradable stock.</td><td>High = a sceptical market or short-squeeze potential.</td></tr>
+<tr><td><b>Overall risk</b></td><td>Aggregated governance/risk score (1 low … 10 high).</td><td>A quality/risk filter, especially for long-term positions.</td></tr>
+</table>
+
+<h3>Dividend <small style="color:#888">(only when it pays)</small></h3>
+<table>
+<tr><th>Metric</th><th>Meaning</th><th>Use</th></tr>
+<tr><td><b>Yield / Rate</b></td><td>Dividend relative to price and per share.</td><td>Income component; a very high yield can also be a warning sign (fallen price).</td></tr>
+<tr><td><b>Payout ratio</b></td><td>Share of earnings paid out as dividends.</td><td>Very high (&gt;80–100%) = possibly not sustainable.</td></tr>
+<tr><td><b>Ex-dividend</b></td><td>Record date for the dividend entitlement.</td><td>Buying after this date forgoes the current dividend.</td></tr>
+<tr><td><b>5Y avg yield</b></td><td>Average dividend yield over 5 years.</td><td>Tells you whether the current yield is historically high or low.</td></tr>
+</table>
+
+<h3>Fund facts (ETF) &amp; crypto</h3>
+<table>
+<tr><th>Metric</th><th>Meaning</th><th>Use</th></tr>
+<tr><td><b>Fund size · NAV · Provider</b></td><td>Size, net asset value and issuer of the ETF.</td><td>Larger/established funds = more liquidity and tighter spreads.</td></tr>
+<tr><td><b>TER</b></td><td>Annual expense ratio of the ETF.</td><td>Lower is better – it eats directly into returns.</td></tr>
+<tr><td><b>Market cap · Circ. / max supply</b></td><td>Crypto: valuation and scarcity (circulating vs. maximum supply).</td><td>A scarce max supply = a potential supply-pressure advantage.</td></tr>
+<tr><td><b>Volume 24h · All-time low</b></td><td>Crypto: trading activity and historical low.</td><td>Liquidity and range for risk assessment.</td></tr>
+</table>
+
+<h3>Sector comparison <small style="color:#888">(equities only)</small></h3>
+<p>Places the asset in relation to its <b>GICS sector</b> (its industry peers) – computed entirely
+locally. This reveals whether a metric is strong in absolute terms <i>and</i> versus peers.</p>
+<table>
+<tr><th>Metric</th><th>Meaning</th><th>Use for your decision</th></tr>
+<tr><td><b>Sector</b></td><td>The asset's GICS sector; the tooltip names the matching sector ETF (e.g. Technology → XLK).</td><td>Industry context – defines the peer group for the comparisons below.</td></tr>
+<tr><td><b>vs {ETF} (3M)</b></td><td><b>Relative strength:</b> the asset's 3-month return minus the sector ETF's (delta in percentage points).</td><td>Positive (green) = genuine <b>alpha</b> – the asset beats its own sector, not just the broad market.</td></tr>
+<tr><td><b>P/E vs sector</b></td><td>Distance of the P/E to the sector <b>median</b> (in %).</td><td>Negative (green) = cheaper than the industry. Puts an absolutely high valuation into perspective.</td></tr>
+<tr><td><b>Margin vs sector</b></td><td>Distance of the net margin to the sector median (in percentage points).</td><td>Positive (green) = more profitable than peers – a quality signal.</td></tr>
+</table>
+<p style="font-size:.88em;color:#555">The sector aggregates (medians) are <b>cached per
+sector</b> (once per hour) and reused for every name in the sector. The section only appears for
+equities that have a sector on file.</p>
+
+<div class="info">
+  <b>Data-driven display:</b> when a metric is missing, its tile is hidden automatically. The
+  signal (trends, TP/SL) comes primarily from the current-year model; for indices, metals,
+  FX and crypto it automatically falls back to the all-time model
+  (<code>asset_simulation_all</code>).
+</div>
+<div class="warn">
+  No single metric is a buy/sell reason on its own. Combine the <b>signal</b> (is the trend
+  intact?), the <b>valuation</b> (not too expensive?), the <b>quality/balance</b> (solid?) and the
+  <b>risk</b> (fits your risk tolerance?) – and always set a stop-loss.
+</div>
+
+<h2>Fundamentals &ndash; context rather than a single number</h2>
+<p>The <b>&ldquo;Fundamentals&rdquo;</b> tab answers a different question than &ldquo;Key Data&rdquo;:
+not <i>how high</i> a metric is, but <b>how it compares</b> &ndash; against the industry and against
+its own history. It only appears for <b>equities</b> with stored annual statements
+(<code>asset_info.incomeSheet</code>/<code>balanceSheet</code>, about 5,400 of 5,900 equities).</p>
+
+<h3>Four ranks in the header</h3>
+<p>Financial strength, growth, profitability and valuation are shown as <b>0&ndash;10</b>. The value
+is the mean percentile of that group's metrics within the peer group &ndash; a genuine cross-section
+over the locally stored equities, not a rating taken from elsewhere. <b>100 (or 10) always means
+&ldquo;best in the group&rdquo;</b>: for valuation metrics that is the cheapest, not the highest.
+A rank needs at least three usable metrics, a percentile at least ten comparable values.</p>
+
+<h3>Industry and sector side by side</h3>
+<p>Both peer groups sit in the table at the <b>same time</b> &ndash; per metric a median and a
+percentile against the <b>industry</b> (narrow) and against the <b>sector</b> (broad). The four
+headline ranks likewise show both numbers next to each other. There is nothing to switch.</p>
+<p>The <b>gap between the two</b> is the actual message. A company can lead its industry and still
+sit mid-field in its sector &ndash; then the strength belongs to the industry, not the company.
+Conversely, a company strong in its sector but weak in its industry tells you the whole industry is
+currently doing well.</p>
+<p>Narrow industries can leave cells empty: a percentile needs at least ten comparable values. When
+that happens the header names how many metrics are affected, and the sector column carries the
+message. The size of both groups is always shown in the header.</p>
+
+<h3>Formulas per metric</h3>
+<p>The calculation behind <b>every single</b> metric is in the tab itself, at the very bottom under
+<b>&ldquo;&#128214; How the metrics are calculated&rdquo;</b>. That table is generated from the
+engine's metric registry and therefore cannot drift from the implementation &ndash; every metric
+lists its calculation, its source and its direction (whether &ldquo;high&rdquo; or
+&ldquo;low&rdquo; is better).</p>
+<p>The <b>source</b> column matters most: <b>Statements</b> = computed from the four stored fiscal
+years. <b>Master data (TTM)</b> = a ready-made master-data figure for the trailing twelve months &ndash;
+more current, but it mixes quarters across the reporting date. <b>Statements + TTM</b> = computed
+from the statements with the TTM figure as a fallback. <b>Market + statements</b> = a market figure
+against a balance-sheet figure &ndash; these are the ones that stay blank when quote and reporting
+currency differ. Below the table you also find the substitutes used when the data provider omits a
+balance-sheet line.</p>
+
+<h3>What is deliberately missing</h3>
+<ul>
+<li><b>No fair value, no price target.</b> Four fiscal years are enough for ratios, trends and
+comparison &ndash; not to anchor a company value. Every common method for that (Graham number,
+median multiple, DCF) needs either a decade of history or freely chosen assumptions, and then
+produces numbers that move more with the assumption than with the company.</li>
+<li><b>No momentum panel.</b> RSI and price momentum are already on the Trend and Key Data tabs
+&ndash; and without the peers' price history there would be no percentile for them anyway.</li>
+<li><b>No PEG.</b> The data provider fills that field for barely a quarter of the equities.</li>
+</ul>
+
+<h3>Limits of the data</h3>
+<ul>
+<li><b>Four fiscal years</b> &ndash; hence a three-year CAGR as the longest growth window. On a
+negative base (a loss year) the CAGR is left blank rather than producing a bogus figure.</li>
+<li><b>Banks and insurers:</b> Altman Z, the liquidity ratios, working-capital metrics and all EV
+multiples stay blank &ndash; there &ldquo;debt&rdquo; is funding and enterprise value is not a
+sensible numerator.</li>
+<li><b>Currency:</b> price and accounts can diverge (ADRs, pence listings on the LSE, HKD-quoted
+mainland companies &ndash; about 9 % of equities). Metrics mixing both are converted; without a rate
+they stay blank rather than computing in mixed units.</li>
+<li><b>Piotroski F-Score:</b> seven criteria come from two years of statements, the two cash-flow
+criteria from the TTM figure in the master data &ndash; no per-fiscal-year cash flow statement is
+stored. Both are level tests, not year-on-year comparisons.</li>
+<li><b>Master-data age:</b> the Sunday <code>ASSET_INFO</code> job keeps it fresh to within a week;
+the date is shown in the header.</li>
+</ul>
+
+<h3>Valuation over time</h3>
+<p>P/E, P/S and P/B are formed daily from the price and the per-share figure of the most recently
+reported fiscal year &ndash; so the ratio steps at every reporting date. The dashed line is the
+median across these four years: a <b>description</b> of where the valuation has been, not a
+target.</p>
+
+<h2>Operating the price chart</h2>
+<ul>
+  <li>Zoom: mouse wheel or drag a selection box</li>
+  <li>Pan: click + drag (after a double-click reset)</li>
+  <li>Camera icon (top right of the chart): screenshot as PNG</li>
+  <li>Plotly toolbar: zoom reset, axis scaling, hide data points</li>
+</ul>
+
+<div class="info">The chart first loads data from the local SQLite database; if newer prices are missing, the data provider is queried automatically.</div>
+
+<h2>Forecast corridor (overlay <code>fan</code>)</h2>
+<p>The fan to the right of the last bar shows <b>how far</b> the price is likely to move over the next
+trading days, <b>not in which direction</b>. The three areas are the ranges meant to contain the close
+in 50, 80 and 95 % of cases, based on current volatility and the distribution of the asset's past moves.</p>
+<ul>
+  <li><b>Hit rate:</b> the text at the fan states how often the 80 % band held for this asset in the past
+  (using only data known on each day).</li>
+  <li><b>Crises:</b> the 80 % band holds less often there, measured at about 76 % for 1 day and 68&ndash;71 % for 20 days.</li>
+  <li><b>Use:</b> stop distance, price target, position size. It is not a buy signal.</li>
+  <li><b>Requires:</b> a daily chart and a good two years of daily prices; otherwise nothing is drawn.
+  Daily jumps beyond &minus;40 %/+67 % are treated as data errors and ignored.</li>
+  <li><b>Formulas (chart only):</b> <code>fan_lo80</code>, <code>fan_hi80</code> (prices at the end of the
+  horizon), <code>fan_width80</code> (width in % of the price).</li>
+</ul>
+<p>The blue band of the <code>pre</code> overlay, by contrast, is <b>not a forecast</b>: it estimates the
+closes of the last 10 known days.</p>
+
+<h2>Band overlays &amp; non-trading times</h2>
+<p>Several overlays draw <b>filled bands or clouds</b> around the price, e.g.:</p>
+<ul>
+  <li><b>Bollinger Bands</b> (slow + fast band)</li>
+  <li><b>Heikin-Ashi</b> EMA high/low band</li>
+  <li><b>G-FRAMA</b> ATR band</li>
+  <li><b>DEMA</b> trend fill (green/red)</li>
+  <li><b>Ichimoku (ICI)</b> Kumo cloud (bullish/bearish)</li>
+</ul>
+<p>The x-axis hides <b>non-trading times</b> (weekends, bank holidays and – for intraday –
+the overnight sessions) so that empty price gaps do not stretch the chart. Because trading
+hours differ per asset class (equities, FX, bonds, funds, crypto), the <b>filled bands are
+interrupted at exactly these gaps</b>.</p>
+<div class="info">
+  <b>The thin vertical lines / interruptions in the bands are not a rendering error</b> –
+  they mark <b>non-trading times, weekends or bank holidays</b> when no prices exist for
+  that asset. The <b>edge and mid lines</b> of the bands run through continuously.
+  Continuously tradable instruments (e.g. crypto, 24/7) show a <b>gap-free</b> band.
+</div>
+<p>In the <b>⚙ Settings</b> this can be toggled via <b>"Mark non-trading times in bands"</b>
+(<code>mark_nontrading_times</code>):</p>
+<ul>
+  <li><b>Yes</b> (default) – bands are interrupted at non-trading times (gaps as markers).
+      Always displayed correctly.</li>
+  <li><b>No</b> – continuous, smoother fill without markers.</li>
+</ul>
+
+<h2>Buy/sell signals in the chart</h2>
+<ul>
+  <li><b>▲ green</b> – buy signal (buy formula met)</li>
+  <li><b>▼ red</b> – sell signal (sell formula met, only while a position is open)</li>
+</ul>
+
+<h2>Regime / market-stress banner</h2>
+<p>If the asset belongs to a real stock index (ticker with <code>^</code>), an early-warning
+banner about the index's <b>market breadth</b> can appear below the chart: how the share of
+bull/bear/sideways index members is shifting, plus a divergence term (index holds, breadth
+crumbles). It is a probability-based early-warning signal with a days-to-weeks lead time,
+not a crash prediction.</p>
+<ul>
+  <li><b>Hidden by default</b> — enable it in the ⚙ Settings via
+      <b>"Show regime / market-stress banner"</b> (<code>show_regime</code>).</li>
+  <li>The initial computation of large indices (e.g. ^RUT, ~1900 members) takes a while; the
+      result is then <b>cached per day</b>. The scheduler job <code>WARM_MARKET_STRESS</code>
+      can warm the cache in the morning so the first page load does not wait.</li>
+</ul>
+
+<div class="warn">Signals are not investment advice. Always apply your own judgement and a stop-loss.</div>
+</body>
+</html>

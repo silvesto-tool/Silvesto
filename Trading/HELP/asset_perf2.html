@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>asset_perf2.py – Hilfe</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fff8e1;border-left:4px solid #fbbc04;padding:7px 11px;margin:8px 0;font-size:.9em}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code,pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6px 10px;font-family:'Consolas','Courier New',monospace;font-size:.87em;display:block;margin:6px 0;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h1>Performance-Simulation <small style="font-size:.6em;color:#888">asset_perf2.py</small></h1>
+
+<p>Das zentrale CLI-Skript der App. Berechnet technische Indikatoren auf historischen OHLC-Daten und schreibt Scores sowie Kauf-/Verkaufssignale in die lokale Simulationsdatenbank.</p>
+
+<h2>Vollständiger Lauf (Standard)</h2>
+<pre>python asset_perf2.py</pre>
+<p>Verarbeitet ohne Filter genau die Mitglieder echter Börsen-Indizes (Gruppen mit <code>^</code>-Präfix wie <code>^GDAXI</code>/<code>^SPX</code>) mit dem Standard-Intervall (<code>1d:1mo</code>) und schreibt Ergebnisse in <code>asset_simulation_.db</code>. Kategorie-Gruppen (ETP, COMMODITIES, CRYPTO …) sind <b>nicht</b> enthalten – diese laufen über <code>/group:NAME</code> in eigenen Durchläufen.</p>
+
+<h2>Intervall und Zeitraum angeben</h2>
+<pre>python asset_perf2.py 1h:6mo
+python asset_perf2.py 1d:1y 1wk:2y</pre>
+
+<h2>Filter-Parameter (Ticker-Auswahl)</h2>
+<table>
+<tr><th>Parameter</th><th>Wirkung</th></tr>
+<tr><td><code>(ohne Filter)</code></td><td>Nur Mitglieder echter Börsen-Indizes (Gruppen mit <code>^</code>-Präfix).</td></tr>
+<tr><td><code>/tickers:A,B,C</code></td><td>Nur die genannten Titel, z.B. <code>/tickers:AAPL,MSFT</code>. Geht jeder anderen Auswahl vor; passend für ein kleines Depot.</td></tr>
+<tr><td><code>/index:^SPX</code></td><td>Nur die genannten Indizes; mehrere kommagetrennt, z.B. <code>/index:^DJI,^SPX,^RUT</code> (Groß-/Kleinschreibung egal).</td></tr>
+<tr><td><code>/group:ETP</code></td><td>Nur Mitglieder der genannten Gruppe(n); mehrere kommagetrennt, z.B. <code>/group:METALS,COMMODITIES</code>. Für eigene Läufe von ETP, CRYPTO, CURRENCIES usw.</td></tr>
+<tr><td><code>/inverse</code></td><td>Nur Ticker, die <b>keiner</b> Gruppe zugeordnet sind (Einzeltitel ohne Index-/Gruppen-Verknüpfung).</td></tr>
+<tr><td><code>/all</code></td><td>Alle Stocks und Indizes <b>außer ETP-Gruppe</b>; schreibt nach <code>asset_simulation_all.db</code>.</td></tr>
+<tr><td><code>/all /group:ETP</code></td><td>Nur ETP-Mitglieder; schreibt nach <code>asset_simulation_etp.db</code>. Läuft unabhängig von <code>/all</code> – eigener teurer Berechnungslauf. <code>/group:ETF</code> und <code>/group:ETP,ETF</code> gelten ebenso als ETP-Lauf (die ETF-Gruppe ist Teil von ETP). Jede andere Gruppe mit <code>/all</code> rechnet dagegen alle Werte außer ETP.</td></tr>
+<tr><td><code>/year:2024</code></td><td>Berechnung auf ein Kalenderjahr beschränken (Snapshot/Backtest).</td></tr>
+<tr><td><code>/worker:N</code></td><td>N parallele Prozesse (ProcessPoolExecutor, CPU-lastig). Auf Windows ohne Angabe automatisch begrenzt (RAM pro Prozess).</td></tr>
+<tr><td><code>/parallel</code></td><td>Nicht auf einen anderen laufenden asset_perf2-Lauf warten. Ohne Angabe läuft immer nur <b>ein</b> asset_perf2 gleichzeitig: ein Lauf auf eine andere Datenbank wartet, bis der laufende fertig ist; ein Lauf auf <b>dieselbe</b> Datenbank wird übersprungen (Meldung „skipping this run“), weil beide die ganze Datenbank in den Speicher laden und der zuletzt fertige die Ergebnisse des anderen überschreiben würde. Die Sperren (<code>perf2_slot.lock</code>, <code>perf2_&lt;db&gt;.lock</code> im Datenbank-Ordner) gibt das Betriebssystem frei, sobald der Prozess endet, auch nach einem Abbruch.</td></tr>
+</table>
+
+<h2>Fast-Modes (ohne Neuberechnung)</h2>
+<table>
+<tr><th>Modus</th><th>Beispiel</th><th>Beschreibung</th></tr>
+<tr><td><b>backfill</b></td><td><code>python asset_perf2.py /backfill:heikin,macd,rsi</code></td><td>Fehlende Indikator-Spalten aus vorhandenen OHLCV-Daten nachfüllen – kein Internet nötig</td></tr>
+<tr><td><b>fill</b></td><td><code>python asset_perf2.py /fill</code></td><td>Nur die fehlenden Tage ergänzen statt das ganze Jahr neu zu rechnen</td></tr>
+<tr><td><b>vacuum</b></td><td><code>python asset_perf2.py /vacuum:asset_simulation_*</code></td><td>Datenbanken komprimieren (SQLite <code>VACUUM</code>) – gibt den Platz zurück, den gelöschte Zeilen belegen</td></tr>
+</table>
+
+<h2>Fehlende Tage ergänzen (/fill)</h2>
+<p><code>init</code> rechnet für jeden Ticker jeden Tag seit dem 1. Januar neu – auch
+die, die längst in der Datenbank stehen. <code>/fill</code> vergleicht stattdessen die
+Simulation mit der lokalen Tagesreihe und gibt jedem Ticker genau die Tage, die ihm
+fehlen.</p>
+<p>Verglichen werden die <b>Datumswerte</b>, nicht die Zeilenzahlen. Deshalb findet
+<code>/fill</code> zwei verschiedene Lücken:</p>
+<ul>
+<li><b>Der Anfang</b> – die Strecke zwischen Jahresanfang und dem Tag, an dem ein Asset
+  dazukam.</li>
+<li><b>Löcher mitten drin</b> – ein Tag, an dem der Nachtlauf ausfiel. Ein reiner
+  Zeilenzahl-Vergleich übersieht die, sobald anderswo eine Zeile zuviel steht.</li>
+</ul>
+<p><code>/fill</code> respektiert dieselbe Auswahl wie ein normaler Lauf
+(<code>/index:</code>, <code>/group:</code>, <code>/all</code>, <code>/year:</code>).
+Ohne <code>/year:</code> ist das Fenster der 1. Januar bis heute. Ticker ohne lokale
+Kursreihe werden übersprungen – ohne Kurse ließe sich ohnehin nichts rechnen.</p>
+<div class="info"><b>Erst schauen, dann rechnen:</b> <code>python asset_perf2.py /fill /dry</code>
+listet nur, was fehlt, und schreibt nichts.</div>
+<div class="warn">Der Zeitgewinn kommt vor allem daher, dass vollständige Ticker gar
+nicht erst angefasst werden. Pro Ticker bleiben Datenladen und Indikatoren als feste
+Kosten bestehen (~3 s) – ein Ticker, dem fast das ganze Jahr fehlt, dauert deshalb
+kaum kürzer als im vollen Lauf.</div>
+
+<h2>Datenbanken komprimieren</h2>
+<p>SQLite gibt gelöschte Seiten nie ans Dateisystem zurück, sondern hält sie als
+Freiliste in der Datei vor. Nach einer großen Löschung – etwa wenn eine Ticker-Gruppe
+aus der Simulation fällt – bleibt die Datei deshalb so groß wie zuvor.
+<code>/vacuum</code> schreibt sie kompakt neu.</p>
+<table>
+<tr><th>Aufruf</th><th>Was komprimiert wird</th></tr>
+<tr><td><code>/vacuum</code></td><td>Dieselbe DB, die der Lauf auch sonst nähme – also mit <code>/year:2025</code> die Jahres-DB, mit <code>/all</code> die Gesamt-DB</td></tr>
+<tr><td><code>/vacuum:asset_simulation_*</code></td><td>Alle Simulations-Datenbanken</td></tr>
+<tr><td><code>/vacuum:*</code></td><td>Jede <code>.db</code> im Datenbank-Verzeichnis</td></tr>
+</table>
+<div class="warn"><b>Braucht exklusiven Zugriff.</b> Läuft parallel die App oder ein
+Scheduler-Job auf derselben Datei, wird sie mit <code>database is locked</code>
+übersprungen und bleibt unverändert – die übrigen Dateien laufen weiter. Vorher
+Streamlit und den Scheduler beenden. Außerdem wird die Datei während des Laufs neu
+geschrieben: es muss noch einmal ihre Größe frei sein, sonst überspringt
+<code>/vacuum</code> sie mit einem Hinweis.</div>
+
+<h2>Bekannte Backfill-Indikatoren</h2>
+<pre>heikin  → ha_close, ha_open, ha_ema_high, ha_ema_low
+markov  → markov_regime   (zusätzlich markov_regime_wk / _mo auf Wochen-/Monatsbasis)
+macd    → macd, macd_diff, macd_signal, macd_trend
+rsi     → rsi, rsi_ema, momentum
+ewo     → ewo, ewo_ema, ewo_diff, ewo_angle, ewo_trend
+adx     → adx, adx_plus, adx_minus, adx_angle
+dema    → dema_ema_fast, dema_ema_slow, dema_buy, dema_sell
+hor     → hor_val, hor_threshold
+sup     → sup_support, sup_resistance
+relvol  → relvol_ratio
+atc     → atc_top_high, atc_bot_low
+scr     → scr_1mo, scr_3mo, scr_eoy, scr_buy, scr_sell</pre>
+
+<div class="info">Täglicher Cron-Empfehlung: nach Börsenschluss automatisch ausführen, damit die App immer aktuelle Signale zeigt.</div>
+<div class="warn">Ein vollständiger Lauf kann je nach Tickeranzahl mehrere Minuten dauern. <code>/backfill</code> ist deutlich schneller.</div>
+</body>
+</html>

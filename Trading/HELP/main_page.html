@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Asset Details – Hilfe</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+h3{color:#444;font-size:.97em;margin:10px 0 4px}
+code,pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6px 10px;font-family:'Consolas','Courier New',monospace;font-size:.87em;display:block;margin:6px 0;white-space:pre-wrap}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fff8e1;border-left:4px solid #fbbc04;padding:7px 11px;margin:8px 0;font-size:.9em}
+ul,ol{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+</style>
+</head>
+<body>
+<h1>Asset Details <small style="font-size:.6em;color:#888">main_page.py</small></h1>
+
+<p>Die Hauptansicht der App. Zeigt das interaktive Kursdiagramm eines Wertpapiers mit technischen Indikatoren, Fundamentaldaten, Finanzdaten und aktuellen Nachrichten.</p>
+
+<h2>Asset auswählen</h2>
+<table>
+<tr><th>Feld</th><th>Funktion</th></tr>
+<tr><td><b>Markt: …</b></td><td>Knopf oben links (zeigt den gewählten Markt): Markt bzw. Index wählen, dann den Einzeltitel</td></tr>
+<tr><td><b>Suche</b></td><td>Knopf daneben: Freitext-Suche nach Firmenname oder Ticker-Symbol</td></tr>
+<tr><td>URL-Parameter <code>/asset?symbol=…</code></td><td>Direktaufruf eines Assets per URL, z.&nbsp;B. <code>/asset?symbol=AAPL</code></td></tr>
+</table>
+
+<h2>Chart-Steuerung</h2>
+<table>
+<tr><th>Steuerung</th><th>Optionen / Erklärung</th></tr>
+<tr><td><b>Interval</b></td><td>Kerzen-Zeitrahmen. Kurzwahl 15m · 1h · 1d · 1wk · 1mo direkt in der Leiste; der Knopf <b>…</b> daneben öffnet alle Werte (1m bis 2mo)</td></tr>
+<tr><td><b>Period</b></td><td>Dargestellter Zeitraum. Kurzwahl 1mo · 3mo · 6mo · 1y · 3y; <b>…</b> öffnet alle Werte (1d bis 50y). Zeiträume, die für das gewählte Intervall zu lang sind, sind gesperrt</td></tr>
+<tr><td><b>Overlay</b></td><td>Knopf mit Anzahl und Namen der aktiven Indikatoren; öffnet die Auswahl der auf den Kurs gelegten Indikatoren (Heikin-Ashi, Candle, ATC …)</td></tr>
+<tr><td><b>Oszillator</b></td><td>Wie Overlay, für die separaten Untercharts (EWO, RSI …)</td></tr>
+</table>
+<p>Die Auswahl wird pro Benutzer gespeichert und gilt beim nächsten Aufruf wieder. Den sichtbaren Ausschnitt verändert man direkt im Chart (Zoom, siehe „Kursdiagramm bedienen“).</p>
+
+<h2>Tabs</h2>
+<p>Tabs ohne Daten werden ausgeblendet (z.&nbsp;B. Fundamental bei Indizes, Krypto oder ETFs).</p>
+<table>
+<tr><th>Tab</th><th>Inhalt</th></tr>
+<tr><td><b>Trend</b></td><td>Interaktives Plotly-Kursdiagramm mit Kauf-/Verkaufssignalen</td></tr>
+<tr><td><b>Kennzahlen</b> (Key Data)</td><td>Kennzahlen-Übersicht zum Asset: Signal, Preis/Performance, Bewertung, Bilanz, Risiko, Dividende (Details unten). Am Ende zugeklappt die Rohdaten <b>Gewinn &amp; Verlust</b> (letzte Quartale) und <b>Bilanz</b> (Aktiva, Passiva, Eigenkapital), sofern vorhanden</td></tr>
+<tr><td><b>Fundamental</b></td><td>Kennzahlen-Panels mit Branchen-Perzentil, Vier-Jahres-Historie und Bewertungsverlauf (nur Aktien, Details unten)</td></tr>
+<tr><td><b>🤖 KI-Analyse</b></td><td>KI-Einschätzung mit denselben Kennzahlen, Infos und Index-Status, die die Seite zeigt (nur mit Lizenz-Feature <code>strategy_engine</code>)</td></tr>
+<tr><td><b>Saisonalität</b></td><td>Typischer Jahresverlauf aus der Kurshistorie (nur mit Lizenz-Feature)</td></tr>
+<tr><td><b>Scorecard</b></td><td>Edge-Score-Sicht: bei Edge-Märkten die Markt-Karte, sonst Trend, relative Stärke und Indexumfeld aus den lokalen Tageskursen</td></tr>
+<tr><td><b>Rotation</b></td><td>Rotationsspur gegen Index und Sektor (RRG) sowie Momentum gegen Volumen</td></tr>
+<tr><td><b>Info</b></td><td>Fundamentaldaten: Sektor, KGV, Marktkapitalisierung, Analysten-Kursziel</td></tr>
+<tr><td><b>Nachrichten</b></td><td>Aktuelle Schlagzeilen der Datenquelle für das gewählte Asset</td></tr>
+<tr><td><b>Details</b></td><td>Zusätzliche Monats- und Wochencharts über lange Zeiträume; nur wenn in den Einstellungen „Details-Tab auf Hauptseite anzeigen“ an ist</td></tr>
+</table>
+
+<h2>Key Data – Kennzahlen im Detail</h2>
+<p>Der Tab <b>„Key Data"</b> bündelt die wichtigsten Kennzahlen eines Assets aus drei Quellen:
+dem hauseigenen <b>Signal-Modell</b> (<code>asset_simulation</code>), den <b>Fundamentaldaten</b>
+(<code>asset_info</code>) und der <b>lokalen Kurshistorie</b>. Kacheln erscheinen nur, wenn Daten
+vorliegen – <b>Indizes, Metalle, ETFs und Krypto</b> zeigen daher weniger als Einzelaktien
+(keine Bewertung/Bilanz/Dividende).</p>
+
+<h3>Silvesto-Tool-Signal</h3>
+<table>
+<tr><th>Kennzahl</th><th>Bedeutung</th><th>Nutzung für die Entscheidung</th></tr>
+<tr><td><b>Trend D / W / M</b></td><td>Trendrichtung auf Tages-, Wochen- und Monatsbasis.</td><td>Alle drei positiv = robuster Multi-Zeitrahmen-Trend. Widersprüche = abwarten.</td></tr>
+<tr><td><b>Take-Profit / Stop-Loss</b></td><td>Modellierte Ziel- bzw. Absicherungsniveaus (aus ATR/Support abgeleitet).</td><td>Orientierung für Ausstieg und Positionsgröße (Abstand Kurs↔Stop bestimmt das Risiko je Stück).</td></tr>
+<tr><td><b>Support / Resistance</b></td><td>Nächstgelegene Unterstützung bzw. Widerstand.</td><td>Nähe zum Support = günstigerer Einstieg mit engem Stop; Nähe zum Resistance = Vorsicht / Teilgewinne.</td></tr>
+<tr><td><b>Regime</b></td><td>Markov-Marktregime: <b>Bull / Bear / Seitwärts</b>.</td><td>Bull = Rückenwind für Long, Bear = Gegenwind, Seitwärts = eher Range-/Ausbruch-Strategie.</td></tr>
+<tr><td><b>Sharpe / Sortino</b></td><td>Risiko-adjustierte Rendite (Sortino gewichtet nur das <b>Abwärts</b>risiko).</td><td>&gt;1 gut, &gt;2 sehr gut, negativ = Rendite hat das Risiko nicht kompensiert.</td></tr>
+<tr><td><b>Volatilität / ATR</b></td><td>Schwankungsbreite des Kurses.</td><td>Höher = größere Ausschläge → kleinere Position und weitere Stops wählen.</td></tr>
+<tr><td><b>Kaufvolumen</b></td><td>Vorgeschlagene Positionsgröße bei einem Gesamtbudget von 100.000&nbsp;€ auf 40 Positionen (Basis 2.500&nbsp;€), <b>invers zur Volatilität</b> gewichtet und auf 3× der Basis gedeckelt. Referenz ist die mittlere Aktien-Volatilität.</td><td>Ruhige Titel erhalten mehr, volatile weniger Kapital (Risiko-Parität). Der Tooltip nennt die ungefähre Stückzahl.</td></tr>
+</table>
+
+<h3>Preis &amp; Performance <small style="color:#888">(alle Asset-Typen)</small></h3>
+<table>
+<tr><th>Kennzahl</th><th>Bedeutung</th><th>Nutzung</th></tr>
+<tr><td><b>Return 1W / 1M · 3M / 1J · YTD</b></td><td>Kursrendite über die jeweiligen Zeiträume (aus lokaler Tageshistorie).</td><td>Momentum-Check. Immer gegen Index/Sektor spiegeln – absolute Rendite allein sagt wenig.</td></tr>
+<tr><td><b>52W-Range (Pos. x%)</b></td><td>52-Wochen-Spanne und Position des Kurses darin.</td><td>Nahe 0% = am Jahrestief (antizyklische Chance <i>oder</i> Schwäche); nahe 100% = am Hoch (Momentum, aber wenig Puffer).</td></tr>
+<tr><td><b>vs 50d / 200d</b></td><td>Abstand zu den gleitenden 50-/200-Tage-Durchschnitten.</td><td>Über beiden = Aufwärtstrend intakt. 50-Tage über 200-Tage = „Golden-Cross"-Kontext.</td></tr>
+<tr><td><b>ATH</b></td><td>Allzeithoch und Abstand dazu.</td><td>Großer negativer Abstand = Erholungspotenzial oder struktureller Abstieg – im Kontext prüfen.</td></tr>
+<tr><td><b>Rel-Volumen</b></td><td>Aktuelles Handelsvolumen gegenüber dem Durchschnitt.</td><td>&gt;1 = erhöhtes Interesse; bestätigt Ausbrüche und Trendbewegungen.</td></tr>
+</table>
+
+<h3>Bewertung <small style="color:#888">(nur Aktien)</small></h3>
+<table>
+<tr><th>Kennzahl</th><th>Bedeutung</th><th>Nutzung</th></tr>
+<tr><td><b>KGV fwd / ttm</b></td><td>Kurs-Gewinn-Verhältnis (erwartet / nachlaufend).</td><td>Niedriger = günstiger, aber immer im Branchen- und Historien-Vergleich lesen.</td></tr>
+<tr><td><b>PEG</b></td><td>KGV relativ zum Gewinnwachstum.</td><td>&lt;1 = Wachstum wird günstig bezahlt.</td></tr>
+<tr><td><b>Kurs / Buch · Kurs / Umsatz</b></td><td>Weitere Bewertungsmultiplikatoren (Substanz bzw. Umsatz).</td><td>Ergänzen das KGV, v.&nbsp;a. bei Verlust- oder Substanzwerten.</td></tr>
+<tr><td><b>EV / EBITDA</b></td><td>Unternehmenswert zu operativem Ergebnis (kapitalstruktur-neutral).</td><td>Gut für Vergleiche über unterschiedlich verschuldete Firmen hinweg.</td></tr>
+<tr><td><b>Kursziel Ø</b></td><td>Analysten-Mittel + Abstand (Upside %) zum aktuellen Kurs.</td><td>Orientierung, kein Automatismus – Streuung und Anzahl der Analysten beachten (Tooltip).</td></tr>
+<tr><td><b>Rating</b></td><td>Analystenkonsens (<code>strong_buy</code> … <code>sell</code>).</td><td>Stimmungsbild; gegen eigene Analyse spiegeln.</td></tr>
+</table>
+
+<h3>Profitabilität &amp; Bilanz <small style="color:#888">(nur Aktien)</small></h3>
+<table>
+<tr><th>Kennzahl</th><th>Bedeutung</th><th>Nutzung</th></tr>
+<tr><td><b>Marge netto / brutto / EBITDA</b></td><td>Ertragskraft auf verschiedenen Ebenen.</td><td>Höher &amp; stabil = Qualität und Preissetzungsmacht.</td></tr>
+<tr><td><b>RoE / RoA</b></td><td>Eigenkapital- bzw. Gesamtkapitalrendite.</td><td>Hoch = effizienter Kapitaleinsatz. RoE wird auch durch Verschuldung getrieben → immer mit Debt/Equity lesen.</td></tr>
+<tr><td><b>Umsatzwachstum</b></td><td>Veränderung des Umsatzes ggü. Vorperiode.</td><td>Wachstumsdynamik; treibt langfristig Kurs und Bewertung.</td></tr>
+<tr><td><b>Debt / Equity · Current Ratio</b></td><td>Verschuldungsgrad und kurzfristige Liquidität.</td><td>Hohe Verschuldung = Risiko bei steigenden Zinsen/Abschwung. Current Ratio &gt;1 = kurzfristig zahlungsfähig.</td></tr>
+<tr><td><b>Free Cashflow</b></td><td>Frei verfügbarer Zahlungsstrom nach Investitionen.</td><td>Positiv &amp; wachsend = gesund (finanziert Dividenden, Rückkäufe, Schuldenabbau).</td></tr>
+<tr><td><b>Marktkap. / Enterprise Value</b></td><td>Börsenwert bzw. Gesamtunternehmenswert.</td><td>Größenklasse einordnen (Liquidität, Schwankung, Risiko).</td></tr>
+</table>
+
+<h3>Risiko</h3>
+<table>
+<tr><th>Kennzahl</th><th>Bedeutung</th><th>Nutzung</th></tr>
+<tr><td><b>Beta</b></td><td>Schwankung relativ zum Gesamtmarkt.</td><td>&gt;1 offensiver (verstärkt Marktbewegungen), &lt;1 defensiver.</td></tr>
+<tr><td><b>Short (% Float)</b></td><td>Leerverkaufter Anteil der frei handelbaren Aktien.</td><td>Hoch = skeptischer Markt bzw. Short-Squeeze-Potenzial.</td></tr>
+<tr><td><b>Overall Risk</b></td><td>Aggregierter Governance-/Risiko-Score (1 niedrig … 10 hoch).</td><td>Qualitäts-/Risiko-Filter, besonders für langfristige Positionen.</td></tr>
+</table>
+
+<h3>Dividende <small style="color:#888">(nur bei Ausschüttung)</small></h3>
+<table>
+<tr><th>Kennzahl</th><th>Bedeutung</th><th>Nutzung</th></tr>
+<tr><td><b>Rendite / Rate</b></td><td>Dividende relativ zum Kurs bzw. je Aktie.</td><td>Einkommenskomponente; hohe Rendite kann auch ein Warnsignal (gefallener Kurs) sein.</td></tr>
+<tr><td><b>Ausschüttungsquote</b></td><td>Anteil des Gewinns, der ausgeschüttet wird.</td><td>Sehr hoch (&gt;80–100%) = möglicherweise nicht nachhaltig.</td></tr>
+<tr><td><b>Ex-Dividende</b></td><td>Stichtag für den Dividendenanspruch.</td><td>Wer nach diesem Tag kauft, erhält die laufende Dividende nicht.</td></tr>
+<tr><td><b>5J-Ø-Rendite</b></td><td>Durchschnittliche Dividendenrendite über 5 Jahre.</td><td>Einordnung, ob die aktuelle Rendite historisch hoch oder niedrig ist.</td></tr>
+</table>
+
+<h3>Fonds-Fakten (ETF) &amp; Krypto</h3>
+<table>
+<tr><th>Kennzahl</th><th>Bedeutung</th><th>Nutzung</th></tr>
+<tr><td><b>Fondsvolumen · NAV · Anbieter</b></td><td>Größe, Nettoinventarwert und Emittent des ETFs.</td><td>Größere/etablierte Fonds = mehr Liquidität und engere Spreads.</td></tr>
+<tr><td><b>TER</b></td><td>Jährliche Kostenquote des ETFs.</td><td>Niedriger ist besser – frisst direkt Rendite.</td></tr>
+<tr><td><b>Marktkap. · Umlauf / Max-Supply</b></td><td>Krypto: Bewertung und Knappheit (zirkulierendes vs. maximales Angebot).</td><td>Knappes Max-Supply = potenzieller Angebotsdruck-Vorteil.</td></tr>
+<tr><td><b>Volumen 24h · All-Time-Low</b></td><td>Krypto: Handelsaktivität und historischer Tiefstkurs.</td><td>Liquidität und Spannweite für Risiko-Einschätzung.</td></tr>
+</table>
+
+<h3>Sektor-Vergleich <small style="color:#888">(nur Aktien)</small></h3>
+<p>Setzt das Asset ins Verhältnis zu seinem <b>GICS-Sektor</b> (den Branchen-Peers) – vollständig
+lokal berechnet. So wird sichtbar, ob eine Kennzahl absolut <i>und</i> im Peer-Vergleich stark ist.</p>
+<table>
+<tr><th>Kennzahl</th><th>Bedeutung</th><th>Nutzung für die Entscheidung</th></tr>
+<tr><td><b>Sektor</b></td><td>GICS-Sektor des Assets; der Tooltip nennt den zugehörigen Sektor-ETF (z.&nbsp;B. Technology → XLK).</td><td>Branchen-Kontext – bestimmt die Peer-Gruppe für die folgenden Vergleiche.</td></tr>
+<tr><td><b>vs {ETF} (3M)</b></td><td><b>Relative Stärke:</b> 3-Monats-Rendite des Assets minus die des Sektor-ETFs (Delta in Prozentpunkten).</td><td>Positiv (grün) = echtes <b>Alpha</b> – das Asset schlägt seinen eigenen Sektor, nicht nur den Gesamtmarkt.</td></tr>
+<tr><td><b>KGV vs Sektor</b></td><td>Abstand des KGV zum <b>Median</b> des Sektors (in %).</td><td>Negativ (grün) = günstiger als die Branche. Relativiert eine absolut hohe Bewertung.</td></tr>
+<tr><td><b>Marge vs Sektor</b></td><td>Abstand der Netto-Marge zum Sektor-Median (in Prozentpunkten).</td><td>Positiv (grün) = profitabler als die Peers – ein Qualitätshinweis.</td></tr>
+</table>
+<p style="font-size:.88em;color:#555">Die Sektor-Aggregate (Mediane) werden <b>je Sektor
+gecacht</b> (einmal pro Stunde) und für alle Titel des Sektors wiederverwendet. Die Sektion erscheint
+nur für Aktien mit hinterlegtem Sektor.</p>
+
+<div class="info">
+  <b>Datengesteuerte Anzeige:</b> Fehlt eine Kennzahl, wird die Kachel automatisch ausgeblendet.
+  Das Signal (Trends, TP/SL) stammt primär aus dem Jahres-Modell; für Indizes, Metalle, FX
+  und Krypto wird automatisch auf das Gesamt-Modell (<code>asset_simulation_all</code>)
+  zurückgegriffen.
+</div>
+<div class="warn">
+  Keine Kennzahl ist für sich allein ein Kauf-/Verkaufsgrund. Kombiniere das <b>Signal</b> (Trend
+  intakt?), die <b>Bewertung</b> (nicht zu teuer?), die <b>Qualität/Bilanz</b> (solide?) und das
+  <b>Risiko</b> (passt zur eigenen Risikotoleranz?) – und setze immer einen Stop-Loss.
+</div>
+
+<h2>Fundamental &ndash; Einordnung statt Einzelzahl</h2>
+<p>Der Tab <b>&bdquo;Fundamental&ldquo;</b> beantwortet eine andere Frage als &bdquo;Key Data&ldquo;:
+nicht <i>wie hoch</i> eine Kennzahl ist, sondern <b>wie sie im Vergleich steht</b> &ndash; zur Branche
+und zur eigenen Historie. Er erscheint nur bei <b>Aktien</b> mit hinterlegten Jahresabschl&uuml;ssen
+(<code>asset_info.incomeSheet</code>/<code>balanceSheet</code>, rund 5.400 der 5.900 Aktien).</p>
+
+<h3>Vier R&auml;nge im Kopf</h3>
+<p>Finanzkraft, Wachstum, Profitabilit&auml;t und Bewertung werden als <b>0&ndash;10</b> ausgewiesen.
+Der Wert ist das gemittelte Perzentil der Kennzahlen einer Gruppe innerhalb der Vergleichsgruppe &ndash;
+ein echter Querschnitt &uuml;ber die lokal gespeicherten Aktien, keine &uuml;bernommene Fremdbewertung.
+<b>100 bzw. 10 hei&szlig;t immer &bdquo;bester Wert der Gruppe&ldquo;</b>: bei Bewertungskennzahlen der
+g&uuml;nstigste, nicht der h&ouml;chste. Ein Rang entsteht erst ab drei bewertbaren Kennzahlen, ein
+Perzentil erst ab zehn Vergleichswerten.</p>
+
+<h3>Branche und Sektor nebeneinander</h3>
+<p>Beide Vergleichsgruppen stehen <b>gleichzeitig</b> in der Tabelle &ndash; je Kennzahl Median und
+Perzentil einmal gegen die <b>Branche</b> (eng) und einmal gegen den <b>Sektor</b> (breit). Auch die
+vier R&auml;nge im Kopf zeigen beide Zahlen nebeneinander. Umschalten entf&auml;llt.</p>
+<p>Der <b>Abstand zwischen beiden</b> ist dabei die eigentliche Aussage. Ein Wert kann seine Branche
+anf&uuml;hren und im Sektor trotzdem Mittelfeld sein &ndash; dann ist die St&auml;rke eine
+Eigenschaft der Branche, nicht des Unternehmens. Umgekehrt verr&auml;t ein im Sektor guter, in der
+Branche schwacher Wert, dass die ganze Branche gerade gut dasteht.</p>
+<p>Enge Branchen k&ouml;nnen Zellen leer lassen: ein Perzentil entsteht erst ab zehn vergleichbaren
+Werten. Passiert das, nennt die Kopfzeile die Anzahl der betroffenen Kennzahlen; die Sektor-Spalte
+tr&auml;gt dann die Aussage. Die Gr&ouml;&szlig;e beider Gruppen steht immer in der Kopfzeile.</p>
+
+<h3>Formeln je Kennzahl</h3>
+<p>Der Rechenweg <b>jeder einzelnen</b> Kennzahl steht im Tab selbst, ganz unten unter
+<b>&bdquo;&#128214; Wie die Kennzahlen gerechnet werden&ldquo;</b>. Die Tabelle wird aus der
+Kennzahlen-Registrierung des Rechenkerns erzeugt und kann deshalb nicht von der Implementierung
+abweichen &ndash; jede Kennzahl f&uuml;hrt dort ihren Rechenweg, ihre Quelle und die Richtung
+(&bdquo;hoch&ldquo; oder &bdquo;niedrig&ldquo; ist besser).</p>
+<p>Die Spalte <b>Quelle</b> ist dabei die wichtigste: <b>Abschluss</b> = aus den vier gespeicherten
+Gesch&auml;ftsjahren gerechnet. <b>Stammdaten (TTM)</b> = fertiger Wert der Stammdaten f&uuml;r die letzten
+zw&ouml;lf Monate &ndash; aktueller, mischt aber Quartale &uuml;ber den Bilanzstichtag hinweg.
+<b>Abschluss + TTM</b> = aus dem Abschluss gerechnet, mit dem TTM-Wert als R&uuml;ckfallebene.
+<b>Markt + Abschluss</b> = Marktwert gegen Bilanzgr&ouml;&szlig;e &ndash; genau diese Kennzahlen
+bleiben bei abweichender Kurs- und Bilanzw&auml;hrung leer. Darunter stehen zus&auml;tzlich die
+Ersatzwerte, die greifen, wenn die Datenquelle eine Bilanzposition nicht liefert.</p>
+
+<h3>Was bewusst fehlt</h3>
+<ul>
+<li><b>Kein fairer Wert, kein Kursziel.</b> Vier Gesch&auml;ftsjahre reichen f&uuml;r Kennzahlen,
+Trends und Vergleich &ndash; nicht, um einen Unternehmenswert zu verankern. Jedes g&auml;ngige
+Verfahren daf&uuml;r (Graham-Zahl, Median-Multiplikator, DCF) braucht entweder ein Jahrzehnt Historie
+oder frei gew&auml;hlte Annahmen und liefert dann Zahlen, die sich st&auml;rker mit der Annahme
+bewegen als mit dem Unternehmen.</li>
+<li><b>Kein Momentum-Panel.</b> RSI und Kursmomentum stehen bereits im Trend- und Key-Data-Tab &ndash;
+und ohne Kurshistorie der Vergleichsgruppe g&auml;be es daf&uuml;r ohnehin kein Perzentil.</li>
+<li><b>Kein PEG.</b> Die Datenquelle f&uuml;llt das Feld nur bei gut einem Viertel der Aktien.</li>
+</ul>
+
+<h3>Grenzen der Daten</h3>
+<ul>
+<li><b>Vier Gesch&auml;ftsjahre</b> &ndash; daher Drei-Jahres-CAGR als l&auml;ngstes Wachstumsfenster.
+Bei negativer Basis (Verlustjahr) bleibt ein CAGR leer, statt eine Scheinzahl zu liefern.</li>
+<li><b>Banken und Versicherer:</b> Altman Z, Liquidit&auml;tsgrade, Working-Capital-Kennzahlen und
+alle EV-Multiplikatoren bleiben leer &ndash; dort ist &bdquo;Schuld&ldquo; Refinanzierung und der
+Enterprise Value kein sinnvoller Z&auml;hler.</li>
+<li><b>W&auml;hrung:</b> Kurs und Bilanz k&ouml;nnen auseinanderfallen (ADRs, Pence-Notierungen an
+der LSE, in HKD notierte Festlandwerte &ndash; rund 9 % der Aktien). Kennzahlen, die beides mischen,
+werden umgerechnet; fehlt der Kurs, bleiben sie leer, statt in gemischten Einheiten zu rechnen.</li>
+<li><b>Piotroski F-Score:</b> sieben Kriterien kommen aus zwei Bilanzjahren, die beiden
+Cashflow-Kriterien aus dem TTM-Wert der Stammdaten &ndash; eine Cashflow-Rechnung je
+Gesch&auml;ftsjahr wird nicht gespeichert. Beides sind Niveau-Pr&uuml;fungen, keine
+Jahresvergleiche.</li>
+<li><b>Stand der Stammdaten:</b> der Sonntags-Job <code>ASSET_INFO</code> h&auml;lt sie wochenfrisch;
+das Datum steht in der Kopfzeile.</li>
+</ul>
+
+<h3>Bewertung im Zeitverlauf</h3>
+<p>KGV, KUV und KBV werden t&auml;glich aus dem Kurs und der Kennzahl je Aktie des zuletzt
+berichteten Gesch&auml;ftsjahres gebildet &ndash; die Kennzahl springt daher zu jedem
+Bilanzstichtag. Die gestrichelte Linie ist der Median dieser vier Jahre: eine <b>Beschreibung</b>
+des bisherigen Verlaufs, kein Ziel.</p>
+
+<h2>Kursdiagramm bedienen</h2>
+<ul>
+  <li>Zoom: Mausrad oder Auswahlrahmen ziehen</li>
+  <li>Pan: Klicken + Ziehen (nach Doppelklick-Reset)</li>
+  <li>Kamera-Icon (oben rechts im Chart): Screenshot als PNG</li>
+  <li>Plotly-Toolbar: Zoom-Reset, Achsenskalierung, Datenpunkte verbergen</li>
+</ul>
+
+<div class="info">Der Chart lädt Daten zunächst aus der lokalen SQLite-Datenbank; fehlen neuere Kurse, wird automatisch die Datenquelle abgefragt.</div>
+
+<h2>Vorhersagekorridor (Overlay <code>fan</code>)</h2>
+<p>Der Fächer rechts vom letzten Balken zeigt, <b>wie weit</b> sich der Kurs in den nächsten
+Handelstagen voraussichtlich bewegt, <b>nicht in welche Richtung</b>. Die drei Flächen sind die
+Bereiche, in denen der Schlusskurs in 50, 80 bzw. 95 % der Fälle liegen soll. Grundlage sind die
+aktuelle Volatilität und die Verteilung der bisherigen Kursbewegungen des Titels.</p>
+<ul>
+  <li><b>Trefferquote:</b> Der Text am Fächer nennt, wie oft das 80-%-Band bei diesem Titel in der
+  Vergangenheit gehalten hat (nur mit Daten, die am jeweiligen Tag bekannt waren).</li>
+  <li><b>Krisen:</b> Dort hält das 80-%-Band seltener, gemessen rund 76 % bei 1 Tag und 68&ndash;71 % bei 20 Tagen.</li>
+  <li><b>Nutzen:</b> Stop-Abstand, Kursziel, Positionsgröße. Es ist kein Kaufsignal.</li>
+  <li><b>Voraussetzung:</b> Tageschart und gut zwei Jahre Tageskurse. Sonst wird nichts gezeichnet.
+  Tagessprünge über &minus;40 %/+67 % gelten als Datenfehler und zählen nicht.</li>
+  <li><b>Formeln (nur im Chart):</b> <code>fan_lo80</code>, <code>fan_hi80</code> (Kurse am Ende des
+  Horizonts), <code>fan_width80</code> (Breite in % vom Kurs).</li>
+</ul>
+<p>Das blaue Band des Overlays <code>pre</code> ist dagegen <b>keine Prognose</b>: Es schätzt die
+Schlusskurse der letzten 10 bekannten Tage.</p>
+
+<h2>Band-Overlays &amp; handelsfreie Zeiten</h2>
+<p>Mehrere Overlays zeichnen <b>gefüllte Bänder oder Wolken</b> um den Kurs, z.&nbsp;B.:</p>
+<ul>
+  <li><b>Bollinger Bands</b> (langsames + schnelles Band)</li>
+  <li><b>Heikin-Ashi</b> EMA-High/Low-Band</li>
+  <li><b>G-FRAMA</b> ATR-Band</li>
+  <li><b>DEMA</b> Trend-Füllung (grün/rot)</li>
+  <li><b>Ichimoku (ICI)</b> Kumo-Wolke (bullisch/bärisch)</li>
+</ul>
+<p>Die x-Achse blendet <b>handelsfreie Zeiten</b> aus (Wochenenden, Bankfeiertage und –
+bei Intraday – die Nacht-Sessions), damit keine leeren Kurslücken den Chart strecken.
+Da sich die Handelszeiten je Anlageklasse unterscheiden (Aktien, Devisen, Anleihen,
+Fonds, Krypto), werden die <b>gefüllten Bänder an genau diesen Lücken unterbrochen</b>.</p>
+<div class="info">
+  <b>Die schmalen senkrechten Linien / Unterbrechungen in den Bändern sind kein
+  Darstellungsfehler</b> – sie markieren <b>handelsfreie Zeiten, Wochenenden oder
+  Bankfeiertage</b>, an denen für das jeweilige Asset keine Kurse vorliegen. Die
+  <b>Rand- und Mittellinien</b> der Bänder laufen dabei durch. Durchgehend handelbare
+  Werte (z.&nbsp;B. Krypto, 24/7) zeigen entsprechend ein <b>lückenloses</b> Band.
+</div>
+<p>In den <b>⚙ Einstellungen</b> lässt sich dies über <b>„Handelsfreie Zeiten in
+Bändern markieren"</b> (<code>mark_nontrading_times</code>) umschalten:</p>
+<ul>
+  <li><b>Ja</b> (Standard) – Bänder werden an handelsfreien Zeiten unterbrochen
+      (Lücken als Marker). Immer korrekt dargestellt.</li>
+  <li><b>Nein</b> – durchgehende, glattere Füllung ohne Marker.</li>
+</ul>
+
+<h2>Kauf-/Verkaufssignale im Chart</h2>
+<ul>
+  <li><b>▲ grün</b> – Kaufsignal (Kaufformel erfüllt)</li>
+  <li><b>▼ rot</b> – Verkaufssignal (Verkaufsformel erfüllt, nur bei offener Position)</li>
+</ul>
+
+<h2>Regime-/Market-Stress-Banner</h2>
+<p>Gehört das Asset zu einem echten Börsen-Index (Ticker mit <code>^</code>), kann unter
+dem Chart ein Frühwarn-Banner zur <b>Marktbreite</b> des Index erscheinen: wie sich der
+Anteil Bull/Bär/Seitwärts der Index-Mitglieder verändert, plus ein Divergenz-Term
+(Index hält, Breite bröckelt). Es ist ein wahrscheinlichkeitsbasiertes Frühwarnsignal
+mit Tagen-bis-Wochen-Vorlauf, keine Crash-Vorhersage.</p>
+<ul>
+  <li>Standardmäßig <b>ausgeblendet</b> — in den ⚙ Einstellungen über
+      <b>„Regime-/Market-Stress-Banner anzeigen"</b> (<code>show_regime</code>) aktivierbar.</li>
+  <li>Die Erstberechnung großer Indizes (z.&nbsp;B. ^RUT, ~1900 Mitglieder) dauert; das
+      Ergebnis wird danach <b>pro Tag gecacht</b>. Der Scheduler-Job
+      <code>WARM_MARKET_STRESS</code> kann den Cache morgens vorwärmen, damit der erste
+      Seitenaufruf nicht wartet.</li>
+</ul>
+
+<div class="warn">Signale sind keine Anlageempfehlung. Immer eigenes Urteil und Stop-Loss verwenden.</div>
+</body>
+</html>

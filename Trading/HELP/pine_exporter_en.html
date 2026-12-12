@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Pine Script export – Help</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+ul,ol{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:2px 6px;font-family:monospace;font-size:.87em}
+</style>
+</head>
+<body>
+<h1>Pine Script export <small style="font-size:.6em;color:#888">pine_exporter.py</small></h1>
+
+<p>Exports the technical indicators configured in the app as a ready-to-use <b>Pine Script v5</b> script for TradingView. This lets you reproduce trading signals directly on TradingView charts.</p>
+
+<h2>Output files</h2>
+<table>
+<tr><th>File</th><th>Content</th></tr>
+<tr><td><code>overlay_indicators.pine</code></td><td>Indicators drawn on the price chart (EMA, Heikin-Ashi, Bollinger …)</td></tr>
+<tr><td><code>oscillator_indicators.pine</code></td><td>Indicators in a separate sub-pane (RSI, MACD, EWO, ADX …)</td></tr>
+</table>
+
+<h2>Supported indicators (22 templates)</h2>
+<ul>
+  <li>EWO (Elliott Wave Oscillator) · MACD · RSI · ADX · Stochastic</li>
+  <li>Bollinger Bands · Donchian Channel · Heikin-Ashi</li>
+  <li>DEMA · Support/Resistance · Horcrux · ATC</li>
+  <li>Markov regime · Volume delta · MMM · BOS · and many more</li>
+</ul>
+
+<h3>Order Block Detector and Elliott waves</h3>
+<ul>
+  <li><b>Order Block Detector:</b> order blocks as zones (boxes) with a weight of 0–100, as in the app.
+    Opacity and border follow the weight. A zone runs until mitigation (a close through the zone),
+    to the right edge or for a fixed number of bars. The S/R flow signal is optional.
+    The columns <code>obd_bull_top/_bot/_weight</code> and <code>obd_bear_…</code> appear in the data window.</li>
+  <li><b>EWO:</b> SMA windows, EMA and angle threshold come from the configuration. As in the app, the angle
+    is in degrees, and buy and sell strictly alternate.</li>
+  <li><b>Elliott waves:</b> causal count as in the app: ATR zigzag, impulse 1–5 under the hard rules,
+    then A-B-C (zigzag/flat). The switches are the same as in the ⚙ dialog.
+    Labels sit on the extreme bars, so they are hindsight. Grey with "?" marks an unfinished count at the
+    right edge. <code>ewo_wave</code> appears in the data window.
+    The combined chart shows the EWO only, without wave labels.</li>
+  <li>Buy/sell formulas that use <code>ewo_wave</code>, <code>ewo_diff</code>, <code>ewo_trend</code> or
+    <code>obd_bull_top</code>, <code>obd_buy</code> etc. are translated in the strategy and signal exports.</li>
+</ul>
+
+<h3>Profile scores (prof)</h3>
+<ul>
+  <li>Oscillator with <code>riskScore</code> (0–100, 100 = calmest, from ATR as a share of price), <code>trendScore</code> (0–100, 100 = at the record high) and <code>riskBucket</code> (1 conservative … 4 offensive) in the data window.</li>
+  <li>As in the app, it is computed on daily bars, also on intraday and weekly charts. Breakpoints and profile cuts come from the current calibration; export again after a recalibration.</li>
+  <li>The record high only sees the daily history TradingView has loaded. For assets with a long history, <code>trendScore</code> can therefore be higher than in the app.</li>
+  <li><code>riskScore</code>, <code>riskBucket</code>, <code>trendScore</code> and <code>atr</code> are also available in buy/sell formulas of the signal and strategy exports.</li>
+</ul>
+
+<h3>Auto Trend Channels</h3>
+<ul>
+  <li>The overlay draws today's channel as in the app: the window is the last <code>lookback</code> bars (default 252), the high anchor starts at the highest high, the low anchor at the lowest low, and the zero channel uses the flattest slope. Each channel shows the line its anchor sits on, plus the optional lines from the ⚙ dialog and the channel width.</li>
+  <li>Formula signals test a separate series with one channel per bar, so a past value does not lie on these straight lines.</li>
+</ul>
+
+<h3>Strategy export (Multi Strategies)</h3>
+<ul>
+  <li><b>Parameters as in the backtest:</b> the strategies trade on the stored columns, which <code>asset_perf2</code> computes with the indicators' default values. The export therefore uses those defaults, not the chart settings from the ⚙ dialog. The exception is the Order Block Detector: it is not stored in the backtest and only runs in the chart, so <code>obd_*</code> columns use your ⚙ settings, such as the minimum weight.</li>
+  <li><b>Multi-line formulas:</b> each line is its own condition, and all of them are combined with <i>and</i>. With <code>signal_window</code> &gt; 1, each line must have been true within the last N bars, as in the app.</li>
+  <li><b>ATC:</b> causal as in the app, with the channel over the last 252 bars on each bar. All columns (<code>atc_mid/top/bot/width_high|low|zero</code>) are available.</li>
+  <li><b>trendScore:</b> distance to the record high, mapped through the calibrated breakpoints. TradingView only knows the loaded history, so on short charts the record high is too low.</li>
+  <li><b>Position rules as in the backtest:</b> buys and sells at the close of the signal bar. The stop-loss is fixed at the entry price and triggered by the daily low (filled at the stop, or at the open after a gap). The trailing stop follows the highest close since entry. The minimum hold only blocks the regular sell, never the stops. The cooldown prevents buying back. The budget per position is <code>invest / num_assets</code>, with fractional shares per setting. Values come from the strategy's first index, and missing ones come from the global settings. Indices with different values are listed as a comment, and every value is an input you can change in TradingView.</li>
+  <li><b>Not reproducible per symbol:</b> the slot limit, the ranking by <code>order_by</code>, the shared cash and the volatility factor of the position size. It needs the index universe, so it is an input called "size factor" (1 = equal weight).</li>
+</ul>
+
+<h2>Export workflow</h2>
+<ol>
+  <li>In the app, configure the desired <b>Overlay</b> and <b>Oscillator</b> indicators (⚙ button)</li>
+  <li>Adjust indicator parameters as desired</li>
+  <li>Click the <b>Export Pine Script</b> button</li>
+  <li>The generated <code>.pine</code> files open for download</li>
+  <li>In TradingView: <i>Pine Editor → Open → paste the script → Add to chart</i></li>
+</ol>
+
+<div class="info">Indicator parameters (periods, thresholds) are taken from the current <code>config.db</code> configuration – whatever is set in the app ends up 1:1 in the Pine Script.</div>
+</body>
+</html>

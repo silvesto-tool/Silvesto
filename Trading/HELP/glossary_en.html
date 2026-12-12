@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Market glossary – Help</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:18px 0 5px}
+h3{color:#444;font-size:.97em;margin:10px 0 4px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+td:first-child{width:26%}
+.tag{display:inline-block;background:#e8f0fe;border:1px solid #4285f4;border-radius:3px;padding:0 5px;font-size:.85em;font-family:monospace;color:#174ea6}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fff8e1;border-left:4px solid #fbbc04;padding:7px 11px;margin:8px 0;font-size:.9em}
+ul,ol{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+</style>
+</head>
+<body>
+<h1>Market glossary</h1>
+
+<p>The most important terms for trading through brokers and trading platforms, explained briefly and without jargon.
+The second part translates market slang into plain language.</p>
+<p class="info">Use <b>Ctrl+F</b> (Mac: <b>⌘+F</b>) to search the page. Terms that appear in the app are marked <b>→ App</b>.</p>
+
+<h2>1. Basics</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><b>Share / stock</b></td><td>A stake in a company. Holders are part-owners and may receive a dividend.</td></tr>
+<tr><td><b>Bond</b></td><td>A loan to a government or company. You receive fixed interest (coupon) and your money back at maturity – if the debtor can pay.</td></tr>
+<tr><td><b>ETF</b></td><td>Exchange-traded fund, usually tracking an index (e.g. MSCI World). One purchase = many stocks at once.</td></tr>
+<tr><td><b>ETC / ETN</b></td><td>Exchange-traded securities on commodities (e.g. gold) or other underlyings. Legally a debt security of the issuer, not a segregated fund like an ETF.</td></tr>
+<tr><td><b>Index</b></td><td>A basket of securities representing a market (DAX = 40 large German companies, S&amp;P 500 = 500 large US companies). Not buyable itself, only via an ETF or certificate. → App: market selection</td></tr>
+<tr><td><b>Ticker / symbol</b></td><td>Short code of a security on an exchange, e.g. <span class="tag">AAPL</span> or <span class="tag">SAP.DE</span>. Indices start with <span class="tag">^</span>. → App: search</td></tr>
+<tr><td><b>ISIN / WKN</b></td><td>Unique identifier of a security worldwide (ISIN, 12 characters) or in Germany (WKN, 6 characters). The safest way to search at a broker.</td></tr>
+<tr><td><b>Depot / brokerage account</b></td><td>The account holding your securities. Cash sits in a separate clearing account.</td></tr>
+<tr><td><b>Broker</b></td><td>The provider you buy and sell through (e.g. Scalable, Trade Republic, IBKR). It routes the order to a trading venue.</td></tr>
+<tr><td><b>Position</b></td><td>A security you currently hold (or have sold short), with quantity and entry price.</td></tr>
+<tr><td><b>Long / short</b></td><td>Long = bought, you profit from rising prices. Short = betting on falling prices (short sale or derivative).</td></tr>
+<tr><td><b>Short selling</b></td><td>Selling borrowed shares and buying them back cheaper later. Losses are theoretically unlimited because the price can rise without limit.</td></tr>
+<tr><td><b>Market capitalisation</b></td><td>A company's market value = share price × number of shares. Large caps are big, small caps small. → App: Key Data</td></tr>
+<tr><td><b>Free float</b></td><td>Share of stock that trades freely, i.e. not held long-term by major shareholders.</td></tr>
+<tr><td><b>Blue chip</b></td><td>Large, established company with a high market value.</td></tr>
+<tr><td><b>Small and mid caps</b></td><td>Smaller companies (MDAX, SDAX, Russell 2000). Often more volatile and less liquid.</td></tr>
+</table>
+
+<h2>2. Trading and orders</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><b>Order</b></td><td>A buy or sell instruction to the broker.</td></tr>
+<tr><td><b>Market order</b></td><td>Execute immediately at the next available price. Fast, but the price is not guaranteed – in thin markets it can differ a lot.</td></tr>
+<tr><td><b>Limit order</b></td><td>Execute only at a given price or better. Buy limit = at most this price, sell limit = at least this price. May not execute at all.</td></tr>
+<tr><td><b>Stop order</b> (stop-loss)</td><td>Triggered only when a price is reached, then becomes a market order. Typical for limiting losses: "sell if the price falls below 90". On price gaps it can fill well below the stop.</td></tr>
+<tr><td><b>Stop-buy</b></td><td>Buy only once the price rises above a level – e.g. to catch a breakout.</td></tr>
+<tr><td><b>Stop-limit</b></td><td>Like a stop, but becomes a limit order instead of a market order. Protects against bad fills, but may stay unfilled.</td></tr>
+<tr><td><b>Trailing stop</b></td><td>A stop that follows the price upward at a fixed distance (e.g. 10&nbsp;% or a multiple of the ATR) but never moves down. Locks in gains. → App: trailing stop in Own Transactions</td></tr>
+<tr><td><b>OCO</b> (one cancels other)</td><td>Two linked orders, e.g. stop-loss and profit target. When one fills, the other is cancelled.</td></tr>
+<tr><td><b>Bracket / OTO</b></td><td>Buy order with an attached stop-loss and/or profit target.</td></tr>
+<tr><td><b>Time in force</b></td><td>How long an order stays in the market: today only (day) or good till cancelled (GTC), often with a maximum duration.</td></tr>
+<tr><td><b>Partial fill</b></td><td>Only part of the quantity is executed because there was not enough counterparty at the limit.</td></tr>
+<tr><td><b>Fractional shares</b></td><td>Buying part of a share, e.g. 0.25. Usually only via savings plans or with certain brokers.</td></tr>
+<tr><td><b>Savings plan</b></td><td>Regular automatic purchase of a fixed amount (e.g. €100 per month).</td></tr>
+<tr><td><b>Bid / ask</b></td><td>Bid = what a buyer currently pays (you sell at it). Ask = what a seller asks (you buy at it).</td></tr>
+<tr><td><b>Spread</b></td><td>Gap between ask and bid. A hidden trading cost; wider for illiquid stocks and outside main trading hours.</td></tr>
+<tr><td><b>Liquidity</b></td><td>How easily a security trades without a price discount. High volume = liquid = small spread.</td></tr>
+<tr><td><b>Slippage</b></td><td>Difference between the expected and the actual execution price.</td></tr>
+<tr><td><b>Trading venue</b></td><td>Where the order is executed: exchange (Xetra, NYSE) or off-exchange (gettex, Tradegate, market makers). Prices and hours differ.</td></tr>
+<tr><td><b>Market maker</b></td><td>A dealer continuously quoting buy and sell prices, enabling trades even with little demand.</td></tr>
+<tr><td><b>Trading hours</b></td><td>Xetra 9:00–17:30, US exchanges 15:30–22:00 CET. Before/after (pre-/after-market) trading is thinner and spreads wider.</td></tr>
+<tr><td><b>Settlement</b></td><td>When cash and security actually change hands: in the EU two trading days after the trade (T+2), in the US one (T+1).</td></tr>
+<tr><td><b>Order fee</b></td><td>What the broker charges per execution, possibly plus venue fees. Flat-rate plans charge a monthly fee instead.</td></tr>
+</table>
+
+<h2>3. Price action and charting</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><b>Candle</b> (candlestick)</td><td>Shows open, high, low and close (OHLC) for one period. Green body = close above open, red = below. The lines above/below are wicks. → App: Trend tab</td></tr>
+<tr><td><b>Interval / timeframe</b></td><td>How long one candle is: 15 minutes, 1 hour, 1 day, 1 week … → App: bar above the chart</td></tr>
+<tr><td><b>Trend</b></td><td>The basic direction: uptrend = higher highs and lows, downtrend = lower ones, sideways = no clear direction.</td></tr>
+<tr><td><b>Support / resistance</b></td><td>Price zone where the price has often turned up (support) or down (resistance) in the past. → App: Support / Resistance in Key Data</td></tr>
+<tr><td><b>Breakout</b></td><td>Price leaves a sideways range or clears resistance, ideally on high volume.</td></tr>
+<tr><td><b>Pullback</b></td><td>A short move back within a trend, e.g. to the broken resistance or a moving average.</td></tr>
+<tr><td><b>Gap</b></td><td>The price opens clearly above or below the previous close with no trading in between – typical after earnings or news.</td></tr>
+<tr><td><b>All-time high</b> (ATH)</td><td>The highest price ever reached. → App: ATH in Key Data</td></tr>
+<tr><td><b>52-week high/low</b></td><td>Highest/lowest price of the past year. → App: 52W range</td></tr>
+<tr><td><b>Moving average</b> (SMA / EMA)</td><td>Average of the last n closes, e.g. SMA 200 = 200 days. The EMA weights recent prices more. Price above the SMA 200 is read as a long-term uptrend. → App: vs 50d / 200d</td></tr>
+<tr><td><b>Golden cross / death cross</b></td><td>SMA 50 crosses the SMA 200 from below (golden) or above (death). Seen as a trend-change sign, but late.</td></tr>
+<tr><td><b>Volume</b></td><td>Number of shares traded. Moves on high volume are considered more meaningful. → App: rel. volume</td></tr>
+<tr><td><b>RSI</b></td><td>Relative strength (0–100). Above 70 is called "overbought", below 30 "oversold" – but in strong trends it can stay there a long time.</td></tr>
+<tr><td><b>MACD</b></td><td>Difference of two EMAs with a signal line. Shows trend direction and momentum.</td></tr>
+<tr><td><b>Bollinger Bands</b></td><td>Bands usually two standard deviations around an average. Narrow bands = quiet phase, often before a bigger move.</td></tr>
+<tr><td><b>ATR</b> (average true range)</td><td>Average daily trading range in price points. Useful for stop distances ("stop 2 × ATR below price"). → App: Key Data, risk profile</td></tr>
+<tr><td><b>Heikin-Ashi</b></td><td>Smoothed candle display; makes trends easier to see but does not show real prices. → App: overlay</td></tr>
+<tr><td><b>Indicator / oscillator</b></td><td>A helper line computed from price/volume. Overlays sit on the price, oscillators in separate panes below. → App: Overlay / Oscillator</td></tr>
+</table>
+
+<h2>4. Company metrics</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><b>Revenue</b></td><td>All income from selling products and services, before costs.</td></tr>
+<tr><td><b>EBIT / EBITDA</b></td><td>Operating profit before interest and taxes (EBIT), also before depreciation and amortisation (EBITDA).</td></tr>
+<tr><td><b>Net income</b></td><td>What remains after all costs, interest and taxes.</td></tr>
+<tr><td><b>EPS</b> (earnings per share)</td><td>Net income divided by the number of shares.</td></tr>
+<tr><td><b>Margin</b></td><td>Profit as a percentage of revenue: gross, operating or net margin. → App: Key Data, Fundamentals</td></tr>
+<tr><td><b>P/E ratio</b></td><td>Price divided by earnings per share: how many years of profit you pay for the stock. "Forward" = expected earnings, "ttm" = last twelve months.</td></tr>
+<tr><td><b>PEG</b></td><td>P/E divided by expected earnings growth. Below 1 is considered cheap relative to growth.</td></tr>
+<tr><td><b>P/S / P/B</b></td><td>Market value divided by revenue or by book value (equity).</td></tr>
+<tr><td><b>EV / EBITDA</b></td><td>Enterprise value (market value + net debt) divided by EBITDA. Compares companies with different debt levels more fairly.</td></tr>
+<tr><td><b>Free cash flow</b></td><td>Cash actually left after investments – for dividends, buybacks or paying down debt.</td></tr>
+<tr><td><b>Return on equity</b> (RoE)</td><td>Profit relative to equity: how well the company uses its owners' money.</td></tr>
+<tr><td><b>Debt / equity</b></td><td>Debt relative to equity.</td></tr>
+<tr><td><b>Current ratio</b></td><td>Current assets divided by current liabilities. Above 1 = short-term bills are covered.</td></tr>
+<tr><td><b>Income statement</b></td><td>Revenue, costs and profit for a period. → App: Key Data, section "Income sheet"</td></tr>
+<tr><td><b>Balance sheet</b></td><td>Snapshot at a date: assets and how they are financed by liabilities and equity. → App: Key Data, section "Balance sheet"</td></tr>
+<tr><td><b>Dividend</b></td><td>Profit paid out to shareholders. Dividend yield = dividend ÷ price.</td></tr>
+<tr><td><b>Ex-dividend date</b></td><td>From this day the share trades without the right to the next dividend; the price usually drops by roughly the dividend.</td></tr>
+<tr><td><b>Share buyback</b></td><td>The company repurchases its own shares. Fewer shares = more earnings per share.</td></tr>
+<tr><td><b>Stock split</b></td><td>One share is split into several (e.g. 1:4). The price drops accordingly; the value of the position stays the same.</td></tr>
+<tr><td><b>Capital increase</b></td><td>New shares are issued to raise money. Existing holdings are diluted.</td></tr>
+<tr><td><b>Earnings</b></td><td>Reported quarterly results. Deviations from analyst estimates often move the price sharply. → App: earnings calendar</td></tr>
+<tr><td><b>Price target / rating</b></td><td>Analysts' view of where the price could be in 12 months, and a recommendation (buy/hold/sell). No guarantee. → App: price target Ø, rating</td></tr>
+</table>
+
+<h2>5. Risk and performance</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><b>Return</b></td><td>Gain or loss in percent. "p.a." (CAGR) = annualised, with compounding.</td></tr>
+<tr><td><b>Volatility</b></td><td>How much a price fluctuates (standard deviation of returns, usually annualised). High = turbulent. → App: volatility, risk profile</td></tr>
+<tr><td><b>Drawdown</b></td><td>Decline from the last peak to the trough. Maximum drawdown shows the worst stretch in the past.</td></tr>
+<tr><td><b>Sharpe ratio</b></td><td>Return above the risk-free rate divided by volatility: return per unit of fluctuation. → App: Key Data</td></tr>
+<tr><td><b>Sortino ratio</b></td><td>Like Sharpe, but only penalises downside fluctuation. → App: Key Data, default sort</td></tr>
+<tr><td><b>Beta</b></td><td>How strongly a stock moves relative to the overall market. Beta 1.5 = moves 1.5 times as much as the index on average.</td></tr>
+<tr><td><b>Correlation</b></td><td>How similarly two assets move (−1 to +1). Low correlation helps diversification. → App: correlation index</td></tr>
+<tr><td><b>Diversification</b></td><td>Spreading money across many, preferably different, investments so a single failure does not hit everything.</td></tr>
+<tr><td><b>Concentration risk</b></td><td>Too large a share of the portfolio in one stock, sector or country.</td></tr>
+<tr><td><b>Position size</b></td><td>How much money goes into a single trade. Matters more for the result than the perfect entry. → App: buy volume, sizing</td></tr>
+<tr><td><b>Risk/reward ratio</b></td><td>Possible gain to the target divided by possible loss to the stop. 3 = three times as much to gain as to lose.</td></tr>
+<tr><td><b>Take-profit</b></td><td>Price target at which gains are taken. → App: Take-Profit in Key Data</td></tr>
+<tr><td><b>Win rate</b></td><td>Share of trades with a profit. Not meaningful on its own – a few large gains can outweigh many small losses.</td></tr>
+<tr><td><b>Profit factor</b></td><td>Sum of all gains divided by sum of all losses. Above 1 = profitable overall. → App: strategy metrics</td></tr>
+<tr><td><b>Backtest</b></td><td>Running a strategy on historical prices. Shows what <i>would have been</i> – no guarantee for the future. → App: Strategy Finder</td></tr>
+<tr><td><b>Look-ahead</b></td><td>Backtest error using information that was not yet known at the time. Makes results look too good.</td></tr>
+<tr><td><b>Survivorship bias</b></td><td>Looking only at companies that still exist today. The failures are missing, so the past looks better than it was.</td></tr>
+<tr><td><b>Paper trading</b></td><td>Trading with play money to test a strategy without real risk. → App: Paper / Live Trading</td></tr>
+</table>
+
+<h2>6. Leveraged products and derivatives</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><b>Derivative</b></td><td>A security whose price depends on another asset (the underlying) – e.g. option, future, certificate.</td></tr>
+<tr><td><b>Leverage</b></td><td>Amplifies moves of the underlying: leverage 5 = a 1&nbsp;% move causes about 5&nbsp;% in the product – both ways.</td></tr>
+<tr><td><b>Knock-out certificate</b></td><td>Leveraged product with a barrier. If it is touched, the product expires (almost) worthless.</td></tr>
+<tr><td><b>Warrant</b></td><td>Right to buy (call) or sell (put) an underlying at a fixed price. Loses value over time.</td></tr>
+<tr><td><b>Option</b></td><td>Like a warrant, but standardised and traded on a derivatives exchange.</td></tr>
+<tr><td><b>Future</b></td><td>Obligation to buy/sell an underlying at a fixed date and price. Many commodity and index prices in the app come from futures (symbols with <span class="tag">=F</span>).</td></tr>
+<tr><td><b>COT</b> (Commitments of Traders)</td><td>Weekly report of the US futures regulator CFTC: how many futures contracts large speculators (non-commercials) and hedgers (commercials, e.g. producers) hold long or short. Data as of Tuesday, published the following Friday. It shows positioning, not where the price goes – measured in the app, the COT score had no predictive power and therefore counts only as context. → App: Edge Scores, COT scorecard</td></tr>
+<tr><td><b>CFD</b></td><td>Contract for difference with the broker on the price move. High leverage, high risk of loss.</td></tr>
+<tr><td><b>Margin / margin call</b></td><td>Collateral for leveraged trades. If losses use it up, the broker demands more or closes positions forcibly.</td></tr>
+<tr><td><b>Issuer risk</b></td><td>With certificates, ETCs and ETNs: if the issuer goes bankrupt, the money can be lost.</td></tr>
+</table>
+<p class="warn">Leveraged products can become worthless within a short time. Most retail investors lose money with CFDs – providers even have to state this.</p>
+
+<h2>7. Funds, costs and taxes (Germany)</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><b>TER</b> (ongoing charges)</td><td>Annual cost of a fund/ETF in percent, deducted continuously from the fund's assets.</td></tr>
+<tr><td><b>Tracking difference</b></td><td>How much an ETF actually deviates from its index – more telling than the TER.</td></tr>
+<tr><td><b>Distributing / accumulating</b></td><td>Distributing: income is paid out to your account. Accumulating: income is reinvested directly.</td></tr>
+<tr><td><b>Flat withholding tax</b> (Abgeltungsteuer)</td><td>25&nbsp;% on capital income plus 5.5&nbsp;% solidarity surcharge on it (26.375&nbsp;% in total), plus church tax if applicable. The broker withholds it.</td></tr>
+<tr><td><b>Saver's allowance</b> (Sparerpauschbetrag)</td><td>Capital income up to €1,000 per year (€2,000 for joint filers) is tax-free – via an exemption order at the broker.</td></tr>
+<tr><td><b>Partial exemption</b> (Teilfreistellung)</td><td>For equity funds (at least 51&nbsp;% stocks), 30&nbsp;% of the income is tax-free.</td></tr>
+<tr><td><b>Advance lump sum</b> (Vorabpauschale)</td><td>Annual minimum taxation of accumulating funds, based on a base rate. Credited when you sell.</td></tr>
+<tr><td><b>Loss offsetting</b></td><td>Losses are offset against gains. Stock losses only against stock gains (separate loss pot).</td></tr>
+<tr><td><b>Withholding tax</b> (foreign)</td><td>Tax the source country withholds on dividends (e.g. US 15&nbsp;% with W-8BEN). Partly creditable against German tax.</td></tr>
+</table>
+<p class="info">Tax rules change and depend on your country of residence – ask a tax adviser when in doubt.</p>
+
+<h2>8. Market slang → plain language</h2>
+<p>What gets said in forums, market shows and news – and what it means.</p>
+
+<h3>Market mood</h3>
+<table>
+<tr><th>Slang</th><th>In plain language</th></tr>
+<tr><td><b>Bull / bullish</b></td><td>Someone expects rising prices.</td></tr>
+<tr><td><b>Bear / bearish</b></td><td>Someone expects falling prices.</td></tr>
+<tr><td><b>Bull market</b></td><td>A longer phase of rising prices.</td></tr>
+<tr><td><b>Bear market</b></td><td>A longer phase of falling prices, usually defined as −20&nbsp;% from the high.</td></tr>
+<tr><td><b>Correction</b></td><td>A decline of roughly 10–20&nbsp;% from the high.</td></tr>
+<tr><td><b>Crash</b></td><td>A very sharp drop in a short time.</td></tr>
+<tr><td><b>Rally</b></td><td>A strong rise in a short time.</td></tr>
+<tr><td><b>Bear market rally</b></td><td>A short, often violent rise in the middle of a downtrend that then fizzles out.</td></tr>
+<tr><td><b>Sideways market</b></td><td>Prices go nowhere, they swing within a range.</td></tr>
+<tr><td><b>Risk-on / risk-off</b></td><td>Investors buy risky assets like stocks and crypto (on) or flee into safe ones like bonds, gold, the dollar (off). → App: dashboard market assessment</td></tr>
+<tr><td><b>Safe havens</b></td><td>Assets in demand during crises: gold, government bonds, Swiss franc, dollar, yen.</td></tr>
+<tr><td><b>Fear &amp; greed</b></td><td>Mood gauge: investor panic (fear) or exuberance (greed). → App: Fear &amp; Greed Index</td></tr>
+<tr><td><b>Capitulation</b></td><td>Many investors sell in panic at once – often near a low.</td></tr>
+<tr><td><b>Bloodbath</b> / "a sea of red"</td><td>Almost everything falls sharply.</td></tr>
+<tr><td><b>Melt-up</b></td><td>Prices rise almost vertically, driven by fear of missing out.</td></tr>
+<tr><td><b>Bubble</b></td><td>Prices far above any reasonable value, carried by the hope of ever-higher prices.</td></tr>
+</table>
+
+<h3>Statements about prices</h3>
+<table>
+<tr><th>Slang</th><th>In plain language</th></tr>
+<tr><td><b>"It's priced in"</b></td><td>The news was expected; the price already reflected it.</td></tr>
+<tr><td><b>"Sell the news"</b></td><td>After expected good news, people sell because the anticipation is over.</td></tr>
+<tr><td><b>Profit-taking</b></td><td>The price falls because investors sell after gains – often the explanation when there is no other.</td></tr>
+<tr><td><b>"The market is pricing in rate cuts"</b></td><td>Prices reflect the expectation that the central bank will lower rates.</td></tr>
+<tr><td><b>Bottoming out</b></td><td>The price stops falling and hovers at the low – hope for a turnaround.</td></tr>
+<tr><td><b>Falling knife</b></td><td>A sharply falling stock. "Don't catch a falling knife" = don't buy too early.</td></tr>
+<tr><td><b>Dead cat bounce</b></td><td>A short recovery after a crash, followed by further declines.</td></tr>
+<tr><td><b>Short squeeze</b></td><td>Short sellers must buy back as prices rise, pushing the price even higher.</td></tr>
+<tr><td><b>Tenbagger</b></td><td>A stock that has risen tenfold.</td></tr>
+<tr><td><b>"The stock is expensive / cheap"</b></td><td>Almost never the price itself, but the valuation (e.g. P/E) relative to earnings or competitors.</td></tr>
+<tr><td><b>Overbought / oversold</b></td><td>The price rose/fell a lot in a short time; usually measured by the RSI. Not a reliable reversal signal.</td></tr>
+<tr><td><b>Got hammered</b></td><td>Fell sharply.</td></tr>
+<tr><td><b>Punished by the market</b></td><td>The price drops hard after disappointing results or news.</td></tr>
+</table>
+
+<h3>Earnings, central banks and dates</h3>
+<table>
+<tr><th>Slang</th><th>In plain language</th></tr>
+<tr><td><b>Beat / miss</b></td><td>Results better / worse than analysts expected.</td></tr>
+<tr><td><b>Beat and raise</b></td><td>Results better than expected <i>and</i> guidance raised – the best a company can report.</td></tr>
+<tr><td><b>Guidance</b> / outlook</td><td>The company's own forecast for the coming quarters. Often moves the price more than the results themselves.</td></tr>
+<tr><td><b>Profit warning</b></td><td>The company announces in advance that it will miss its targets.</td></tr>
+<tr><td><b>The Fed / the ECB</b></td><td>The US central bank / the European Central Bank. Their rate decisions move all markets.</td></tr>
+<tr><td><b>Hawk / dove</b> (hawkish / dovish)</td><td>Central banker leaning towards raising rates (hawk) or cutting them (dove).</td></tr>
+<tr><td><b>"Don't fight the Fed"</b></td><td>Don't bet against the central bank's direction.</td></tr>
+<tr><td><b>Policy rate</b></td><td>The rate at which banks borrow from the central bank; the basis for almost all other rates.</td></tr>
+<tr><td><b>Inverted yield curve</b></td><td>Short-term rates above long-term rates – often seen as a recession warning.</td></tr>
+<tr><td><b>Triple witching</b></td><td>Third Friday of March, June, September and December: many options and futures expire at once, often with heavy volume and jerky moves.</td></tr>
+<tr><td><b>Window dressing</b></td><td>Fund managers buy the winners just before quarter-end so the report looks good.</td></tr>
+<tr><td><b>"Sell in May and go away"</b></td><td>Old market rule that the summer months are weak. Does not hold every year. → App: seasonality</td></tr>
+<tr><td><b>Santa rally</b></td><td>The often friendly weeks between Christmas and the new year.</td></tr>
+</table>
+
+<h3>Investor types and behaviour</h3>
+<table>
+<tr><th>Slang</th><th>In plain language</th></tr>
+<tr><td><b>Buy the dip</b></td><td>Buy more after a decline.</td></tr>
+<tr><td><b>Buy and hold</b></td><td>Buy and keep for a long time, whatever happens.</td></tr>
+<tr><td><b>"The trend is your friend"</b></td><td>Trade with the trend, not against it.</td></tr>
+<tr><td><b>FOMO</b></td><td>Fear of missing out – buying too late and too high out of fear of missing a rise.</td></tr>
+<tr><td><b>FUD</b></td><td>Fear, uncertainty, doubt – scaremongering, often spread on purpose.</td></tr>
+<tr><td><b>HODL</b></td><td>From crypto: hold on, even when it hurts (originally a typo of "hold").</td></tr>
+<tr><td><b>Diamond hands / paper hands</b></td><td>Holds on despite big swings / sells at the first dip.</td></tr>
+<tr><td><b>Bagholder</b></td><td>Someone stuck with a stock that has fallen sharply.</td></tr>
+<tr><td><b>To the moon 🚀</b></td><td>Hope (or claim) that the price will rise extremely.</td></tr>
+<tr><td><b>YOLO</b></td><td>"You only live once" – putting everything on one bet.</td></tr>
+<tr><td><b>Stonks</b></td><td>Ironic for stocks or stock gains.</td></tr>
+<tr><td><b>Meme stock</b></td><td>A stock that rises mainly on social-media hype rather than business results.</td></tr>
+<tr><td><b>Smart money / dumb money</b></td><td>Professionals and institutions / retail investors. More prejudice than a measurable quantity.</td></tr>
+<tr><td><b>Whale</b></td><td>A large investor whose buying/selling alone can move the price.</td></tr>
+<tr><td><b>Retail</b></td><td>Private investors.</td></tr>
+<tr><td><b>Pump and dump</b></td><td>The price is pushed up with rumours, then the initiators sell to latecomers. Fraud.</td></tr>
+<tr><td><b>Rug pull</b></td><td>Crypto: a project's creators suddenly withdraw the money and the coin becomes worthless. Fraud.</td></tr>
+<tr><td><b>Stop hunting</b></td><td>The price briefly dips below a round level, triggers many stop-loss orders and then turns back.</td></tr>
+<tr><td><b>Dry powder</b></td><td>Cash kept ready to buy when an opportunity arises.</td></tr>
+<tr><td><b>All-in</b></td><td>Putting all available money into one position – the opposite of diversification.</td></tr>
+</table>
+
+<p class="warn">This glossary explains terms. It is not investment advice and not a recommendation to buy or sell any product.</p>
+</body>
+</html>

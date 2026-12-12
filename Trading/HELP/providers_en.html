@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Data sources – Help</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+h3{color:#444;font-size:.97em;margin:10px 0 4px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em;border-radius:0 4px 4px 0}
+.warn{background:#fff8e1;border-left:4px solid #fbbc04;padding:7px 11px;margin:8px 0;font-size:.9em;border-radius:0 4px 4px 0}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:2px 6px;font-family:monospace;font-size:.87em}
+.alert{background:#fdecea;border-left:5px solid #d93025;padding:9px 13px;margin:8px 0 14px;font-size:.95em;border-radius:0 4px 4px 0}
+</style>
+</head>
+<body>
+<h1>Data sources <small style="font-size:.6em;color:#888">tradinglib/providers/</small></h1>
+
+<div class="alert"><b>⚠️ Observe licence and terms of use:</b> Each data provider (FMP, EODHD and others) has <b>its own licence and terms of use</b> – e.g. on automated access, storage and commercial use. Please read and comply with them yourself: <a href="https://site.financialmodelingprep.com/terms-of-service" target="_blank" rel="noopener">FMP</a> · <a href="https://eodhd.com/financial-apis/terms-conditions" target="_blank" rel="noopener">EODHD</a>. The full list of links is in the help tab <b>⚖️ Legal</b>.</div>
+
+
+<p>All price and OHLC data flows through a swappable <b>provider layer</b>. By default <b>Financial Modeling Prep (FMP)</b> is used; this requires <b>your own FMP account with an API key</b> (free plan available). Alternatively, <b>EOD Historical Data (EODHD)</b> can be selected. Without a key, your own daily prices can be added as CSV files (section "CSV files").</p>
+
+<h2>Switching provider</h2>
+<p>Via the 🏵 button (configuration, visible to admins only) → <b>Data provider</b> section:</p>
+<ul>
+  <li><b>Active data provider:</b> <code>fmp</code> (default), <code>eodhd</code>, <code>csv</code> or an own source</li>
+  <li>The choice applies globally to all modules that fetch price data (<code>fetch_data.py</code>, <code>market_data.py</code>, <code>get_asset_data.py</code> …)</li>
+  <li>If the API key for <code>fmp</code>/<code>eodhd</code> is missing, the app uses the next usable source of the order (no error, just a log entry)</li>
+</ul>
+
+
+<h2>Financial Modeling Prep (FMP)</h2>
+<h3>Prerequisite: API key</h3>
+<ul>
+  <li>Create a free API key at <code>financialmodelingprep.com</code></li>
+  <li>In the admin panel under <b>API access</b>, create a KSP entry <code>fmp</code>, password = the API key</li>
+  <li>In the configuration dialog a green note <i>"API key found"</i> appears once the entry is recognised</li>
+  <li>Use <b>🔌 Test connection</b> to check access immediately</li>
+</ul>
+
+<h3>Ticker compatibility</h3>
+<p>FMP partly uses different ticker symbols than Yahoo Finance. The conversion happens automatically:</p>
+<table>
+<tr><th>Security type</th><th>Yahoo symbol</th><th>FMP symbol</th></tr>
+<tr><td>US stocks</td><td><code>AAPL</code></td><td><code>AAPL</code> (identical)</td></tr>
+<tr><td>German stocks (Xetra)</td><td><code>SAP.DE</code></td><td><code>SAP.DE</code> (identical, not on the free plan)</td></tr>
+<tr><td>Cryptocurrencies</td><td><code>BTC-USD</code></td><td><code>BTCUSD</code></td></tr>
+<tr><td>Indices</td><td><code>^GDAXI</code>, <code>^SPX</code>, <code>^TNX</code></td><td>identical</td></tr>
+<tr><td>Other exchanges</td><td>—</td><td>mostly identical, otherwise manually overridable</td></tr>
+</table>
+
+<h3>Manual ticker overrides</h3>
+<p>If the automatic conversion does not fit a ticker, a custom mapping <i>Yahoo ticker → FMP ticker</i> can be added in the configuration dialog. The list is stored under <code>_app:fmp_ticker_overrides</code> in <code>config.db</code> and can be removed again via the ✕ symbol.</p>
+
+<h3>What the free plan delivers</h3>
+<ul>
+  <li><b>Included:</b> daily prices for US stocks, indices and FX; master data (profile, quote, trailing-twelve-month ratios); income, balance-sheet and cash-flow statements (up to 5 years or 5 quarters each); earnings dates, dividends, splits, analyst revenue estimates.</li>
+  <li><b>Not included:</b> symbols outside the US (e.g. <code>SAP.DE</code>), intraday prices, ISIN search, news. FMP answers such requests with "not in your plan"; the app then stops asking for that symbol or function until the next restart. For these symbols use the CSV import (see below).</li>
+</ul>
+<div class="warn"><b>Rate limits (free FMP plan):</b> 250 requests/day. The master data of one stock cost about 11 requests (profile, quote, ratios, three statements, quarters, dates, estimates), a price fetch one per ticker and interval. The free plan therefore suits a small portfolio of about 20 stocks. For more, a paid plan or the CSV import is needed.</div>
+
+<h2>EOD Historical Data (EODHD)</h2>
+<h3>Prerequisite: API key</h3>
+<ul>
+  <li>Create an API key at <code>eodhd.com</code></li>
+  <li>In the admin panel under <b>API access</b>, create a KSP entry <code>eodhd</code>, password = the API key</li>
+  <li>Otherwise identical to FMP: a green note confirms the key, <b>🔌 Test connection</b> checks access</li>
+</ul>
+
+<h3>Ticker compatibility</h3>
+<p>EODHD <b>always</b> uses a <code>CODE.EXCHANGE</code> format – even US symbols need a suffix. The conversion happens automatically:</p>
+<table>
+<tr><th>Security type</th><th>Yahoo symbol</th><th>EODHD symbol</th></tr>
+<tr><td>US stocks</td><td><code>AAPL</code></td><td><code>AAPL.US</code></td></tr>
+<tr><td>German stocks (Xetra)</td><td><code>SAP.DE</code></td><td><code>SAP.XETRA</code></td></tr>
+<tr><td>London</td><td><code>VOD.L</code></td><td><code>VOD.LSE</code></td></tr>
+<tr><td>Indices</td><td><code>^GSPC</code>, <code>^GDAXI</code></td><td><code>GSPC.INDX</code>, <code>GDAXI.INDX</code></td></tr>
+<tr><td>Cryptocurrencies</td><td><code>BTC-USD</code></td><td><code>BTC-USD.CC</code></td></tr>
+<tr><td>Forex</td><td><code>EURUSD=X</code></td><td><code>EURUSD.FOREX</code></td></tr>
+<tr><td>Other exchanges</td><td><code>AIR.PA</code>, <code>NESN.SW</code></td><td>mostly identical (<code>.AX</code>→<code>.AU</code>, <code>.SS</code>→<code>.SHG</code> etc. are mapped)</td></tr>
+<tr><td>Futures</td><td><code>CT=F</code></td><td>no reliable equivalent → override manually</td></tr>
+</table>
+
+<h3>Intervals</h3>
+<p>EODHD serves only <code>1m</code>, <code>5m</code> and <code>1h</code> intraday bars. Other intervals are <b>aggregated locally</b> from the next finer resolution (e.g. <code>15m</code> from <code>5m</code> bars), so callers get the granularity they asked for. History per interval: 1m ≈ 120 days, 5m ≈ 600 days, 1h ≈ 7200 days – earlier start dates are clamped automatically. Daily/weekly/monthly data (<code>1d</code>/<code>1wk</code>/<code>1mo</code>) is unlimited.</p>
+
+<div class="warn"><b>Rate limits:</b> the free EODHD plan allows only <b>20 requests/day</b> (for testing); paid plans allow 100,000 requests/day. One EOD fetch = 1 request per ticker.</div>
+
+<h3>Manual ticker overrides</h3>
+<p>As with FMP: a custom mapping <i>Yahoo ticker → EODHD ticker</i> can be added in the configuration dialog. Stored under <code>_app:eodhd_ticker_overrides</code> in <code>config.db</code>.</p>
+
+<h2>CSV files</h2>
+<p>For your own price data, e.g. exports from your broker, a market portal or other software. The source only reads files, it downloads nothing from the internet.</p>
+<ul>
+  <li>Create a folder <code>csv</code> in the database directory (where <code>config.db</code> is), one file <code>&lt;TICKER&gt;.csv</code> per instrument, e.g. <code>SAP.DE.csv</code>.</li>
+  <li>Columns <code>Date,Open,High,Low,Close,Volume</code>, date as YYYY-MM-DD, comma as separator, dot as decimal sign.</li>
+  <li>Daily prices only; requests for intraday data stay empty.</li>
+  <li>Under <b>Data provider</b>, add <code>CSV files</code> to the order. Without the folder the source counts as unavailable and the next one in the list is used.</li>
+  <li>An instrument with a file is always served from that file, all others from the first usable source in the list. This lets you mix, e.g. US stocks from FMP and German stocks from CSV.</li>
+  <li>Optional: <code>info.csv</code> in the same folder with a column <code>ticker</code> and any master data (<code>longName</code>, <code>sector</code>, <code>industry</code>, <code>currency</code>, <code>quoteType</code>, <code>isin</code>). Without it the ticker itself is shown as the name in the company selection.</li>
+  <li>Then load: <code>get_asset_data.py /tickers:SAP.DE 1d:max 1mo:max</code> and <code>get_asset_info.py /tickers:SAP.DE</code>. Repeat after every change to the files.</li>
+</ul>
+<pre><code>Date,Open,High,Low,Close,Volume
+2026-12-10,240.10,243.50,239.80,242.95,1834500
+2026-12-11,242.90,244.20,241.30,243.70,1512300</code></pre>
+<div class="warn">You are responsible for the origin of the data in the CSV files and for the right to use it.</div>
+<p>Further own sources: a module in <code>tradinglib/providers/plugins/</code> (template <code>csv_provider.py</code>).</p>
+
+<div class="info">All providers deliver data in the same format (Open/High/Low/Close/Volume). Switching provider requires no change to existing databases or analyses – only future fetches use the new source.</div>
+
+<div class="info"><b>ISIN resolution:</b> FMP and EODHD can both resolve ISINs to tickers (used by the Scalable import and <code>backfill_isin.py</code>). The active data provider is preferred; if no key is stored there, the other one is used. An EODHD key alone is therefore sufficient – an additional FMP key is not required.</div>
+</body>
+</html>

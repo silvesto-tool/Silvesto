@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Own Transactions – Help</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+</style>
+</head>
+<body>
+<h1>Own Transactions <small style="font-size:.6em;color:#888">own_trades_analysis.py</small></h1>
+
+<p>A complete portfolio analysis of all open and closed positions from the local trades database (<code>trades{year}.db</code>).</p>
+
+<h2>One portfolio per user</h2>
+<p>The portfolio in <code>trades.db</code> belongs to the administrators. Every user <b>without</b> admin rights works in a portfolio of their own (<code>trades_&lt;user&gt;.db</code>) that starts with a <b>sample portfolio</b> at the first login. It follows fixed rules instead of hand-picked dates: from January 2025 an MSCI World ETF as the core (EUR 20,000 at the start, then a EUR 500 monthly savings plan), plus DAX stocks traded with the app's default buy and sell formula – checked once a month, at most 8 positions of EUR 2,500 each, with their real dividends. It shows what these signals would have done, not what is known in hindsight. It is an example, not evidence that the formula has an edge; the DAX list is today's.</p>
+<ul><li>Buy prices are the local closing prices of the trading day (US stocks converted into EUR), fee EUR 0.99 per order. The dividends are round example values, not real payments.</li>
+<li>Import, manual entries, trailing stops apply to this portfolio only. Portfolio review, market map, summary, sector comparison, withdrawal simulator and the buy/sell markers in the chart also read the own portfolio.</li>
+<li><b>↺ Sample data</b> (top right of the page) deletes all bookings, trailing stops of the own portfolio and loads the example data again. The admin portfolio cannot be reset this way.</li>
+<li>Not separated per user: the ticker correction in the Scalable import (writes the shared ticker mapping), paper trading and multi strategies.</li></ul>
+
+<h2>Section overview</h2>
+<table>
+<tr><th>Section</th><th>Content</th></tr>
+<tr><td><b>Open positions</b></td><td>Currently held names with buy price, current price and unrealised profit/loss</td></tr>
+<tr><td><b>Normalised price paths</b></td><td>Three views of the price development: a common start date (peer comparison) plus two "since entry" charts (each position based on 100 at the buy date)</td></tr>
+<tr><td><b>Closed positions</b></td><td>Completed trades with buy/sell date, return in % and absolute</td></tr>
+<tr><td><b>Cumulative gain chart</b></td><td>Time series of the realised total profit as a line chart</td></tr>
+<tr><td><b>Strategy metrics</b></td><td>Profit factor, hit rate, best/worst trades per strategy</td></tr>
+<tr><td><b>Monthly heatmap</b></td><td>Colour-coded month × year – gains (green) and losses (red)</td></tr>
+<tr><td><b>Portfolio overlap</b></td><td>Warning about duplicate positions across several strategies</td></tr>
+<tr><td><b>Position Sizing Calculator</b></td><td>Computes the allowed number of shares so that a trade's maximum loss does not exceed your defined risk limit</td></tr>
+<tr><td><b>Trailing stop management</b></td><td>Keeps an ATR-based trailing stop per open position and flags when it is breached</td></tr>
+</table>
+
+<h2>Normalised price paths – open positions</h2>
+<p>For the open positions there are <b>three</b> normalised charts. "Normalised" means: every price is set to a starting value of <b>100</b>, so that names of different prices become directly comparable. What matters is <em>when</em> this 100 is set – each choice answers a different question.</p>
+
+<table>
+<tr><th>Chart</th><th>Base 100</th><th>X-axis</th><th>Answers</th></tr>
+<tr><td><b>Normalised Price Chart</b></td><td>common start date (selectable at the top)</td><td>calendar date</td><td>"Which of my names performed best in the selected window?" – a true <b>peer comparison</b></td></tr>
+<tr><td><b>Since entry (calendar)</b></td><td>each position's own buy day</td><td>calendar date</td><td>"How does each of <em>my</em> positions stand since entry?" – matches the <b>unrealised P&amp;L</b> per position</td></tr>
+<tr><td><b>Since entry (by holding period)</b></td><td>each position's own buy day</td><td>trading days since purchase (0, 1, 2 …)</td><td>"Which position develops better than the peers since entry?" – a path comparison <b>independent of the purchase date</b></td></tr>
+</table>
+
+<div class="info"><b>Break-even line:</b> In the two "since entry" charts the dotted line at <b>100</b> marks your cost basis. A line <b>above</b> 100 = position in profit, <b>below</b> 100 = at a loss.</div>
+
+<p><b>Why three views?</b> For a pure peer comparison the first chart is the right tool, because all names share the same base and the same window. The two "since entry" charts instead show your actual position performance from the buy day onward:</p>
+<ul>
+  <li><b>Calendar variant</b> – the lines start on different calendar days (= your respective buy dates). Directly readable: the current profit/loss per position.</li>
+  <li><b>Holding-period variant</b> – all lines start on the left at 100 and are aligned by "days since purchase". This lets you read, for example, which position ran better 30 trading days after entry than the others – regardless of when you bought it.</li>
+</ul>
+
+<div class="info">The buy date per name is the <b>earliest purchase</b> of the position. So with follow-up buys the original entry remains the reference point. Names without local price data do not appear in the chart.</div>
+
+<h2>Position Sizing Calculator</h2>
+<p>This calculator answers <b>a single question</b>: <em>"How many shares may I buy so that I do not lose more on this trade than I am willing to risk?"</em> So it does <b>not</b> determine how much money you invest, but how large your position may be so that your maximum loss (if the stop-loss triggers) does not exceed a fixed percentage of your account.</p>
+
+<h3 style="color:#444;font-size:.97em;margin:12px 0 4px">Inputs</h3>
+<table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td><b>Account size</b></td><td>Your total trading capital</td></tr>
+<tr><td><b>Risk per trade (%)</b></td><td>What percentage of the account you are willing to lose at most on this trade (rule of thumb: 1–2 %)</td></tr>
+<tr><td><b>Entry price</b></td><td>Planned buy price per share</td></tr>
+<tr><td><b>Stop-loss price</b></td><td>Price at which you close the position at a loss (must be below the entry)</td></tr>
+<tr><td><b>Take-profit (optional)</b></td><td>Target price for exiting with a profit – only for the reward-to-risk ratio</td></tr>
+</table>
+
+<h3 style="color:#444;font-size:.97em;margin:12px 0 4px">The calculation (example)</h3>
+<p>Example: account €100,000, risk 2 %, entry €84, stop-loss €82.</p>
+<table>
+<tr><th>Step</th><th>Formula</th><th>Example value</th></tr>
+<tr><td>Risk per share</td><td>Entry − stop-loss</td><td>84 − 82 = <b>€2</b></td></tr>
+<tr><td>Risk amount (account)</td><td>Account size × risk %</td><td>100,000 × 2 % = <b>€2,000</b></td></tr>
+<tr><td>Recommended share count</td><td>Risk amount ÷ risk per share</td><td>2,000 ÷ 2 = <b>1,000 shares</b></td></tr>
+<tr><td>Position value</td><td>Share count × entry</td><td>1,000 × 84 = <b>€84,000</b></td></tr>
+</table>
+
+<div class="info"><b>Important:</b> The <b>position value</b> (€84,000) is only the capital tied up, <b>not</b> your risk. Your actual loss risk remains the risk amount (€2,000) – the real safety net is the stop-loss.</div>
+
+<p><b>Core idea:</b> The stop-loss distance controls the position size. A tight stop-loss (here €2 distance) allows a large position; a deeper stop-loss (e.g. €79 = €5 distance) allows only 400 shares (2,000 ÷ 5) – the account risk stays identical at €2,000 in both cases.</p>
+
+<p><b>Take-profit:</b> If you enter a take-profit above the entry, the calculator additionally shows the <b>reward-to-risk ratio</b>. Example take-profit €90 → gain €6 per share ÷ risk €2 = <b>1 : 3</b> (you risk €1 to gain €3; rule of thumb: at least 1 : 2).</p>
+
+<h2>Metrics</h2>
+<table>
+<tr><th>Metric</th><th>Formula / meaning</th></tr>
+<tr><td>Profit factor</td><td>Sum of gains ÷ sum of losses (target: &gt; 1.5)</td></tr>
+<tr><td>Hit rate</td><td>Number of winning trades ÷ total number of trades × 100</td></tr>
+<tr><td>Avg. profit/trade</td><td>Realised profit ÷ number of completed trades</td></tr>
+<tr><td>Max. drawdown</td><td>Largest cumulative decline from the peak (risk metric)</td></tr>
+</table>
+
+<h2>Trailing stop management</h2>
+<p>A stop that <b>follows the price up</b>: it moves with the highest price the position
+has reached since entry and stays put when the price falls. The distance follows the
+name's own volatility (ATR) rather than a fixed percentage — a quiet stock gets a tight
+stop, a volatile one a wide stop.</p>
+
+<table>
+<tr><th>Step</th><th>Computation</th></tr>
+<tr><td>High-water mark (HWM)</td><td><code>max(stored HWM, current price)</code> · seeded with the entry price</td></tr>
+<tr><td>Stop level</td><td><code>HWM &minus; multiplier &times; ATR</code> · multiplier adjustable, default <b>2.5</b></td></tr>
+<tr><td>Without ATR</td><td><code>HWM &times; 0.92</code> (8 % distance) — fallback when no ATR exists for the name</td></tr>
+<tr><td>Breached</td><td><code>current price &le; stop level</code> → the row is flagged red</td></tr>
+</table>
+
+<p>The ATR comes from <code>asset_simulation_*.db</code> (most recent stored value), the
+prices from the local daily series. State is kept per name in <code>trades.db</code> →
+<code>own_trades_trails</code>.</p>
+
+<div class="warn"><b>The HWM only grows when you press "Update trailing stops".</b> There
+is no scheduled job for it. Highs that occur between two clicks are invisible to the
+mark, leaving the stop too low. If you rely on the stop, update it regularly.</div>
+
+<div class="info"><b>Every amount is in the system currency.</b> Entry, price, HWM, stop
+and ATR are brought onto the same currency before anything is computed — the "Currency"
+column shows which. This is needed because entries in <code>trades.db</code> are booked
+in the settlement currency (Scalable books EUR) while prices and ATR are in the listing
+currency: <b>pence</b> for an LSE name, <b>USD</b> in New York. If no exchange rate can
+be resolved for a name, it is <b>skipped</b> and reported rather than shown with a stop
+in the wrong currency.</div>
+
+<div class="info">The panel is purely <b>informational</b> — it flags a breached stop but
+sells nothing.</div>
+
+<h2>Portfolio review: bond allocation</h2>
+<p>The <b>Portfolio review</b> tab has a section below the concentration tables that answers one question: <b>how much
+government bonds would the depot need to stay within the chosen risk?</b> It is calculated with how stocks and bonds move
+together today and is laid out for older investors with an investment horizon of 5–10 years. It is a risk
+calculation, not a return forecast: volatility and co-movement are measurably predictable, returns hardly.</p>
+<table>
+<tr><th>Step</th><th>Rule</th></tr>
+<tr><td>Risk budget</td><td>Every risk profile has a <b>target volatility for the whole depot</b>: conservative 6 %, balanced 8 %,
+dynamic 10 %, offensive 12 % p.a. (editable). That is roughly a 25/75, 45/55, 60/40 and 75/25 stock/bond mix since 2003.
+The proposal is the <b>smallest</b> bond share that keeps the depot at this target. The rest stays in stocks, which
+carry the higher expected return over 5–10 years.</td></tr>
+<tr><td>Co-movement today</td><td>Volatilities come from the last year. For each pair, the calculation takes the <b>higher</b>
+correlation of 1 and 3 years, i.e. the weaker protection. Since 2022 the stock/bond correlation has swung between −0.5
+and +0.2 within weeks. A short negative spell should not flatter the protection.</td></tr>
+<tr><td>Maturities</td><td>The bond part is split across short (1–3 y), medium (7–10 y) and long (15–30 y or 20+ y)
+government bond ETFs. The average <b>duration lands at about half the horizon</b>, never above it: with even
+withdrawals the money is due after half the time on average, and a rate rise is earned back by the higher yield by then.
+Inside this band the calmest mix wins, so long bonds only get weight while they actually hedge the depot. With a 5-year
+horizon this is usually short bonds only; with 10 years, a mix of short and long.</td></tr>
+<tr><td>Crisis test</td><td>The mix is replayed with today's depot weights through three crises: financial crisis
+2008/09, Covid 2020 and the 2022 rate shock. 2022 is the case in which stocks and bonds fell together, which a
+volatility figure alone does not show. If price history is missing for more than 40 % of the depot value, the column stays
+empty.</td></tr>
+</table>
+<table>
+<tr><th>"Bonds" choice</th><th>ETFs (examples per maturity)</th><th>Note</th></tr>
+<tr><td>Euro government bonds</td><td>iShares € Govt Bond 1-3yr / 7-10yr / 15-30yr</td><td>no currency risk</td></tr>
+<tr><td>US Treasuries</td><td>iShares $ Treasury Bond 1-3yr / 7-10yr / 20+yr (Xetra, in EUR)</td><td>Currency unhedged:
+the dollar moves along and has often worked against stocks in crises. The time before the listing is filled with
+SHY/IEF/TLT in euros. Hedged versions only exist since 2017/18, too short for the crisis test.</td></tr>
+<tr><td>Both</td><td>half euro, half US per maturity</td><td></td></tr>
+</table>
+<p>Bond ETF prices come from the data provider with distributions reinvested and are not written to the local price databases.
+Bond funds already in the depot (recognised by name, e.g. "Govt Bond", "Treasury", "Anleihe") count as the existing bond
+part. The calculation never proposes selling them. Target volatility, horizon and region are stored per user and also
+apply to the briefing.</p>
+<div class="info"><b>In the briefing:</b> if the calculated share differs from the held one by 10 percentage points or more,
+the weekly report shows an adjustment hint with its own push line. The daily report shows it only when it is new or the
+proposal moved by at least 10 percentage points since the previous day. Otherwise the block stays collapsed.</div>
+<div class="info">The ETFs named are examples of the maturity classes, not product recommendations. Costs, taxes and the
+yield level are not taken into account. The calculation is based on past prices and is not investment advice.</div>
+
+<h2>What if: the depot 5, 10, 15 or 20 years ago</h2>
+<p>The <b>What if</b> tab replays today's depot backwards: once as it is, and per risk profile with government bonds and
+commodities next to it. All rows run over the same years and can be compared directly.</p>
+<table>
+<tr><th>Row</th><th>Content</th></tr>
+<tr><td>Depot today</td><td>Today's positions at today's weights. If a stock is younger than the period, the index of its
+home market (DAX, IBEX, FTSE, CAC, S&amp;P 500) stands in until its first price.</td></tr>
+<tr><td>Depot markets</td><td>The same weights, but every stock replaced with its index. The gap to "Depot today" is the
+effect of the stock picks. They were chosen with today's knowledge, which flatters the replay.</td></tr>
+<tr><td>Conservative … Offensive</td><td>Stock part like the depot, plus bonds and commodities. The bond share comes from the
+bond allocation above (target volatility 6/8/10/12 %, today's co-movement), so do the maturities. Commodities: 10 % for
+conservative and balanced, 5 % for dynamic and offensive. All shares can be changed in the table.</td></tr>
+</table>
+<p>You can choose gold, a broad commodity basket or both, yearly rebalancing to the target shares or buy and hold, and the
+amount invested. Shown are value, fall from the high, end value, return and volatility p.a., largest fall, worst calendar
+year, longest recovery (from a high to the next new high) and return per volatility, plus return and largest fall for all
+four periods side by side.</p>
+<p>Below the tables a <b>reading</b> for the chosen period is shown. It is built by rules from the computed numbers, without AI: what your profile would have cost in return and saved in falls, how much the stock picks made against the indices, which mix gave the most return per volatility, whether the profile's volatility stayed at its target, how much of the fall was caught in the crises 2008/09, 2020 and 2022, how long the longest dry spell was and whether the picture holds over all four periods.</p>
+<p>The bond ETFs only exist from 2008. The 20-year period therefore starts in January 2008, for all rows together. Prices
+come from the data provider with distributions reinvested, in the system currency, and are not stored. IBEX, FTSE and CAC lack
+dividends. A daily move beyond 75 % counts as a data error.</p>
+<div class="info">The replay shows how the mixes would have behaved: how deep the falls were and how long recoveries took.
+It does not show what an investor would have earned back then, because the stocks were picked with today's knowledge and
+the bond shares come from today's calculation. Costs, taxes and withdrawals are not included. No forecast, not investment
+advice.</div>
+
+<h3>Weightings compared</h3>
+<p>Below, the same holdings distributed by a rule instead of today's weights (stock part only, no bonds or commodities
+next to it). Period and rebalancing as set above.</p>
+<table>
+<tr><th>Rule</th><th>Distribution</th></tr>
+<tr><td>Depot today</td><td>Today's weights, reset to them every year.</td></tr>
+<tr><td>Depot at cost</td><td>The same holdings weighted by purchase amount (today's value / (1 + gain since the buy)). The gap to "Depot today" is the part that comes only from the winners having grown since they were bought.</td></tr>
+<tr><td>Equal weight</td><td>Every holding the same amount. Nothing is estimated.</td></tr>
+<tr><td>Inverse volatility</td><td>Weight inverse to volatility; quieter holdings get more.</td></tr>
+<tr><td>Risk parity</td><td>Every holding contributes the same to total risk; holdings that move together do not count twice.</td></tr>
+<tr><td>Minimum variance</td><td>The mix with the lowest total volatility (long only). Tends towards a few quiet holdings.</td></tr>
+<tr><td>Hierarchical risk parity</td><td>Groups by correlation, risk split top-down over the groups.</td></tr>
+<tr><td>Depot markets (indices)</td><td>For comparison: today's weights, every holding replaced by the index of its home market.</td></tr>
+</table>
+<p>Volatilities and correlations are estimated at every rebalancing from the 252 trading days before it only
+(Ledoit-Wolf shrinkage), so without knowledge of the future. The start therefore moves one year later when there are no
+prices before it. <b>At most per holding</b> limits every rule except "Depot today" (default 20 %, at least
+1 / number of holdings). The table also shows the <b>turnover per rebalancing</b>: how much of the depot would be bought
+or sold on average. The expander "Weights today per rule" shows what each rule would hold today.</p>
+<div class="info">Same selection, different distribution: the comparison shows how the rules would have distributed the
+same holdings, not whether the holdings were well chosen. In practice rebalancing costs fees and tax on gains; neither is
+included.</div>
+
+<h2>My buys against the index</h2>
+<p>Every buy in your own depot is compared on its own with the index its stock belongs to – over exactly the same days. The question behind it: would the index alone have earned more?</p>
+<ul>
+<li><b>Buy lots:</b> every buy is a lot. Sells close the oldest lots first (FIFO); a partly sold buy counts as a sold and a held part.</li>
+<li><b>Return:</b> sold = sell price / buy price as booked; held = latest close / close on the buy day (listing currency).</li>
+<li><b>Benchmark index:</b> the index the stock is listed in today (DAX before MDAX before SDAX before TecDAX …), otherwise the home market by exchange suffix (.DE → DAX, .MC → IBEX, .L → FTSE, no suffix → S&amp;P 500).</li>
+<li><b>At the top:</b> return of the buys and of the indices (weighted by purchase amount), the gap in percentage points and how many lots are ahead of their index.</li>
+<li><b>By holding:</b> bars with the gap to the index, several buys of one stock combined.</li>
+<li><b>Buying after a fall:</b> lots grouped by how far the stock was below its 52-week high at the buy. This checks whether "buy what fell hard" worked for your own buys. With few lots it is a look back, not evidence.</li>
+</ul>
+<p><b>Not included:</b> dividends (DAX, MDAX and SDAX are performance indices with dividends – so for German stocks the comparison is slightly too strict), fees, taxes, exchange rates of held stocks in a foreign currency. All data is read only.</p>
+<h2>Period filter</h2>
+<p>The year dropdown at the top right restricts the analysis to a specific calendar year. By default the current year is shown.</p>
+
+<div class="info">The data lives in <code>database/trades{year}.db</code>. Paper trading uses the same tables as live trading, but with the mode flag <code>paper</code>.</div>
+</body>
+</html>

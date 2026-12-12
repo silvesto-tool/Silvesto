@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Fear &amp; Greed Index – Help</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fef7e0;border-left:4px solid #f9ab00;padding:7px 11px;margin:8px 0;font-size:.9em}
+h3{color:#174ea6;font-size:.97em;margin:11px 0 3px}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f1f3f4;padding:1px 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<h1>Fear &amp; Greed Index <small style="font-size:.6em;color:#888">fear_greed_page.py</small></h1>
+
+<p>The <b>Fear &amp; Greed Index</b> condenses seven market signals into <b>a single value
+from 0 to 100</b>. It measures not price direction but the <b>sentiment</b> behind it:
+<b>0 = extreme fear</b> (panic selling, cheap valuations), <b>100 = extreme greed</b>
+(complacency, overbought markets). Meant as a contrarian compass – extremes often mark
+turning points.</p>
+
+<table>
+<tr><th>Range</th><th>Reading</th></tr>
+<tr><td>0–24</td><td>Extreme Fear</td></tr>
+<tr><td>25–44</td><td>Fear</td></tr>
+<tr><td>45–55</td><td>Neutral</td></tr>
+<tr><td>56–75</td><td>Greed</td></tr>
+<tr><td>76–100</td><td>Extreme Greed</td></tr>
+</table>
+
+<h2>The seven components &amp; their sources</h2>
+<table>
+<tr><th>Component</th><th>What it measures</th><th>Data source</th></tr>
+<tr><td><b>Momentum</b></td><td>Index above/below its SMA125 – normalised against its own
+  history. Far above the average = greed.</td><td><code>yf_&lt;index&gt;</code> (daily close)</td></tr>
+<tr><td><b>Breadth</b></td><td>Average of % of members above SMA200, % with RSI&nbsp;&gt;&nbsp;50
+  and the bullish share (Markov regime). Broad participation = greed.</td><td><code>asset_simulation</code>
+  (all index members)</td></tr>
+<tr><td><b>52-week strength</b></td><td>Net new 52-week highs minus lows
+  (percentile-normalised against its own multi-year history).</td>
+  <td><code>asset_simulation</code> (<code>lyHigh</code>/<code>lyLow</code>)</td></tr>
+<tr><td><b>Volatility</b></td><td>VIX relative to its 1-year range. High VIX = fear
+  (inverted).</td><td><code>yf_^VIX</code></td></tr>
+<tr><td><b>Term structure</b></td><td>VIX vs. VIX3M. When the curve tips into backwardation
+  (short-term dearer than 3M), fear rises. <b>Substitutes the classic put/call ratio</b>,
+  which is not available from the data source.</td><td><code>yf_^VIX</code>, <code>yf_^VIX3M</code></td></tr>
+<tr><td><b>Safe haven</b></td><td>60-day return of the index minus TLT (Treasuries).
+  Stocks beating bonds = greed.</td><td><code>yf_&lt;index&gt;</code>, <code>yf_TLT</code></td></tr>
+<tr><td><b>Junk-bond demand</b></td><td>60-day return of HYG (high yield) minus LQD
+  (investment grade). Tight credit spreads = risk appetite.</td><td><code>yf_HYG</code>, <code>yf_LQD</code></td></tr>
+</table>
+
+<h2>How the value is built</h2>
+<ul>
+  <li><b>Every</b> component is normalised against its <b>own multi-year history</b>
+      (percentile or z-score → 0–100). This matters for breadth: 71 % above SMA200
+      sounds greedy but is normal in a bull market – only the comparison with history
+      (including the 2020/2022 bear markets, ~6.5 years) turns it into a sentiment
+      signal (e.g. 71 % → 68th percentile → 68 points).</li>
+  <li>The breadth history comes from the yearly databases <code>asset_simulation_{YEAR}.db</code>
+      (2020–last year) plus the current year from <code>_all.db</code> – the latter alone
+      only holds the current year and would read every uptrend as "greed".</li>
+  <li>The composite is the <b>equal-weighted mean</b> of all available components. If a
+      series is missing, the average is taken over the rest.</li>
+</ul>
+
+<h2>Usage</h2>
+<ul>
+  <li><b>Index selector:</b> breadth is computed locally for the chosen index
+      (^SPX, ^GDAXI, ^FTSE, …).</li>
+  <li><b>Gauge:</b> the composite with a fear&nbsp;→&nbsp;greed colour scale.</li>
+  <li><b>Component bars:</b> each sub-value with a short rationale (e.g. "VIX 18.2
+      (64th percentile)").</li>
+  <li><b>🔄 Refresh:</b> forces a recompute (otherwise cached per day).</li>
+</ul>
+
+<h2>How the components work</h2>
+
+<p>The seven building blocks measure very different things; only the shared
+normalisation makes them additive. <b>Each component is translated into a 0–100
+percentile rank against its own multi-year history</b> — not against a fixed scale.
+"VIX 18" on its own is meaningless; what matters is where 18 sits in the
+distribution of the last years. That keeps the index comparable across market
+regimes.</p>
+
+<table>
+<tr><th>Component</th><th>What is measured</th><th>What a high value means</th></tr>
+<tr><td><b>Momentum</b></td>
+    <td>Distance of the index from its SMA125</td>
+    <td>Price well above the half-year average — trend strength, but also
+        stretch</td></tr>
+<tr><td><b>Breadth</b></td>
+    <td>Share of members above SMA200, with RSI&nbsp;&gt;&nbsp;50 and in a bull
+        regime</td>
+    <td>The advance is carried broadly, not just by a few heavyweights</td></tr>
+<tr><td><b>52-week strength</b></td>
+    <td>New 52-week highs minus lows</td>
+    <td>Many names at yearly highs — a late-cycle greed signal</td></tr>
+<tr><td><b>Volatility</b></td>
+    <td>VIX within its own 1-year range</td>
+    <td><b>Inverted:</b> low VIX = high score = complacency</td></tr>
+<tr><td><b>Term structure</b></td>
+    <td>VIX versus VIX3M</td>
+    <td>Normal contango = calm. Backwardation (VIX&nbsp;&gt;&nbsp;VIX3M) = acute
+        fear, the score collapses</td></tr>
+<tr><td><b>Safe haven</b></td>
+    <td>60-day return of equities minus Treasuries (TLT)</td>
+    <td>Equities clearly beat bonds — risk appetite</td></tr>
+<tr><td><b>Junk bond demand</b></td>
+    <td>60-day return HYG minus LQD</td>
+    <td>High yield beats investment grade — investors are paid for credit risk
+        and take it</td></tr>
+</table>
+
+<h2>How the overall value is formed</h2>
+<p>The index is the <b>equal-weighted mean of the available</b> components. If a
+series is missing (e.g. because VIX3M is not meaningful for an index) it is
+dropped rather than counted as 0 — which is why the line below the gauge states
+how many building blocks went in. Fewer blocks does not mean "wrong", but more
+narrowly supported.</p>
+
+<h2>How to read it</h2>
+<ul>
+  <li><b>Extremes are contrarian.</b> Great greed clusters at tops, great fear at
+      bottoms. The index is a sentiment gauge, not a trend follower — it does not
+      say "buy", it says "sentiment is one-sided".</li>
+  <li><b>Direction beats level.</b> A fall from 80 to 60 is a different signal from
+      a rise from 40 to 60, although both end at 60. That is why the change over
+      roughly 30 days is shown next to the value.</li>
+  <li><b>Mid-range values say little.</b> Between about 45 and 55 the statement is
+      weak; there the individual bars are more informative than the total.</li>
+  <li><b>Divergences are the most interesting part.</b> Rising price with falling
+      breadth means the advance is carried by fewer and fewer names.</li>
+</ul>
+
+<h2>Limitations</h2>
+<ul>
+  <li>The macro series (VIX, TLT, HYG, LQD) are <b>US data</b>. For a DAX or Nikkei
+      index only breadth is local; the rest remains a global risk statement.</li>
+  <li>Percentile normalisation needs history. Shortly after adding an index the
+      values are unstable.</li>
+  <li>The index can stay at an extreme for a <b>long</b> time. "Extreme greed" is a
+      state, not a moment — as a standalone trigger it is unsuitable.</li>
+</ul>
+
+<div class="info">Breadth is local to each index; the macro series (VIX, bonds, credit)
+are US/global and serve as a risk backdrop – even for a European or Asian index.</div>
+
+<div class="warn">The index is a <b>sentiment gauge, not a buy or sell signal</b>. If a
+macro series (e.g. VIX3M) is not loaded up to date, the index uses the latest available
+value – a routine data fetch keeps it fresh.</div>
+
+</body>
+</html>
