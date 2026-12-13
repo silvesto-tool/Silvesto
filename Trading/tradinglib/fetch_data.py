@@ -858,6 +858,10 @@ class FetchData(tt.TickerTools):
             else:
                 df_minute = self.load_price_data(symbol, period='1d', interval='1m', aggregate=False)    
 
+            # No minute prices (fresh installation, closed market): nothing to append.
+            if df_minute is None or df_minute.empty:
+                return df
+
             try:
                 # Bin the minutes by the exchange's own trading day. The index
                 # is display wall time (tz_info) from load_price_data; binning
