@@ -65,8 +65,8 @@ code,pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6
 <p>This script only fills <code>yf_tickers.db</code> (groups/tickers) and the price DBs <code>yf_{TICKER}.db</code>. To make newly imported assets fully usable in the app, further steps are needed:</p>
 <table>
 <tr><th>#</th><th>Script</th><th>Fills</th><th>Makes visible</th></tr>
-<tr><td>1</td><td><code>get_asset_data.py</code> (this script)</td><td><code>yf_tickers.db</code>, <code>yf_{TICKER}.db</code></td><td>market in "Select by market" + price data</td></tr>
-<tr><td>2</td><td><code>get_asset_info.py /group:NAME</code></td><td><code>asset_info.db</code></td><td><b>"Select company" dropdown + full-text search</b></td></tr>
+<tr><td>1</td><td><code>get_asset_data.py</code> (this script)</td><td><code>yf_tickers.db</code>, <code>yf_{TICKER}.db</code></td><td>market and company list + price data</td></tr>
+<tr><td>2</td><td><code>get_asset_info.py /group:NAME</code></td><td><code>asset_info.db</code></td><td><b>Company names + full-text search</b></td></tr>
 <tr><td>3</td><td><code>asset_perf2.py /group:NAME</code> or <code>/all /group:NAME</code></td><td><code>asset_simulation_.db</code> (yearly DB) or <code>asset_simulation_{name}.db</code> (own DB)</td><td>indicator overlays, buy/sell signals, metrics</td></tr>
 </table>
 <p>Example for a new group (e.g. ETP), step by step:</p>

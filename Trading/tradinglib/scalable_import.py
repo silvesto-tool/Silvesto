@@ -317,6 +317,7 @@ def _resolve_isin_to_ticker(isin: str, db_path: str = 'database') -> str:
     Resolution order:
       0.  config.db '_app:isin_ticker_overrides'  (manual overrides, authoritative)
       1.  yf_tickers.db → stocks table  (primary local source; ISIN column)
+      1a. titles of the sample depot    (shipped, EUR listings)
       1b. FMP ISIN search               (network)
       2.  provider master data: info(isin)['symbol']  (network fallback)
     Network results (1b/2) pass a currency plausibility step: when the primary
@@ -350,6 +351,15 @@ def _resolve_isin_to_ticker(isin: str, db_path: str = 'database') -> str:
             return str(row[0]).strip().upper()
     except Exception:
         pass
+
+    # ── 1a. titles of the sample depot ────────────────────────────────────
+    # A fresh installation has no ISINs yet, and the search of a data source may
+    # know nothing about a valid one; the trade would keep the ISIN as its ticker.
+    from tradinglib.depot_sample_trades import ASSETS
+    for symbol, (_name, known, currency) in ASSETS.items():
+        if known == isin and currency == 'EUR':
+            _write_isin_ticker(tickers_db, symbol, isin)
+            return symbol
 
     # ── 1b. Provider ISIN search (only when an API key is configured) ──────
     try:

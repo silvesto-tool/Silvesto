@@ -31,13 +31,12 @@ code,pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6
 <pre>python get_asset_info.py /group:ETP /worker:4</pre>
 
 <div class="info"><b>Pipeline-Hinweis – wann werden importierte Assets sichtbar?</b><br>
-Damit Ticker im <b>„Select asset by market" → „Select company"</b>-Dropdown und in der
-<b>Volltextsuche</b> erscheinen, müssen sie in <code>asset_info.db</code> stehen –
-und genau das schreibt dieses Skript. Der Markt selbst (z.B. <code>ETP</code>)
-erscheint schon nach <code>get_asset_data.py</code> (aus der <code>indices</code>-Tabelle
-in <code>yf_tickers.db</code>); die <b>Firmenliste</b> bleibt aber leer
-(„No options to select"), bis <code>get_asset_info.py</code> die Stammdaten geladen
-hat (der Dropdown nutzt einen <code>INNER&nbsp;JOIN</code> auf <code>asset_info</code>).<br>
+Markt und <b>Firmenliste</b> im Asset Viewer kommen aus <code>yf_tickers.db</code> und
+sind gleich nach <code>seed_db.py</code> bzw. <code>get_asset_data.py</code> gefüllt.
+Firmennamen und die <b>Volltextsuche</b> brauchen die Stammdaten in
+<code>asset_info.db</code> – und genau die schreibt dieses Skript. Bis dahin steht bei
+Aktien nur das Tickersymbol; Indizes, Währungen, Rohstoffe, Krypto und die ETF-Auswahl
+aus <code>seed_db.py</code> haben ihren Namen schon vorher.<br>
 <b>Volltextsuche:</b> Dieses Skript baut am Ende automatisch die FTS-Suchtabelle
 (<code>asset_info_fts</code>) neu auf – neue Ticker sind also direkt nach dem Lauf
 auch per Namenssuche findbar. Der manuelle Admin-Button <b>„Update index"</b> bleibt
@@ -61,7 +60,7 @@ als Fallback erhalten, ist nach diesem Skript aber nicht mehr nötig.</div>
 <ul>
   <li>Nach dem ersten Setup (nach <code>seed_db.py</code>)</li>
   <li>Nach Hinzufügen neuer Ticker im Admin-Panel</li>
-  <li><b>Nach Import einer neuen Gruppe</b> via <code>get_asset_data.py</code> (z.B. ETP) – gezielt mit <code>/group:NAME</code>, damit die neuen Ticker im „Select company"-Dropdown und in der Suche auftauchen</li>
+  <li><b>Nach Import einer neuen Gruppe</b> via <code>get_asset_data.py</code> (z.B. ETP) – gezielt mit <code>/group:NAME</code>, damit die neuen Ticker mit Namen und in der Suche auftauchen</li>
   <li>Quartalsweise für aktualisierte Fundamentaldaten</li>
 </ul>
 

@@ -161,10 +161,10 @@ Passwort bestaetigen:</pre>
 </table>
 <div class="warn">Fehlt beim Start auch <code>config.yaml</code> (Installer nicht gelaufen), legt die App selbst eine an – mit dem Login <b>admin / changeme</b>. Dieses Passwort sofort ändern; ein neuer Hash entsteht mit<br>
 <code>.venv\Scripts\python.exe -c "import bcrypt; print(bcrypt.hashpw(b'NEUESPASSWORT', bcrypt.gensalt()).decode())"</code></div>
-<div class="info">Der Assistent ersetzt nicht Schritt 6: Stammdaten (<code>get_asset_info.py</code>) lädt er nicht. Firmen erscheinen erst in der Auswahl, wenn <code>asset_info.db</code> gefüllt ist.</div>
+<div class="info">Der Assistent ersetzt nicht Schritt 6: Stammdaten (<code>get_asset_info.py</code>) lädt er nicht. Bis <code>asset_info.db</code> gefüllt ist, stehen Aktien nur mit ihrem Tickersymbol in der Auswahl.</div>
 
 <h2>6. Datenquelle einrichten und eigene Titel laden</h2>
-<p>Die App bringt keine Kurse mit. Ohne diesen Schritt bleiben Firmenauswahl und Charts leer.</p>
+<p>Die App bringt keine Kurse mit. Ohne diesen Schritt bleiben die Charts leer, und in der Auswahl fehlen die Firmennamen.</p>
 <ol>
   <li>Kostenloses Konto bei Financial Modeling Prep (<code>https://site.financialmodelingprep.com/register</code>) anlegen und den API-Schlüssel kopieren.</li>
   <li>In der App unter <b>Admin → API Credentials</b> einen Eintrag <code>fmp</code> anlegen, Schlüssel ins Feld „User / API Key".</li>
@@ -181,7 +181,7 @@ Passwort bestaetigen:</pre>
 <table>
 <tr><th>Stufe</th><th>Skript</th><th>Datenbank</th><th>Danach sichtbar</th></tr>
 <tr><td>1</td><td><code>get_asset_data.py</code></td><td><code>yf_tickers.db</code>, <code>yf_&lt;TICKER&gt;.db</code></td><td>Märkte und Kurscharts</td></tr>
-<tr><td>2</td><td><code>get_asset_info.py</code></td><td><code>asset_info.db</code></td><td>Firmenauswahl, Volltextsuche, Fundamentaldaten</td></tr>
+<tr><td>2</td><td><code>get_asset_info.py</code></td><td><code>asset_info.db</code></td><td>Firmennamen, Volltextsuche, Fundamentaldaten</td></tr>
 <tr><td>3</td><td><code>asset_perf2.py</code></td><td><code>asset_simulation_*.db</code></td><td>Scores, Buy/Sell-Signale, Kennzahlen, Screener</td></tr>
 </table>
 <p>Für die eigenen Titel fehlt nach Schritt 6 nur noch Stufe 3:</p>
@@ -245,7 +245,7 @@ Zurück mit <code>/to_file</code>, z.&nbsp;B. vor einem Umzug: Der Schlüsselbun
 <tr><td>TA-Lib lässt sich nicht installieren</td><td>Linux: <code>libta-lib-dev</code>/<code>ta-lib-devel</code> nachinstallieren. Die App läuft auch ohne TA-Lib.</td></tr>
 <tr><td><code>start.bat</code>: „.venv nicht gefunden" / „config.yaml fehlt"</td><td>Installer noch nicht (vollständig) gelaufen → <code>install.ps1</code> ausführen</td></tr>
 <tr><td>Login klappt nicht</td><td>Benutzername und Passwort aus Schritt 4 verwenden (Groß-/Kleinschreibung). Ohne Installer: <b>admin / changeme</b>.</td></tr>
-<tr><td>Markt auswählbar, aber „No options to select" bei den Firmen</td><td>Stammdaten fehlen → Schritt 6 (<code>get_asset_info.py</code>) ausführen</td></tr>
+<tr><td>In der Auswahl stehen nur Tickersymbole ohne Firmennamen</td><td>Stammdaten fehlen → Schritt 6 (<code>get_asset_info.py</code>) ausführen</td></tr>
 <tr><td>Charts da, aber keine Signale / Kennzahlen</td><td><code>asset_perf2.py</code> ist noch nicht gelaufen → Abschnitt 7</td></tr>
 <tr><td>„Port already in use"</td><td>Eine andere Instanz läuft noch → beenden oder Port in <code>.streamlit/config.toml</code> bzw. mit <code>--server.port 8081</code> ändern</td></tr>
 <tr><td>Viele <code>HTTP 429</code> / leere Downloads</td><td>Rate-Limit der Datenquelle → später erneut versuchen, weniger parallele Worker (<code>/worker:2</code>) oder FMP/EODHD als Quelle</td></tr>

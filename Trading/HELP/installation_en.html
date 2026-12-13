@@ -161,10 +161,10 @@ Passwort bestaetigen:</pre>
 </table>
 <div class="warn">If <code>config.yaml</code> is missing as well (installer not run), the app creates one itself – with the login <b>admin / changeme</b>. Change this password immediately; create a new hash with<br>
 <code>.venv\Scripts\python.exe -c "import bcrypt; print(bcrypt.hashpw(b'NEWPASSWORD', bcrypt.gensalt()).decode())"</code></div>
-<div class="info">The wizard does not replace step 6: it does not load master data (<code>get_asset_info.py</code>). Companies only appear in the selection once <code>asset_info.db</code> is filled.</div>
+<div class="info">The wizard does not replace step 6: it does not load master data (<code>get_asset_info.py</code>). Until <code>asset_info.db</code> is filled, stocks are listed by their ticker symbol only.</div>
 
 <h2>6. Set up a data source and load your own stocks</h2>
-<p>The app ships without prices. Without this step the company selection and the charts stay empty.</p>
+<p>The app ships without prices. Without this step the charts stay empty and the selection lacks the company names.</p>
 <ol>
   <li>Create a free account at Financial Modeling Prep (<code>https://site.financialmodelingprep.com/register</code>) and copy the API key.</li>
   <li>In the app under <b>Admin → API Credentials</b> add an entry <code>fmp</code>, with the key in the field "User / API Key".</li>
@@ -181,7 +181,7 @@ Passwort bestaetigen:</pre>
 <table>
 <tr><th>Stage</th><th>Script</th><th>Database</th><th>Visible afterwards</th></tr>
 <tr><td>1</td><td><code>get_asset_data.py</code></td><td><code>yf_tickers.db</code>, <code>yf_&lt;TICKER&gt;.db</code></td><td>markets and price charts</td></tr>
-<tr><td>2</td><td><code>get_asset_info.py</code></td><td><code>asset_info.db</code></td><td>company selection, full-text search, fundamentals</td></tr>
+<tr><td>2</td><td><code>get_asset_info.py</code></td><td><code>asset_info.db</code></td><td>company names, full-text search, fundamentals</td></tr>
 <tr><td>3</td><td><code>asset_perf2.py</code></td><td><code>asset_simulation_*.db</code></td><td>scores, buy/sell signals, key figures, screeners</td></tr>
 </table>
 <p>For your own stocks only stage 3 is missing after step 6:</p>
@@ -245,7 +245,7 @@ Back with <code>/to_file</code>, e.g. before moving: the keyring belongs to user
 <tr><td>TA-Lib does not install</td><td>Linux: install <code>libta-lib-dev</code>/<code>ta-lib-devel</code>. The app also runs without TA-Lib.</td></tr>
 <tr><td><code>start.bat</code>: ".venv nicht gefunden" / "config.yaml fehlt"</td><td>Installer has not run (completely) → run <code>install.ps1</code></td></tr>
 <tr><td>Login fails</td><td>Use the user name and password from step 4 (case-sensitive). Without installer: <b>admin / changeme</b>.</td></tr>
-<tr><td>Market selectable, but "No options to select" for companies</td><td>Master data missing → run step 6 (<code>get_asset_info.py</code>)</td></tr>
+<tr><td>The selection shows ticker symbols without company names</td><td>Master data missing → run step 6 (<code>get_asset_info.py</code>)</td></tr>
 <tr><td>Charts present, but no signals / key figures</td><td><code>asset_perf2.py</code> has not run yet → section 7</td></tr>
 <tr><td>"Port already in use"</td><td>Another instance is still running → stop it, or change the port in <code>.streamlit/config.toml</code> or with <code>--server.port 8081</code></td></tr>
 <tr><td>Many <code>HTTP 429</code> / empty downloads</td><td>Data provider rate limit → retry later, fewer parallel workers (<code>/worker:2</code>) or use FMP/EODHD as source</td></tr>

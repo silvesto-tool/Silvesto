@@ -5,6 +5,7 @@ from tradinglib import tools
 from tradinglib import fts_index
 from tradinglib import make_query as mq
 from tradinglib.i18n import t
+from tradinglib.instrument_names import NAMES
 from tradinglib.tools import open_db
 from tradinglib.utils import get_display_name
 
@@ -351,9 +352,17 @@ class MarketSearch(tools.Db_tools):
                 tools.attach_db(db.conn, tools.Tools().get_path(path = db_path, file_name=perf_db_file), "performance_db")
             except FileNotFoundError:
                 pass
-            tools.attach_db(db.conn, tools.Tools().get_path(path = db_path, file_name='asset_info.db'), "info_db")
+            try:
+                tools.attach_db(db.conn, tools.Tools().get_path(path = db_path, file_name='asset_info.db'), "info_db")
+            except FileNotFoundError:
+                if q != 7:          # q=7 lists the members without master data too
+                    raise
             query = mq.make_query(perf_table, index=index, q=q, q_ext="", conn=db.conn)
             self.df = pd.read_sql_query(query, db.conn)
+            if q == 7:
+                unnamed = self.df['longName'].isna() & self.df['shortName'].isna()
+                self.df['longName'] = self.df['longName'].astype(object)
+                self.df.loc[unnamed, 'longName'] = self.df.loc[unnamed, 'ticker'].map(NAMES)
         except Exception:
             self.df = pd.DataFrame()
 
@@ -428,8 +437,8 @@ class MarketSearch(tools.Db_tools):
                                     pass
                             else:
                                 try:
-                                    pos = ticker_list.index("^GDAXI - DAX P")
-                                except Exception:
+                                    pos = next(i for i, s in enumerate(ticker_list) if s.startswith("^GDAXI - "))
+                                except StopIteration:
                                     pass
                         if not self.hide_render:
                             selected = st.selectbox(

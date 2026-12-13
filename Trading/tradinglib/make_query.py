@@ -41,7 +41,8 @@ def make_query(perf_table='', index='', value=1, q=1, q_ext="", conn=None):
       4   — index-only join against asset_info
       5   — single asset_info lookup by ticker
       6   — ticker + close + index_name (lightweight)
-      7   — ticker + longName + shortName for an index
+      7   — ticker + longName + shortName for an index; lists every member, also
+            those without master data (names are NULL then)
       8   — all rows of ONE ticker (``?`` parameter), independent of index membership
 
     When conn is None the function opens and closes its own DB connection.
@@ -90,6 +91,27 @@ def make_query(perf_table='', index='', value=1, q=1, q_ext="", conn=None):
 
     fl = f"{field_list},{ap_field_list}" if ap_field_list else field_list
     perf_table_exists = bool(flds)
+
+    if q == 7:
+        # The members come from yf_tickers.db alone, so a fresh installation
+        # (seed only) can already offer its groups. Master data adds the names.
+        try:
+            has_info = any(c[1] == 'ticker' for c in
+                           performance_conn.execute("PRAGMA info_db.table_info(asset_info)"))
+        except sqlite3.Error:       # nothing attached, or an own connection closed above
+            has_info = conn is None
+        names = "ai.longName, ai.shortName" if has_info else "NULL AS longName, NULL AS shortName"
+        join = "LEFT JOIN info_db.asset_info AS ai ON yt.Ticker = ai.ticker" if has_info else ""
+        return f"""
+            SELECT
+            yt.Ticker AS ticker,
+            {names}
+            FROM stocks AS yt
+            JOIN stock_indices si ON yt.id = si.stock_id
+            JOIN indices i ON si.index_id = i.id
+            {join}
+            WHERE i.name = "{index}" AND yt.Ticker IS NOT NULL
+        """
 
     # Wenn die Performance-Tabelle noch nicht existiert (z.B. vor dem ersten
     # asset_perf2.py-Lauf), faellt der INNER JOIN auf performance_db weg.
@@ -203,19 +225,6 @@ def make_query(perf_table='', index='', value=1, q=1, q_ext="", conn=None):
 #    if q == 6:
 #        SELECT yt.Ticker AS ticker FROM stocks AS yt JOIN stock_indices si ON yt.id = si.stock_id JOIN indices i ON si.index_id = i.id WHERE i.name = "{index}";
 #        """
-
-    if q == 7:
-        query = f"""
-            SELECT
-            ai.ticker,
-            ai.longName,
-            ai.shortName
-            FROM stocks AS yt
-            JOIN stock_indices si ON yt.id = si.stock_id
-            JOIN indices i ON si.index_id = i.id
-            INNER JOIN info_db.asset_info AS ai ON yt.Ticker = ai.ticker
-            WHERE i.name = "{index}"
-        """
 
     if q == 6:
         query = f"""

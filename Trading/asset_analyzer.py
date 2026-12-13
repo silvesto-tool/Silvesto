@@ -649,7 +649,8 @@ class TradingApp:
                     index=pos
                 )
             mkt.get_df(index=selected_ticker,q=7)
-            if 'ticker' not in mkt.df.columns:      # fresh installation, no master data yet
+            # Fresh installation: the group lists its members, but there is nothing to show yet.
+            if 'ticker' not in mkt.df.columns or data_ready.missing(('info',)):
                 data_ready.require(('prices', 'info'))
                 return
             tickers = list(mkt.df['ticker'])

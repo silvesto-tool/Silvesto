@@ -31,11 +31,10 @@ code,pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6
 <pre>python get_asset_info.py /group:ETP /worker:4</pre>
 
 <div class="info"><b>Pipeline note – when do imported assets become visible?</b><br>
-For tickers to appear in the <b>"Select asset by market" → "Select company"</b> dropdown and in the
-<b>full-text search</b>, they must be in <code>asset_info.db</code> – which is exactly what this script writes.
-The market itself (e.g. <code>ETP</code>) appears already after <code>get_asset_data.py</code> (from the <code>indices</code> table
-in <code>yf_tickers.db</code>); the <b>company list</b> however stays empty ("No options to select") until
-<code>get_asset_info.py</code> has loaded the master data (the dropdown uses an <code>INNER JOIN</code> on <code>asset_info</code>).<br>
+The market and the <b>company list</b> in the Asset Viewer come from <code>yf_tickers.db</code> and are filled right after
+<code>seed_db.py</code> or <code>get_asset_data.py</code>. Company names and the <b>full-text search</b> need the master data in
+<code>asset_info.db</code> – which is exactly what this script writes. Until then stocks only show their ticker symbol; indices,
+currencies, commodities, crypto and the ETF selection from <code>seed_db.py</code> have their names before that.<br>
 <b>Full-text search:</b> This script automatically rebuilds the FTS search table (<code>asset_info_fts</code>) at the end –
 so new tickers are findable by name search right after the run. The manual admin button <b>"Update index"</b> remains
 as a fallback but is no longer needed after this script.</div>
@@ -58,7 +57,7 @@ as a fallback but is no longer needed after this script.</div>
 <ul>
   <li>After the first setup (after <code>seed_db.py</code>)</li>
   <li>After adding new tickers in the admin panel</li>
-  <li><b>After importing a new group</b> via <code>get_asset_data.py</code> (e.g. ETP) – targeted with <code>/group:NAME</code>, so the new tickers appear in the "Select company" dropdown and in the search</li>
+  <li><b>After importing a new group</b> via <code>get_asset_data.py</code> (e.g. ETP) – targeted with <code>/group:NAME</code>, so the new tickers appear with their names and in the search</li>
   <li>Quarterly for updated fundamentals</li>
 </ul>
 
