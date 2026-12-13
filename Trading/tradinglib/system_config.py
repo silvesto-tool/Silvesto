@@ -60,8 +60,8 @@ DEFAULT_SIDEBAR_ITEMS = {
 # checkbox editor and the sidebar's own render order.
 SIDEBAR_MENU_GROUPS = [
     ('nav.group_market', ['marketmap', 'rotation', 'market_overview', 'correlation', 'fear_greed', 'global_rotation', 'edge_scores']),
-    ('nav.group_assets', ['asset', 'asset_search', 'candidates', 'risk_profile', 'four_ps', 'sector_compare', 'summary', 'performance', 'compound']),
-    ('nav.group_portfolio', ['briefing', 'strategy_finder', 'multi', 'trading', 'own_trades', 'withdrawal']),
+    ('nav.group_assets', ['asset', 'asset_search', 'candidates', 'four_ps', 'sector_compare', 'summary', 'performance', 'compound']),
+    ('nav.group_portfolio', ['briefing', 'risk_profile', 'strategy_finder', 'multi', 'trading', 'own_trades', 'withdrawal']),
     ('nav.group_admin', ['admin_ticker', 'admin_database', 'admin_credentials', 'admin_system', 'admin_scheduler', 'admin_pine']),
 ]
 

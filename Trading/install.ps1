@@ -300,24 +300,24 @@ if c.fetchone()[0] > 0:
     print("   scheduler.db enthaelt bereits Jobs -- Seed uebersprungen")
     sys.exit(0)
 
-# (time, script, extra-args, frequency, job_name, end_time, time_range, allowed_days, enabled)
+# (time, silvesto.py command or .ps1 file, extra-args, frequency, job_name, end_time, time_range, allowed_days, enabled)
 # One daily price request per loaded ticker; the morning run picks up the last US close.
 # Hourly prices would be a second request per ticker, so they are not part of it.
 JOBS = [
-    ("08:00", "get_asset_data.py",     "1d:1mo /loaded", "tuesday,wednesday,thursday,friday,saturday", "PRICES_DAILY", "", "", "", 1),
+    ("08:00", "prices",                "1d:1mo /loaded", "tuesday,wednesday,thursday,friday,saturday", "PRICES_DAILY", "", "", "", 1),
 ]
 
 
-def build(script, extra):
-    # .ps1 laeuft ueber die PowerShell, alles andere ueber den venv-Python.
-    if script.endswith(".ps1"):
-        cmd = '%s -NoProfile -ExecutionPolicy Bypass -File "%s"' % (PWSH, os.path.join(ROOT, script))
+def build(name, extra):
+    # .ps1 laeuft ueber die PowerShell, alles andere ueber silvesto.py im venv-Python.
+    if name.endswith(".ps1"):
+        cmd = '%s -NoProfile -ExecutionPolicy Bypass -File "%s"' % (PWSH, os.path.join(ROOT, name))
     else:
-        cmd = '"%s" "%s"' % (PY, os.path.join(ROOT, script))
+        cmd = '"%s" "%s" %s' % (PY, os.path.join(ROOT, "silvesto.py"), name)
     return cmd + (" " + extra if extra else "")
 
-for (t, script, extra, freq, name, end, rng, days, en) in JOBS:
-    command = STANDBY if script is None else build(script, extra)
+for (t, cli, extra, freq, name, end, rng, days, en) in JOBS:
+    command = STANDBY if cli is None else build(cli, extra)
     c.execute("INSERT INTO jobs (time, command, frequency, job_name, end_time, time_range, "
               "allowed_days, enabled, last_run) VALUES (?,?,?,?,?,?,?,?,NULL)",
               (t, command, freq, name, end, rng, days, en))

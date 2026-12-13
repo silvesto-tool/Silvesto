@@ -9,6 +9,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import silvesto
+
 # [:] keeps the export from reading this line as a marker itself
 PRIVATE = re.compile(r'^[ \t]*# private[:]start.*?^[ \t]*# private[:]end[^\n]*\n', re.S | re.M)
 
@@ -30,7 +34,21 @@ def test_public_plan_is_one_daily_price_job(name, tmp_path):
     assert [r[3] for r in rows] == ['PRICES_DAILY']
     time, command, days, _, enabled = rows[0]
     assert time == '08:00' and enabled == 1 and 'saturday' in days and 'monday' not in days
-    assert command.endswith('get_asset_data.py" 1d:1mo /loaded')
+    assert command.endswith('silvesto.py" prices 1d:1mo /loaded')
+
+
+@pytest.mark.parametrize('name', ['install.ps1', 'install.sh'])
+def test_every_seeded_job_calls_a_known_command(name, tmp_path):
+    subprocess.run([sys.executable, '-c', _seed_code(name)], cwd=tmp_path, check=True, capture_output=True)
+    with sqlite3.connect(tmp_path / 'database' / 'scheduler.db') as con:
+        rows = con.execute('SELECT job_name, command FROM jobs').fetchall()
+    assert rows
+    known = {**silvesto.COMMANDS, **silvesto.commands()}
+    for job, command in rows:
+        if '.py' not in command:          # standby and the PowerShell catch-up runs
+            continue
+        call = re.search(r'silvesto\.py" (\S+)', command)
+        assert call and call[1] in known, (job, command)
 
 
 def test_loaded_updates_only_tickers_with_local_prices(tmp_path):

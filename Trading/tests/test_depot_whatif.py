@@ -125,6 +125,7 @@ def _inputs():
         'commodities': pd.DataFrame({'GLD': _rets(idx, 0.0003, 0.01, 6)}),
         'weights': pd.Series({'OLD': 0.7, 'YNG': 0.3}),
         'bond_flags': {'OLD': False, 'YNG': False},
+        'closes': {}, 'dividends': {},
     }
 
 
@@ -180,6 +181,7 @@ def test_page_renders(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT))
     at = AppTest.from_file(str(script), default_timeout=60).run()
     assert not at.exception, at.exception
+    assert any('keinen deiner Titel' in i.value for i in at.info), 'note: source without dividends'
     # allocation editor, horizon table, two overview tables, weightings + weights today
     assert len(at.dataframe) == 6
     rules = list(at.dataframe[4].value['rule'])

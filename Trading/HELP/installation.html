@@ -200,7 +200,7 @@ Passwort bestaetigen:</pre>
 <div class="warn">Der vollständige Download dauert <b>Stunden</b>. Datenquellen begrenzen die Abrufrate – bei <code>HTTP 429</code> einfach später erneut starten, bereits geladene Daten bleiben erhalten. Wochen- und andere Intervalle werden lokal aus Tages-/Stundendaten berechnet und müssen nicht geladen werden.</div>
 
 <h2>8. Hintergrund-Jobs einschalten (optional)</h2>
-<p>Der Installer legt in <code>scheduler.db</code> einen Job an: <b>PRICES_DAILY</b> holt dienstags bis samstags um 8:00 Uhr die Tageskurse aller Titel, die du schon geladen hast (<code>get_asset_data.py 1d:1mo /loaded</code>) – ein Abruf je Titel. Stundenkurse wären bei den Datenquellen ein zweiter Abruf und sind im kostenlosen FMP-Tarif nicht enthalten. Ausgeführt wird der Job vom Scheduler-Daemon:</p>
+<p>Der Installer legt in <code>scheduler.db</code> einen Job an: <b>PRICES_DAILY</b> holt dienstags bis samstags um 8:00 Uhr die Tageskurse aller Titel, die du schon geladen hast (<code>silvesto.py prices 1d:1mo /loaded</code>) – ein Abruf je Titel. Stundenkurse wären bei den Datenquellen ein zweiter Abruf und sind im kostenlosen FMP-Tarif nicht enthalten. Ausgeführt wird der Job vom Scheduler-Daemon:</p>
 <pre># Windows
 .venv\Scripts\python.exe schedserver.py
 

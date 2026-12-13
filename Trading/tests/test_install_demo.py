@@ -28,7 +28,7 @@ def test_jobs_are_added_once_without_ai_and_push(tmp_path):
     assert [r[3] for r in rows] == ['BRIEFING_DAILY_SILVESTO', 'BRIEFING_WEEKLY_SILVESTO']
     assert rows[0][2] == idm.WEEKDAYS and rows[1][2] == 'saturday'
     for r in rows:
-        assert r[1].startswith('"/venv/python" "') and 'morning_briefing.py" /user:silvesto' in r[1]
+        assert r[1].startswith('"/venv/python" "') and 'silvesto.py" briefing /user:silvesto' in r[1]
         assert r[1].endswith('/dry /noai') and r[4] == 1
     assert '/weekly' in rows[1][1]
 

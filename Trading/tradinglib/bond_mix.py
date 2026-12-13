@@ -295,11 +295,22 @@ def propose(returns: pd.DataFrame, target_vol: float, horizon: float, durations:
 # ---------------------------------------------------------------------------
 
 def _remote_close(ticker: str, start: str = HISTORY_START) -> pd.Series:
-    """Total-return closes (dividends reinvested) from Yahoo; nothing is stored."""
+    """Closes with dividends and interest payments reinvested; nothing is stored.
+
+    Built from the plain closes and the payments. The source's 'Adj Close' is not
+    used: for London titles it applies payments in pence at the wrong scale."""
+    from tradinglib import depot_evolution as de
+    close = _raw_close(ticker, start)
+    if close.empty:
+        return close
+    return de.total_return(close, de.load_dividends([ticker]).get(ticker))
+
+
+def _raw_close(ticker: str, start: str = HISTORY_START) -> pd.Series:
+    """Plain closes (split-adjusted, without payments); nothing is stored."""
     from tradinglib import market_data
     try:
-        df = market_data.download(ticker, start=start, interval='1d',
-                                  auto_adjust=True, force_remote=True)
+        df = market_data.download(ticker, start=start, interval='1d', force_remote=True)
     except Exception as exc:
         logger.warning('bond_mix: download %s failed: %s', ticker, exc)
         return pd.Series(dtype=float)

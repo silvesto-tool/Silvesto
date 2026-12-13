@@ -34,6 +34,7 @@ import logging
 import numpy as np
 import pandas as pd
 
+from tradinglib import depot_evolution as de
 from tradinglib import depot_whatif as wi
 
 logger = logging.getLogger(__name__)
@@ -163,11 +164,17 @@ def _hrp(cov: pd.DataFrame) -> pd.Series:
     return pd.Series(w / w.sum(), index=cov.index)
 
 
-def weights_for(method: str, hist: pd.DataFrame, today_w: pd.Series, cap: float = 0.0) -> pd.Series:
+def weights_for(method: str, hist: pd.DataFrame, today_w: pd.Series, cap: float = 0.0,
+                evo: dict | None = None, asof=None) -> pd.Series:
     """Target weights of *method* from the returns in *hist* (only data before the
     rebalancing date). Positions without ``MIN_OBS`` returns in the window are left
-    out of the estimated rules."""
+    out of the estimated rules. *evo* ({'payouts', 'first', 'nonpayers'}) and *asof*
+    belong to the relative-dividends rule (``depot_evolution``)."""
     cols = list(today_w.index)
+    if method == de.EVO:
+        day = asof if asof is not None else hist.index[-1] + pd.Timedelta(days=1)
+        return cap_weights(de.weights(evo['payouts'], day, cols, evo.get('first'),
+                                      evo.get('nonpayers', 'equal')), cap)
     if method == 'depot':
         w = today_w.clip(lower=0)
         return w / w.sum() if w.sum() > 0 else w
@@ -199,26 +206,42 @@ def weights_for(method: str, hist: pd.DataFrame, today_w: pd.Series, cap: float 
 # ---------------------------------------------------------------------------
 
 def simulate(returns: pd.DataFrame, history: pd.DataFrame, method: str, today_w: pd.Series,
-             rebalance: str = 'yearly', cap: float = 0.0) -> tuple[pd.Series, list[float]]:
+             rebalance: str = 'yearly', cap: float = 0.0, evo: dict | None = None,
+             costs: dict | None = None) -> tuple[pd.Series, list[float]]:
     """Value path (start 1.0) and the turnover of every rebalancing after the first.
 
     *returns* = the replay window; *history* = all returns (the estimates at a
-    rebalancing date see only rows before it)."""
+    rebalancing date see only rows before it). *costs* ({'fee', 'tax', 'allowance'},
+    the allowance relative to the start value) charges every rebalancing; the first
+    purchase is free, gains still open at the end stay untaxed. The totals paid are
+    added to it as 'paid_fee' and 'paid_tax'."""
     r = returns.fillna(0.0)
     chunks = [r] if rebalance == 'none' else [g for _, g in r.groupby(r.index.year)]
     out, value, turnover, drifted = [], 1.0, [], None
+    held = basis = None
+    loss = 0.0
     for g in chunks:
-        w = weights_for(method, history.loc[history.index < g.index[0]], today_w, cap)
+        w = weights_for(method, history.loc[history.index < g.index[0]], today_w, cap,
+                        evo, g.index[0])
         w = w.reindex(g.columns).fillna(0.0)
         if w.sum() <= 0:
             return pd.Series(dtype=float), []
         w = w / w.sum()
         if drifted is not None:
             turnover.append(float((w - drifted).abs().sum() / 2))
+            if costs:
+                x = de.rebalance(held, basis, w, costs.get('fee', 0.0), costs.get('tax', 0.0),
+                                 costs.get('allowance', 0.0), loss)
+                basis, loss, value = x['basis'], x['loss'], float(x['holdings'].sum())
+                costs['paid_fee'] = costs.get('paid_fee', 0.0) + x['fee']
+                costs['paid_tax'] = costs.get('paid_tax', 0.0) + x['tax']
+        elif costs:
+            basis = w * value
         growth = (1 + g).cumprod()
         path = growth.mul(w, axis=1).sum(axis=1) * value
         last = growth.iloc[-1] * w
         drifted = last / last.sum()
+        held = last * value
         out.append(path)
         value = float(path.iloc[-1])
     start = pd.Series([1.0], index=[r.index[0] - pd.Timedelta(days=1)])
@@ -279,7 +302,8 @@ def market_mix(inputs: dict) -> tuple[pd.DataFrame, pd.Series]:
 def run(returns: pd.DataFrame, today_w: pd.Series, horizons=wi.HORIZONS,
         rebalance: str = 'yearly', cap: float = DEFAULT_CAP, methods=METHODS,
         today=None, benchmark: tuple[pd.DataFrame, pd.Series] | None = None,
-        cost_w: pd.Series | None = None) -> dict:
+        cost_w: pd.Series | None = None, evo: dict | None = None,
+        costs: dict | None = None) -> dict:
     """{horizon: {'start_req', 'start', 'paths', 'metrics', 'turnover'}} plus
     ``'now'``: {method: weights from the latest LOOKBACK days} (what each rule would
     hold today).
@@ -287,13 +311,17 @@ def run(returns: pd.DataFrame, today_w: pd.Series, horizons=wi.HORIZONS,
     *benchmark* (index returns, weights), e.g. from ``market_mix``, is replayed over
     the same days as ``wi.MARKET`` with fixed weights (reset like the rules).
     *cost_w* (from ``cost_weights``) adds the rule ``COST``: fixed weights by
-    purchase amount, rebalanced like ``depot``."""
+    purchase amount, rebalanced like ``depot``. *evo* adds the relative-dividends
+    rule, *costs* charges fees and tax on every rule (not on the benchmark); the
+    result then has ``'paid'``: {method: {'fee', 'tax'}} relative to the start value."""
     end = returns.index[-1] if today is None else pd.Timestamp(today)
     # the first estimate needs a full look-back window before the start
     first_ok = returns.index[min(LOOKBACK, len(returns) - 1)]
     rules = [(m, m, today_w) for m in methods]
     if cost_w is not None and cost_w.sum() > 0:
         rules.insert(1 if 'depot' in methods else 0, (COST, 'depot', cost_w))
+    if evo is not None:
+        rules.append((de.EVO, de.EVO, today_w))
     out = {}
     for h in horizons:
         start_req = end - pd.DateOffset(years=h)
@@ -302,16 +330,19 @@ def run(returns: pd.DataFrame, today_w: pd.Series, horizons=wi.HORIZONS,
             out[h] = {'start_req': start_req, 'start': None, 'paths': {}, 'metrics': {},
                       'turnover': {}}
             continue
-        paths, mets, turn = {}, {}, {}
+        paths, mets, turn, paid = {}, {}, {}, {}
         for m, rule, base in rules:
             try:
-                p, to = simulate(r, returns, rule, base, rebalance, cap)
+                charge = dict(costs) if costs else None
+                p, to = simulate(r, returns, rule, base, rebalance, cap, evo, charge)
             except Exception:
                 logger.warning('weighting %s failed for %s years', m, h, exc_info=True)
                 continue
             if not p.empty:
                 paths[m], mets[m] = p, wi.metrics(p)
                 turn[m] = float(np.mean(to)) if to else np.nan
+                if charge:
+                    paid[m] = {'fee': charge.get('paid_fee', 0.0), 'tax': charge.get('paid_tax', 0.0)}
         if benchmark is not None and not benchmark[0].empty:
             b = benchmark[0].reindex(r.index).fillna(0.0)
             p = wi.simulate(b, benchmark[1], rebalance)
@@ -319,7 +350,7 @@ def run(returns: pd.DataFrame, today_w: pd.Series, horizons=wi.HORIZONS,
                 paths[wi.MARKET], mets[wi.MARKET] = p, wi.metrics(p)
                 turn[wi.MARKET] = np.nan
         out[h] = {'start_req': start_req, 'start': r.index[0], 'paths': paths, 'metrics': mets,
-                  'turnover': turn}
+                  'turnover': turn, 'paid': paid}
     hist = returns.loc[returns.index <= end]
-    out['now'] = {m: weights_for(rule, hist, base, cap) for m, rule, base in rules}
+    out['now'] = {m: weights_for(rule, hist, base, cap, evo) for m, rule, base in rules}
     return out

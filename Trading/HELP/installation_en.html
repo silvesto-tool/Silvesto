@@ -200,7 +200,7 @@ Passwort bestaetigen:</pre>
 <div class="warn">The full download takes <b>hours</b>. Data providers rate-limit requests – on <code>HTTP 429</code> simply restart later; data already loaded is kept. Weekly and other intervals are computed locally from daily/hourly data and need not be downloaded.</div>
 
 <h2>8. Enable background jobs (optional)</h2>
-<p>The installer creates one job in <code>scheduler.db</code>: <b>PRICES_DAILY</b> fetches the daily prices of all tickers you have already loaded, Tuesday to Saturday at 8:00 (<code>get_asset_data.py 1d:1mo /loaded</code>) – one request per ticker. Hourly prices would be a second request at the data providers and are not included in the free FMP plan. The job is run by the scheduler daemon:</p>
+<p>The installer creates one job in <code>scheduler.db</code>: <b>PRICES_DAILY</b> fetches the daily prices of all tickers you have already loaded, Tuesday to Saturday at 8:00 (<code>silvesto.py prices 1d:1mo /loaded</code>) – one request per ticker. Hourly prices would be a second request at the data providers and are not included in the free FMP plan. The job is run by the scheduler daemon:</p>
 <pre># Windows
 .venv\Scripts\python.exe schedserver.py
 

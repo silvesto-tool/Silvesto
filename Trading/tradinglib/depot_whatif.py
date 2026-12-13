@@ -225,7 +225,8 @@ def coverage(stock_w: pd.Series, first: dict, start) -> float:
 # ---------------------------------------------------------------------------
 
 def _remote_closes(tickers: list[str]) -> dict[str, pd.Series]:
-    """Total-return closes from Yahoo, one request per ticker; nothing is stored.
+    """Plain closes, one request per ticker; nothing is stored. Payments are added in
+    ``load_inputs``.
 
     Single requests on purpose: a batch request came back with shortened
     histories for some tickers once (same tickers complete on the next try),
@@ -234,7 +235,7 @@ def _remote_closes(tickers: list[str]) -> dict[str, pd.Series]:
     out = {}
     for tk in tickers:
         for attempt in range(2):
-            s = bm._remote_close(tk, HISTORY_START)
+            s = bm._raw_close(tk, HISTORY_START)
             if not s.empty:
                 out[tk] = s
                 break
@@ -261,6 +262,7 @@ def load_inputs(positions: pd.DataFrame, system_currency: str = 'EUR', db_path: 
     Returns {'stocks': returns per position (raw, NaN before listing),
              'proxies': {ticker: proxy returns}, 'bonds': returns per maturity,
              'commodities': returns per commodity ticker, 'weights': today's weights,
+             'closes': plain closes, 'dividends': payments per share,
              'bond_flags': {ticker: is bond fund}, 'proxy_names': {ticker: proxy}}.
     """
     pos = positions.copy()
@@ -272,17 +274,20 @@ def load_inputs(positions: pd.DataFrame, system_currency: str = 'EUR', db_path: 
     comm = COMMODITY_TICKERS[commodity]
     need = sorted(set(tickers) | {p for p, _ in proxy_map.values()} | {c for c, _ in comm})
     closes = _remote_closes(need)
+    from tradinglib import depot_evolution as de
+    dividends = de.load_dividends(need)
+    total = {tk: de.total_return(c, dividends.get(tk)) for tk, c in closes.items()}
 
     stocks = {}
     for tk in tickers:
         if tk in closes:
             # Yahoo quotes .L in pence like the depot; the depot currency is the listing one
-            stocks[tk] = _returns_in(closes[tk], ccy.get(tk) or system_currency, system_currency, db_path)
+            stocks[tk] = _returns_in(total[tk], ccy.get(tk) or system_currency, system_currency, db_path)
     proxy_ret = {}
     for p, pc in set(proxy_map.values()):
         if p in closes:
-            proxy_ret[p] = _returns_in(closes[p], pc, system_currency, db_path)
-    commodities = {c: _returns_in(closes[c], cc, system_currency, db_path) for c, cc in comm if c in closes}
+            proxy_ret[p] = _returns_in(total[p], pc, system_currency, db_path)
+    commodities = {c: _returns_in(total[c], cc, system_currency, db_path) for c, cc in comm if c in closes}
     # bonds as far back as the stocks (the depot review needs only 3 years)
     bonds, durations, info = bm.bond_returns(region, system_currency, db_path, start=HISTORY_START)
     w = pos.set_index('ticker')['positionValue']
@@ -290,6 +295,7 @@ def load_inputs(positions: pd.DataFrame, system_currency: str = 'EUR', db_path: 
             'proxy_names': {tk: p for tk, (p, _) in proxy_map.items()},
             'bonds': bonds, 'bond_info': info, 'durations': durations,
             'commodities': pd.DataFrame(commodities), 'weights': w / w.sum(),
+            'closes': closes, 'dividends': dividends,
             'bond_flags': {tk: bm.is_bond_fund(n) for tk, n in zip(pos['ticker'], pos.get('longName', ''))}}
 
 

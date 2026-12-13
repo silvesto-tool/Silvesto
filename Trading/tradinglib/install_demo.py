@@ -25,12 +25,12 @@ WEEKDAYS = 'monday,tuesday,wednesday,thursday,friday'
 
 
 def jobs(username: str = DEMO_USER) -> list[tuple]:
-    """(time, script, extra args, frequency, job name) of the demo user's briefing."""
+    """(time, silvesto.py command, extra args, frequency, job name) of the demo user's briefing."""
     tag = username.upper()
     return [
-        ('07:40', 'morning_briefing.py', f'/user:{username} /dry /noai', WEEKDAYS,
+        ('07:40', 'briefing', f'/user:{username} /dry /noai', WEEKDAYS,
          f'BRIEFING_DAILY_{tag}'),
-        ('08:10', 'morning_briefing.py', f'/user:{username} /weekly /dry /noai', 'saturday',
+        ('08:10', 'briefing', f'/user:{username} /weekly /dry /noai', 'saturday',
          f'BRIEFING_WEEKLY_{tag}'),
     ]
 
@@ -41,14 +41,15 @@ def add_jobs(db_dir, python: str, username: str = DEMO_USER, root=None) -> int:
     if not db.exists():
         return 0
     root = Path(root) if root else Path(__file__).resolve().parent.parent
+    entry = os.path.join(str(root), 'silvesto.py')
     con = sqlite3.connect(db)
     try:
         have = {r[0] for r in con.execute('SELECT job_name FROM jobs')}
         n = 0
-        for t, script, extra, freq, name in jobs(username):
+        for t, cli, extra, freq, name in jobs(username):
             if name in have:
                 continue
-            command = f'"{python}" "{os.path.join(str(root), script)}" {extra}'
+            command = f'"{python}" "{entry}" {cli} {extra}'
             con.execute('INSERT INTO jobs (time, command, frequency, job_name, end_time, time_range, '
                         'allowed_days, enabled, last_run) VALUES (?,?,?,?,?,?,?,?,NULL)',
                         (t, command, freq, name, '', '', '', 1))

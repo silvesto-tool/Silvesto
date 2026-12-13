@@ -243,6 +243,7 @@ def render(username: str = '', db_path: str = 'database', system_currency: str =
     if inputs['stocks'].empty or inputs['bonds'].empty or             (commodity != 'none' and inputs['commodities'].empty):
         st.warning(t('wi.no_data'))
         return
+    _payment_note(inputs, db_path)
 
     st.markdown(f"**{t('wi.alloc_head')}**")
     alloc = _allocation_editor(props, own, commodity)
@@ -304,7 +305,7 @@ def render(username: str = '', db_path: str = 'database', system_currency: str =
                       comm_off=f"{wi.COMMODITY_SHARE['offensive'] * 100:.0f}"))
     st.caption(t('wi.disclaimer'))
 
-    _render_weightings(inputs, positions, h, rebalance, amount, system_currency)
+    _render_weightings(inputs, positions, h, rebalance, amount, system_currency, db_path)
 
 
 # ---------------------------------------------------------------------------
@@ -313,7 +314,7 @@ def render(username: str = '', db_path: str = 'database', system_currency: str =
 
 # fixed per rule (never by rank)
 W_COLORS = {'depot': '#2a78d6', 'equal': '#d6457a', 'invvol': '#1baf7a', 'erc': '#eda100',
-            'minvar': '#6250d6', 'hrp': '#eb6834', wi.MARKET: '#8a8984', 'cost': '#2a78d6'}
+            'minvar': '#6250d6', 'hrp': '#eb6834', 'evo': '#0f8b8d', wi.MARKET: '#8a8984', 'cost': '#2a78d6'}
 W_DASH = {wi.MARKET: 'dot', 'cost': 'dash'}
 
 
@@ -342,6 +343,7 @@ def _w_chart(paths: dict, amount: float, cur: str, drawdown: bool = False) -> go
 
 
 def _w_table(res: dict, amount: float) -> pd.DataFrame:
+    paid = res.get('paid') or {}
     rows = []
     for m, x in res['metrics'].items():
         to = res['turnover'].get(m)
@@ -351,6 +353,10 @@ def _w_table(res: dict, amount: float) -> pd.DataFrame:
                      'recovery': x['recovery_months'],
                      'ratio': x['cagr'] / x['vol'] if x['vol'] > 0 else np.nan,
                      'turnover': to * 100 if to is not None and np.isfinite(to) else np.nan})
+        if paid:
+            p = paid.get(m)
+            rows[-1]['fee'] = p['fee'] * amount if p else np.nan
+            rows[-1]['tax'] = p['tax'] * amount if p else np.nan
     return pd.DataFrame(rows)
 
 
@@ -361,8 +367,55 @@ def _w_now(now: dict, positions: pd.DataFrame) -> pd.DataFrame:
     return df.sort_values('depot', ascending=False).reset_index(drop=True)
 
 
+def _payment_note(inputs: dict, db_path: str) -> None:
+    """Say so when the data source delivered no dividends: the returns are then too low."""
+    from tradinglib import depot_evolution as de
+    held = list(inputs['stocks'].columns)
+    if not any(len(inputs['dividends'].get(tk, ())) for tk in held):
+        st.info(t('wi.pay_none'), icon='ℹ️')
+        return
+    missing = de.missing_payments(inputs['dividends'], held, db_path)
+    if missing:
+        more = f' (+{len(missing) - 8})' if len(missing) > 8 else ''
+        st.info(t('wi.pay_missing', names=', '.join(missing[:8]) + more), icon='ℹ️')
+
+
+@st.cache_data(ttl=_TTL, show_spinner=False)
+def _payouts(_dividends: dict, tickers: tuple, system_currency: str, db_path: str) -> pd.DataFrame:
+    from tradinglib import depot_evolution as de
+    return de.load_payouts(_dividends, tickers, system_currency, db_path)
+
+
+def _evolution_options(inputs: dict, amount: float, cur: str, db_path: str) -> tuple[dict, dict | None, dict | None]:
+    """The add-on switches (all off by default): (inputs, evo, costs) for ``dw.run``."""
+    from tradinglib import depot_evolution as de
+    c1, c2 = st.columns(2)
+    use_evo = c1.toggle(t('wi.e.rule'), key='wi_e_rule', help=t('wi.e.rule_help'))
+    use_cost = c2.toggle(t('wi.e.cost'), key='wi_e_cost', help=t('wi.e.cost_help'))
+    evo = costs = None
+    if use_evo:
+        nonpayers = c1.selectbox(t('wi.e.nonpayers'), de.NONPAYERS, key='wi_e_nonpayers',
+                                 format_func=lambda x: t(f'wi.e.nonpayers.{x}'), help=t('wi.e.nonpayers_help'))
+        held = tuple(inputs['weights'].index)
+        payouts = _payouts(inputs['dividends'], held, cur, db_path)
+        if payouts.empty:
+            st.warning(t('wi.e.no_payers'))
+        else:
+            evo = {'payouts': payouts, 'nonpayers': nonpayers,
+                   'first': {tk: inputs['stocks'][tk].first_valid_index()
+                             if tk in inputs['stocks'] else None for tk in held}}
+            c1.caption(t('wi.e.payers', n=len(payouts.columns), total=len(held)))
+    if use_cost:
+        fee = c2.number_input(t('wi.e.fee'), 0.0, 2.0, 0.1, 0.05, format='%.2f', key='wi_e_fee')
+        tax = c2.number_input(t('wi.e.tax'), 0.0, 60.0, 26.375, 0.5, format='%.3f', key='wi_e_tax') / 100
+        free = c2.number_input(t('wi.e.allowance', cur=cur), 0.0, 100_000.0, 1000.0, 100.0, key='wi_e_allowance')
+        costs = {'fee': fee / 100, 'tax': tax, 'allowance': free / amount}
+        inputs = de.tax_dividends(inputs, tax)
+    return inputs, evo, costs
+
+
 def _render_weightings(inputs: dict, positions: pd.DataFrame, h: int, rebalance: str,
-                       amount: float, cur: str) -> None:
+                       amount: float, cur: str, db_path: str = 'database') -> None:
     from tradinglib import depot_weighting as dw
     st.divider()
     st.markdown(f"### {t('wi.w.head')}")
@@ -370,12 +423,14 @@ def _render_weightings(inputs: dict, positions: pd.DataFrame, h: int, rebalance:
     cap = st.selectbox(t('wi.w.cap'), dw.CAPS, index=dw.CAPS.index(dw.DEFAULT_CAP), key='wi_w_cap',
                        format_func=lambda c: t('wi.w.cap_none') if c <= 0 else f'{c * 100:.0f} %',
                        help=t('wi.w.cap_help'))
+    inputs, evo, costs = _evolution_options(inputs, amount, cur, db_path)
     with st.spinner(t('wi.w.loading')):
         try:
             rets = dw.position_returns(inputs)
             out = dw.run(rets, inputs['weights'], horizons=(h,), rebalance=rebalance, cap=cap,
                          benchmark=dw.market_mix(inputs),
-                         cost_w=dw.cost_weights(positions, inputs['weights'].index))
+                         cost_w=dw.cost_weights(positions, inputs['weights'].index),
+                         evo=evo, costs=costs)
         except Exception as exc:
             logger.warning('what-if: weightings failed', exc_info=True)
             st.error(t('wi.w.error', err=exc))
@@ -400,7 +455,9 @@ def _render_weightings(inputs: dict, positions: pd.DataFrame, h: int, rebalance:
         'worst': st.column_config.TextColumn(t('wi.col_worst')),
         'recovery': num(t('wi.col_recovery'), format='%.0f', help=t('wi.col_recovery_help')),
         'ratio': num(t('wi.col_ratio'), format='%.2f', help=t('wi.col_ratio_help')),
-        'turnover': num(t('wi.w.col_turnover'), format='%.0f %%', help=t('wi.w.col_turnover_help'))})
+        'turnover': num(t('wi.w.col_turnover'), format='%.0f %%', help=t('wi.w.col_turnover_help')),
+        'fee': num(t('wi.e.col_fee', cur=cur), format='%.0f'),
+        'tax': num(t('wi.e.col_tax', cur=cur), format='%.0f', help=t('wi.e.col_tax_help'))})
 
     ratios = {m: x['cagr'] / x['vol'] for m, x in res['metrics'].items()
               if x.get('vol', 0) > 0 and m != wi.MARKET}
@@ -414,10 +471,11 @@ def _render_weightings(inputs: dict, positions: pd.DataFrame, h: int, rebalance:
 
     with st.expander(t('wi.w.now_head')):
         st.caption(t('wi.w.now_caption'))
-        cfg = {m: num(t(f'wi.w.m.{m}'), format='%.1f') for m in (*dw.METHODS, dw.COST)}
+        cfg = {m: num(t(f'wi.w.m.{m}'), format='%.1f') for m in (*dw.METHODS, dw.COST, 'evo')}
         cfg['pos'] = st.column_config.TextColumn(t('wi.w.col_pos'))
         st.dataframe(_w_now(out['now'], positions), hide_index=True, use_container_width=True,
                      column_config=cfg)
     with st.expander(t('wi.how_head')):
         st.markdown(t('wi.w.how_md'))
-    st.caption(t('wi.w.note'))
+        st.markdown(t('wi.e.how_md'))
+    st.caption(t('wi.w.note') if costs is None else t('wi.e.note'))

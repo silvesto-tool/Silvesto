@@ -804,7 +804,6 @@ class TradingApp:
         add(sb.get('asset'), N('asset', {'asset': 'true'}, 'nav.asset_viewer', nav.ASSETS))
         add(sb.get('asset_search'), N('asset_search', {'asset_search': 'true'}, 'nav.asset_search', nav.ASSETS))
         add(sb.get('candidates'), N('candidates', {'candidates': 'true'}, 'nav.candidates', nav.ASSETS))
-        add(sb.get('risk_profile'), N('risk_profile', {'risk_profile': 'true'}, 'nav.risk_profile', nav.ASSETS))
         add(sb.get('four_ps'), N('four_ps', {'four_ps': 'true'}, 'nav.four_ps', nav.ASSETS))
         add(sb.get('sector_compare'), N('sector_compare', {'sector_compare': 'true'}, 'nav.sector_compare', nav.ASSETS))
         add(sb.get('summary'), N('summary', {'summary': 'true'}, 'nav.asset_summary', nav.ASSETS))
@@ -813,10 +812,11 @@ class TradingApp:
             add(sb.get('performance'), N('perf_all', {'performance': 'true', 'tab': 'all_assets'}, 'nav.perf_tab_all', nav.ASSETS))
             add(sb.get('performance'), N('perf_etp', {'performance': 'true', 'tab': 'etp_assets'}, 'nav.perf_tab_etp', nav.ASSETS))
         add(sb.get('compound'), N('compound', {'compound': 'true'}, 'nav.compound_simulation', nav.ASSETS))
-        # ── Portfolio (admins see the whole group; everybody the briefing, own
-        #    transactions and the withdrawal simulator). Non-admins work on an own sample depot
+        # ── Portfolio (admins see the whole group; everybody the briefing, risk
+        #    profile, own transactions and the withdrawal simulator). Non-admins work on an own sample depot
         #    (tradinglib.depot), never on the admins' trades.db.
         add(sb.get('briefing'), N('briefing', {'briefing': 'true'}, 'nav.briefing', nav.PORTFOLIO))
+        add(sb.get('risk_profile'), N('risk_profile', {'risk_profile': 'true'}, 'nav.risk_profile', nav.PORTFOLIO))
         add(adm and sb.get('strategy_finder') and se, N('strategy_finder', {'strategy_finder': 'true'}, 'nav.strategy_finder', nav.PORTFOLIO))
         add(adm and sb.get('multi') and se, N('multi', {'multi': 'true'}, 'nav.multi_strategies', nav.PORTFOLIO))
         add(adm and sb.get('trading') and pt, N('trading', {'trading': 'true'}, 'nav.trading', nav.PORTFOLIO))
