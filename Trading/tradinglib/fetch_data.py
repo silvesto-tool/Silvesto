@@ -234,8 +234,10 @@ class FetchData(tt.TickerTools):
                         row_map[col] = value
                     from tradinglib.utils import DataUtils
                     conn2 = open_db(asset_db)
-                    DataUtils.bulk_upsert_dicts(conn2, 'asset_info', [row_map])
-                    conn2.close()
+                    try:
+                        DataUtils.bulk_upsert_dicts(conn2, 'asset_info', [row_map])
+                    finally:
+                        conn2.close()
                     # Neu laden
                     df = load_data_into_dataframe(symbol)
             except Exception as e:

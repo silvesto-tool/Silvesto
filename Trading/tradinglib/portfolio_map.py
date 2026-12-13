@@ -249,9 +249,10 @@ def enrich(df: pd.DataFrame, db_path: str = 'database', sim_db: str = 'asset_sim
             try:
                 have = {r[1] for r in con.execute('PRAGMA table_info(asset_info)')}
                 cols = [c for c in INFO_COLUMNS + ['currency', 'financialCurrency'] if c in have]
-                info = pd.read_sql_query(
-                    f'SELECT ticker, {", ".join(cols)} FROM asset_info WHERE ticker IN ({ph})', con,
-                    params=tickers).drop_duplicates('ticker')
+                if 'ticker' in have:        # a fresh install has the file, but no table yet
+                    info = pd.read_sql_query(
+                        f'SELECT {", ".join(["ticker"] + cols)} FROM asset_info WHERE ticker IN ({ph})',
+                        con, params=tickers).drop_duplicates('ticker')
             finally:
                 con.close()
             fx = {}

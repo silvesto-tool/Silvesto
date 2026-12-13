@@ -343,6 +343,8 @@ def _to_system(close: pd.Series, currency: str, system_currency: str,
 
 
 def _business_returns(close: pd.Series) -> pd.Series:
+    if close.empty:             # no source delivered prices: no DatetimeIndex to filter
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
     s = close[close.index.dayofweek < 5]
     return s.pct_change(fill_method=None).iloc[1:]
 

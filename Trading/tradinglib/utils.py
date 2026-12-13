@@ -591,10 +591,25 @@ class DataUtils():
         - will ensure the table exists and add missing columns (type inferred
           from the row values: REAL/INTEGER for numbers, sonst TEXT)
         - stores lists/dicts as JSON strings
+
+        The write lock is taken before the columns are read: two threads loading
+        the first titles of a fresh install otherwise both see a column missing
+        and the second one fails with "duplicate column name".
         """
         if not rows:
             return
+        own_transaction = not conn.in_transaction
+        if own_transaction:
+            conn.execute('BEGIN IMMEDIATE')
+        try:
+            DataUtils._upsert_dicts(conn, table_name, rows)
+        except Exception:
+            if own_transaction:
+                conn.rollback()         # do not keep the database locked
+            raise
 
+    @staticmethod
+    def _upsert_dicts(conn: sqlite3.Connection, table_name: str, rows: list[dict]) -> None:
         cur = conn.cursor()
 
         # determine superset of columns (preserve first-seen order)

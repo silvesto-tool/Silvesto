@@ -154,6 +154,7 @@ def test_review_section_renders(tmp_path, monkeypatch):
     """The depot review section with a stubbed bond loader (no network)."""
     from streamlit.testing.v1 import AppTest
     monkeypatch.setenv('TradingDB', str(tmp_path))
+    monkeypatch.setattr(bm, 'bond_returns', bm.bond_returns)     # undo the script's stub
     script = tmp_path / 'app.py'
     script.write_text(
         'import numpy as np, pandas as pd\n'

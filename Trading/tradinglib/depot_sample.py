@@ -73,6 +73,8 @@ def _eur_prices(ticker: str, db_path: str) -> pd.Series:
 
 def _on_or_after(s: pd.Series, day: str):
     """(date, price) of the first bar on or after *day*; None when there is none."""
+    if s.empty:                 # no local prices: no DatetimeIndex to compare with
+        return None
     after = s[s.index >= pd.Timestamp(day)]
     if after.empty:
         return None
@@ -125,12 +127,17 @@ def build_rows(db_path: str = 'database', today: dt.date | None = None) -> list[
     return rows
 
 
-def write(path: str, db_path: str = 'database', replace: bool = False) -> int:
+def write(path: str, db_path: str = 'database', replace: bool = False,
+          allow_empty: bool = True) -> int:
     """Create *path* with the sample trades; *replace* empties an existing file first.
 
+    Without local prices there are no trades to write (fresh install). With
+    allow_empty=False the file is then left alone, so a later call can fill it.
     Returns the number of trade rows written.
     """
     rows = build_rows(db_path)
+    if not rows and not allow_empty:
+        return 0
     con = sqlite3.connect(path)
     try:
         with con:

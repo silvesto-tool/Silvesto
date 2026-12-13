@@ -1060,7 +1060,8 @@ def render_scalable_import(region=st, db_path: str = 'database', system_currency
 
     total_executed = sum(
         len(v) for k, v in parsed.items()
-        if k != 'unknown' and isinstance(v, pd.DataFrame)
+        # raw_executed holds all rows once more, unsplit
+        if k not in ('unknown', 'raw_executed') and isinstance(v, pd.DataFrame)
     )
     r.success(
         f'**{total_executed}** ausgeführte Transaktionen gefunden '

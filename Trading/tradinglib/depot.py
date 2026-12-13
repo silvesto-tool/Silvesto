@@ -134,7 +134,10 @@ def ensure(username: str | None, is_admin: bool | None = None,
     with _lock:
         if _has_trades(path):
             return False
-        n = depot_sample.write(path, db_path=db_path, replace=True)
+        n = depot_sample.write(path, db_path=db_path, replace=True, allow_empty=False)
+    if not n:
+        logger.info('depot: no local prices yet, sample depot for %s not created', username)
+        return False
     logger.info('depot: sample depot for %s created (%d rows)', username, n)
     return True
 
