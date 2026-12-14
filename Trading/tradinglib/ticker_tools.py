@@ -335,14 +335,9 @@ class TickerTools(tools.Tools):
         return DataUtils.get_num_rows(df)
 
 
-    def fetch_yahoo_ticker_data(self, symbol, period, interval):
-        """Download price history and metadata from Yahoo Finance via market_data wrappers.
-
-        Enriches the info dict with income statement and balance sheet JSON.
-        Returns (price_df, info_dict).
-        """
+    def _provider_prices(self, symbol, period, interval):
+        """Price history of the active data provider, indexed like the local prices."""
         df = pd.DataFrame()
-        info = {}
         try:
             # Use centralized wrapper for history to allow unified error handling / caching
             df = md.ticker_history(symbol, period=period, interval=interval)
@@ -359,6 +354,16 @@ class TickerTools(tools.Tools):
                 df.index.name = 'Date'
         except Exception:
             pass
+        return df
+
+    def fetch_yahoo_ticker_data(self, symbol, period, interval):
+        """Download price history and metadata from Yahoo Finance via market_data wrappers.
+
+        Enriches the info dict with income statement and balance sheet JSON.
+        Returns (price_df, info_dict).
+        """
+        info = {}
+        df = self._provider_prices(symbol, period, interval)
 
         try:
             # use centralized metadata wrappers to allow caching and consistent error handling

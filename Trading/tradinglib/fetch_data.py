@@ -1,3 +1,4 @@
+import math
 import os
 import pandas as pd
 from tradinglib import market_data as md
@@ -596,7 +597,13 @@ class FetchData(tt.TickerTools):
         return df[(idx < cutoff).tolist()]
 
     @staticmethod
-    def _period_reaching(period, end_date, today=None):
+    def _named_period(days):
+        """Shortest provider period ('1mo' .. 'max') that covers *days* calendar days."""
+        from tradinglib.tiny_chart_grid import _PERIOD_DAYS
+        return next((name for name, d in _PERIOD_DAYS if d is None or d >= days), 'max')
+
+    @classmethod
+    def _period_reaching(cls, period, end_date, today=None):
         """Load period so that a window of *period* still fits before *end_date*."""
         from tradinglib.tiny_chart_grid import _PERIOD_DAYS
         days = dict(_PERIOD_DAYS)
@@ -605,12 +612,69 @@ class FetchData(tt.TickerTools):
             return period
         today = pd.Timestamp(today) if today is not None else pd.Timestamp.now()
         need = max((today.normalize() - pd.Timestamp(end_date).normalize()).days, 0) + span + 1
-        for name, d in _PERIOD_DAYS:
-            if d is None or d >= need:
-                return name
-        return 'max'
+        return cls._named_period(need)
 
-    def fetch_data(self, symbol, period='1y', interval='1d', max_periods=360, add_current=False, aggregate=False, pips_select=0, region=st, end_date=None):
+    # Simple moving averages every chart frame carries.
+    _SMA_WINDOWS = (20, 50, 100, 200)
+
+    @staticmethod
+    def _period_with_warmup(interval, period, bars, shown_days=0):
+        """Load period ('<n>d') that reaches *bars* bars further back than *period*.
+
+        Counted in rows of the source table, so it also holds for markets that
+        trade around the clock: one bar never takes more source rows than minutes,
+        hours, calendar days or months it spans. *shown_days*: calendar days from
+        the first shown bar to today (daily rows of a market open on weekends).
+        """
+        plan = tt.OHLCQueryPlanner(interval=interval, period=period)
+        size, unit = plan._parse_freq(interval)
+        extra = bars * size * (7 if unit == 'wk' else 1)
+        rows = plan.required_rows
+        if plan.source_table == 'day':
+            rows = max(rows, shown_days)
+        return f'{math.ceil((rows + extra) / plan.DATA_RESOLUTION_PER_DAY[plan.source_table])}d'
+
+    def _closes_before(self, df, full, symbol, period, interval, bars, from_yahoo=False):
+        """Up to *bars* closes that precede the first row of *df*, oldest first.
+
+        *full* is the loaded frame before it was cut to the period; only when it
+        does not reach back far enough is a longer stretch read, from the same
+        source as the chart.
+        """
+        first = df.index[0]
+        prior = full['Close'][full.index < first]
+        if len(prior) >= bars:
+            return prior.iloc[-bars:]
+        try:
+            shown = max((pd.Timestamp.now() - pd.Timestamp(first)).days, 0) + 1
+            if not from_yahoo:
+                longer = self.load_price_data(
+                    symbol, self._period_with_warmup(interval, period, bars, shown), interval)
+            else:
+                size, unit = self.split_interval(interval)
+                # calendar days per bar, weekends and holidays included
+                per_bar = {'d': 1.6, 'wk': 7, 'mo': 31}.get(unit)
+                if per_bar is None:           # providers cap intraday history
+                    return prior
+                longer = self._provider_prices(
+                    symbol, self._named_period(shown + bars * int(size) * per_bar), interval)
+        except Exception as e:
+            self.logger.warning('%s: no earlier prices for the moving averages: %s', symbol, e)
+            return prior
+        if not self.get_num_rows(longer):
+            return prior
+        earlier = longer['Close'][longer.index < first]
+        return earlier.iloc[-bars:] if len(earlier) > len(prior) else prior
+
+    def _smas_with_history(self, df, before, windows):
+        """Add sma<n> to *df*, computed over *before* plus the closes of *df*."""
+        closes = pd.concat([before, df['Close']])
+        df = df.copy()
+        for n in windows:
+            df[f'sma{n}'] = closes.rolling(n).mean().iloc[len(before):].to_numpy()
+        return df
+
+    def fetch_data(self, symbol, period='1y', interval='1d', max_periods=360, add_current=False, aggregate=False, pips_select=0, region=st, end_date=None, sma_history=False):
         """Load, merge, and optionally decorate price data with technical indicators.
 
         Data priority: local DB → Yahoo Finance fallback. When indicators is non-empty,
@@ -621,6 +685,11 @@ class FetchData(tt.TickerTools):
         The window of *period* then ends on that day instead of today, the
         current price is not appended, and everything computed afterwards
         (indicators, buy/sell markers) sees nothing later.
+
+        *sma_history* (charts): sma20..sma200 also use the prices before the
+        period, so sma200 has a value on a 6-month chart. The returned rows stay
+        those of *period*. Off by default: the stored simulation values come
+        from this method as well.
         """
         cutoff = self._end_cutoff(end_date)
         load_period = self._period_reaching(period, end_date) if cutoff is not None else period
@@ -639,7 +708,8 @@ class FetchData(tt.TickerTools):
         df_perf = self.load_performance_data(symbol)
 
         # if data is not in our database then get it from yahoo
-        if not self.get_num_rows(df_t) or not self.get_num_rows(df_p):
+        from_yahoo = not self.get_num_rows(df_t) or not self.get_num_rows(df_p)
+        if from_yahoo:
             df_p, df_t = self.fetch_yahoo_ticker_data(symbol=symbol, period=load_period, interval=interval)
         df_p = self._cut_at(df_p, cutoff)
 
@@ -660,6 +730,7 @@ class FetchData(tt.TickerTools):
             except Exception:
                 rows_before = None
 
+        full = df
         if max_periods:
             # calc_max_periods rechnet 'd:y' als 256 Handelstage — dieselbe
             # Annahme wie im OHLCQueryPlanner und derselbe Fehler bei Werten mit
@@ -687,6 +758,11 @@ class FetchData(tt.TickerTools):
                     )
                 df = df[pips_forward:pips_back]
 
+        before = None
+        if sma_history and self.get_num_rows(df) and 'Close' in df.columns:
+            before = self._closes_before(df, full, symbol, load_period, interval,
+                                         bars=max(self._SMA_WINDOWS) - 1, from_yahoo=from_yahoo)
+
         # Add performance indicators needed for analysis
         # If self.indicators is empty => skip heavy precompute (lazy mode)
         if self.indicators:
@@ -700,11 +776,14 @@ class FetchData(tt.TickerTools):
                 df['ema9_angle'] = indicator.angle(df['ema9'])
             except Exception:
                 pass
-            for tf in [20,50,100,200]:
-                try:
-                    df = indicator.sma(df,tf,'Close')
-                except Exception:
-                    pass
+            if before is not None:
+                df = self._smas_with_history(df, before, self._SMA_WINDOWS)
+            else:
+                for tf in self._SMA_WINDOWS:
+                    try:
+                        df = indicator.sma(df,tf,'Close')
+                    except Exception:
+                        pass
             try:
                 df['daily_returns']=(df['Close'].pct_change(fill_method=None))*100
             except Exception:
@@ -815,7 +894,9 @@ class FetchData(tt.TickerTools):
                 self.logger.error(f"Error {symbol} calculating buy/sell signals: {e}")
                 pass
         else:
-            # Lazy mode: keep only light transforms
+            # Lazy mode: keep only light transforms (the chart always draws sma200)
+            if before is not None:
+                df = self._smas_with_history(df, before, self._SMA_WINDOWS[-1:])
             try:
                 df['daily_returns']=(df['Close'].pct_change(fill_method=None))*100
             except Exception:

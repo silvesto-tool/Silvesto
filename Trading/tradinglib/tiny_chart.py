@@ -343,7 +343,7 @@ class tiny_chart(gt.GraphTools):
             logger.debug('tiny_chart: Indikatoren aus den Formeln nicht ableitbar',
                          exc_info=True)
         self.fd = ft.FetchData(database_path='database', tz_info=self.tz_info, indicators=indicators, buy_query=self.buy_query, sell_query=self.sell_query, sys_conf=self.sys_conf)
-        (self.df, self.ticker) = self.fd.fetch_data(self.symbol, period=self.period, interval=self.interval, add_current=self.add_current, max_periods=self.max_periods, pips_select=self.pips_select, region=self.region, end_date=getattr(self, 'end_date', None))
+        (self.df, self.ticker) = self.fd.fetch_data(self.symbol, period=self.period, interval=self.interval, add_current=self.add_current, max_periods=self.max_periods, pips_select=self.pips_select, region=self.region, end_date=getattr(self, 'end_date', None), sma_history=True)
 
         # Normalize incoming DataFrame: ensure there's a usable 'Date' column
         try:
@@ -410,10 +410,14 @@ class tiny_chart(gt.GraphTools):
             except Exception:
                 pass
         self.df = indicator.trend(self.df, trend_length=self.trend_length, trend_end=self.trend_end )
-        if self.df['Close'].count() < 200 and self.df['Close'].count() > 2:
-            self.long_ma = self.df['Close'].count() - 1 # Let'S calculate at least a long MA 
+        # fetch_data computes sma200 over the prices before the period as well; only
+        # a ticker with too little history falls back to the longest average it has.
+        long_sma = f'sma{self.long_ma}'
+        if long_sma not in self.df.columns or not self.df[long_sma].notna().any():
+            if self.df['Close'].count() < 200 and self.df['Close'].count() > 2:
+                self.long_ma = self.df['Close'].count() - 1 # Let'S calculate at least a long MA 
 
-        self.df[f'sma{self.long_ma}'] = self.df['Close'].rolling(int(self.long_ma)).mean()
+            self.df[f'sma{self.long_ma}'] = self.df['Close'].rolling(int(self.long_ma)).mean()
         
         
     def graph(self):
