@@ -25,6 +25,7 @@ import plotly.graph_objects as go
 from tradinglib import four_ps as fps
 from tradinglib import rotation_cache
 from tradinglib import system_config as sysconf
+from tradinglib.ext_availability import STRATEGY_ENGINE_AVAILABLE
 from tradinglib.i18n import t
 
 logger = logging.getLogger(__name__)
@@ -674,16 +675,18 @@ class FourPsPage:
         st.markdown(t('fps.entries_md'))
         st.markdown(f"##### {t('fps.integration_header')}")
         st.markdown(t('fps.integration_md'))
-        st.code(
-            "'4PS Breakout': {\n"
-            "  '^SPX': {\n"
-            "    'buy':  '(fps_buy > 0)',\n"
-            "    'sell': '(fps_sell > 0)',\n"
-            "    'num_assets': 5,\n"
-            "    'invest': 8000,\n"
-            "    'order_by': 'fps_best_trend'\n"
-            "  }\n"
-            "}", language='python')
+        # A Multi Strategies entry: only useful where that page exists.
+        if STRATEGY_ENGINE_AVAILABLE:
+            st.code(
+                "'4PS Breakout': {\n"
+                "  '^SPX': {\n"
+                "    'buy':  '(fps_buy > 0)',\n"
+                "    'sell': '(fps_sell > 0)',\n"
+                "    'num_assets': 5,\n"
+                "    'invest': 8000,\n"
+                "    'order_by': 'fps_best_trend'\n"
+                "  }\n"
+                "}", language='python')
         st.caption(t('fps.integration_note'))
 
     # ── Entry point ──────────────────────────────────────────────────────────

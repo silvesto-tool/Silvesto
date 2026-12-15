@@ -482,10 +482,15 @@ class SystemConfig(tools.Db_tools):
                 max_value=_submenu.MAX_WIDTH_PCT,
                 value=min(max(_sfw, _submenu.MIN_WIDTH_PCT), _submenu.MAX_WIDTH_PCT),
                 step=1, format='%d %%', help=i18n.t("cfg.sf_sidebar_width_help")))
-            self.set_value('require_isin', st.selectbox(i18n.t("cfg.require_isin"), b_select, idx_require_isin))
-            self.set_value('trailing_stop_enabled', st.selectbox(i18n.t("cfg.trailing_stop_enabled"), b_select, idx_trailing_stop_enabled))
+            # Only read by the Strategy Finder and Multi Strategies.
+            if _ext.STRATEGY_ENGINE_AVAILABLE:
+                self.set_value('require_isin', st.selectbox(i18n.t("cfg.require_isin"), b_select, idx_require_isin))
+            # Paper/live trading only (trading agent, check_stoploss).
+            if _ext.PAPER_TRADING_AVAILABLE:
+                self.set_value('trailing_stop_enabled', st.selectbox(i18n.t("cfg.trailing_stop_enabled"), b_select, idx_trailing_stop_enabled))
             # Globaler harter Stop-Loss in % unter dem Einstandskurs für die Multi-
-            # Strategies-Berechnung (0 = aus, gilt für alle Indizes). Ein per-Index-
+            # Strategies-Berechnung und den Pine-Strategie-Export (0 = aus, gilt für
+            # alle Indizes). Ein per-Index-
             # Feld 'stop_loss' im multi_transactions-Dict überschreibt diesen Wert.
             try:
                 _sl_default = float(self.get_value('stop_loss_pct', 0) or 0)
@@ -494,16 +499,17 @@ class SystemConfig(tools.Db_tools):
             self.set_value('stop_loss_pct', st.number_input(
                 i18n.t("cfg.stop_loss_pct"), min_value=0.0, max_value=100.0,
                 value=_sl_default, step=1.0, help=i18n.t("cfg.stop_loss_pct_help")))
-            # Positions-Schutz fürs Paper/Live Trading: was passiert mit offenen
-            # Positionen unabhängig davon, ob die eröffnende Strategie noch existiert.
-            # 'none' = heutiges Verhalten (nur ATR-Kauf-Stop + Sell-Bedingungen).
-            _guard_opts = ['none', 'stop', 'orphan', 'stop_orphan']
-            _guard_cur = self.get_value('paper_position_guard', 'none')
-            _guard_idx = _guard_opts.index(_guard_cur) if _guard_cur in _guard_opts else 0
-            self.set_value('paper_position_guard', st.selectbox(
-                i18n.t("cfg.paper_position_guard"), _guard_opts, index=_guard_idx,
-                format_func=lambda v: i18n.t(f"cfg.paper_guard_{v}"),
-                help=i18n.t("cfg.paper_position_guard_help")))
+            if _ext.PAPER_TRADING_AVAILABLE:
+                # Positions-Schutz fürs Paper/Live Trading: was passiert mit offenen
+                # Positionen unabhängig davon, ob die eröffnende Strategie noch existiert.
+                # 'none' = heutiges Verhalten (nur ATR-Kauf-Stop + Sell-Bedingungen).
+                _guard_opts = ['none', 'stop', 'orphan', 'stop_orphan']
+                _guard_cur = self.get_value('paper_position_guard', 'none')
+                _guard_idx = _guard_opts.index(_guard_cur) if _guard_cur in _guard_opts else 0
+                self.set_value('paper_position_guard', st.selectbox(
+                    i18n.t("cfg.paper_position_guard"), _guard_opts, index=_guard_idx,
+                    format_func=lambda v: i18n.t(f"cfg.paper_guard_{v}"),
+                    help=i18n.t("cfg.paper_position_guard_help")))
 
         if self.is_admin:
             with tabs[3]:

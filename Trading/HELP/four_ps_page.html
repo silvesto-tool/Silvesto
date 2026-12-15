@@ -172,7 +172,7 @@ Median aus zwei Titeln sägt keine Aussage. Die Referenz wird einmal pro Tag ber
 Universum ab und ist keine kausale Zeitreihe. Für Backtest-Formeln bleibt <code>fps_rs</code>
 (relative Stärke gegen den Index) die richtige Größe.</div>
 
-<h2>Verwendung in Chart, Strategy Finder und Multi-Strategien</h2>
+<h2>Verwendung im Chart und in Formeln</h2>
 <ul>
   <li><b>Asset Viewer:</b> Overlay <code>fps</code> aktivieren – zeichnet Basis, Ausbruch,
       Stop, Ziel und die Kauf-/Verkaufsmarker.</li>
@@ -180,8 +180,6 @@ Universum ab und ist keine kausale Zeitreihe. Für Backtest-Formeln bleibt <code
       <code>(fps_breakout &gt; 0) &amp; (fps_rs &gt; 0) &amp; (fps_best_trend &gt; 150)</code>,
       Verkauf <code>(fps_sell &gt; 0)</code>. Alternativ Positionslogik ohne Signalspalten:
       <code>(fps_phase &gt;= 3)</code> kaufen, <code>(fps_phase &lt; 3)</code> verkaufen.</li>
-  <li><b>Sortierung</b> der Kandidaten je Index über <code>'order_by': 'fps_best_trend'</code>
-      oder <code>'fps_rs'</code>.</li>
 </ul>
 
 <div class="warn"><b>Voraussetzung für den Backtest:</b> Die Spalten müssen einmal in die

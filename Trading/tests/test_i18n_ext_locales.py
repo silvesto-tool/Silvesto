@@ -25,18 +25,27 @@ def test_without_extension_only_public_texts(tmp_path, monkeypatch):
     assert i18n._load('de') == {'a': 'A'}
 
 
+# Public keys that may name the Strategy Finder: drawn only by the extension or
+# behind ext_availability.STRATEGY_ENGINE_AVAILABLE.
+ONLY_WITH_EXTENSION = {
+    'nav.strategy_finder', 'cfg.sf_builder', 'fref.c.buySell', 'tp.set_strat_refs',
+    'msx.ref_how', 'msx.not_transferred',
+    'cbt.to_strategy_finder', 'cbt.to_strategy_finder_help', 'cbt.to_strategy_finder_done',
+}
+
+
 def test_public_texts_do_not_point_to_the_strategy_finder():
     """Texts shown without the extension must not name a page that is not there;
     the extension overrides the same keys with the version that does."""
     root = Path(__file__).resolve().parent.parent
     for lang in ('de', 'en'):
         base = json.loads((root / 'locales' / f'{lang}.json').read_text(encoding='utf-8'))
-        # cbt.to_strategy_finder*: button drawn only with the extension.
-        shown = [k for k in base if k.startswith('cbt.') and not k.startswith('cbt.to_strategy_finder')]
-        shown += ['cfg.sf_sidebar_width', 'cfg.sf_sidebar_width_help']
-        assert not [k for k in shown if 'Strategy Finder' in base[k]], lang
+        named = {k for k, v in base.items() if 'strategy finder' in str(v).lower()}
+        assert named <= ONLY_WITH_EXTENSION, (lang, named - ONLY_WITH_EXTENSION)
         ext = root / 'tradinglib' / 'ext' / 'locales' / f'{lang}.json'
         if ext.exists():
             texts = json.loads(ext.read_text(encoding='utf-8'))
-            for key in ('cbt.limits_md', 'cfg.sf_sidebar_width'):
+            for key in ('cbt.limits_md', 'cfg.sf_sidebar_width', 'cfg.signal_window_help',
+                        'fps.integration_header', 'fps.integration_md', 'risk.expression',
+                        'risk.sizing_help', 'admin.idx_follow_live'):
                 assert 'Strategy Finder' in texts[key], (lang, key)

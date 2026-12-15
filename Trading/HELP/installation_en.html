@@ -177,7 +177,7 @@ Passwort bestaetigen:</pre>
 <div class="warn">The free FMP plan (as of December 2026: 250 requests per day, only US stocks, indices and currencies, daily prices only) is enough for about 20 stocks. Other stocks, e.g. <code>SAP.DE</code>, need your own <b>CSV files</b> or a paid plan – see help "Data sources" for both.</div>
 
 <h2>7. Compute signals and load large universes (optional)</h2>
-<p>Multi-year charts, backtests, strategy search and signals need the full price history and the computed indicators. The data is built in three stages:</p>
+<p>Multi-year charts, backtests and signals need the full price history and the computed indicators. The data is built in three stages:</p>
 <table>
 <tr><th>Stage</th><th>Script</th><th>Database</th><th>Visible afterwards</th></tr>
 <tr><td>1</td><td><code>get_asset_data.py</code></td><td><code>yf_tickers.db</code>, <code>yf_&lt;TICKER&gt;.db</code></td><td>markets and price charts</td></tr>
@@ -281,7 +281,7 @@ chmod +x install.sh &amp;&amp; ./install.sh --seed   # environment, packages, ad
 <tr><td>Own transactions (<code>database/trades.db</code>)</td><td>Empty. Scalable transactions can be imported again via CSV under "Own Transactions".</td></tr>
 <tr><td>Histories built during operation</td><td>Fundamentals history, quality score history and the timestamps of index memberships only grow while the jobs run – they start again on the day of installation.</td></tr>
 <tr><td>Older intraday prices</td><td>Data providers only deliver minute and hourly candles for a short period back; older intraday data of the old installation cannot be recovered. Daily and monthly prices come back in full (<code>1d:max</code>).</td></tr>
-<tr><td>Backtest years (<code>asset_simulation_&lt;YEAR&gt;.db</code>)</td><td><code>--init</code> only computes the current year. Compute previous years for Strategy Finder and Multi Strategies one by one, e.g. <code>.venv/bin/python asset_perf2.py init /year:2025 /worker:2</code>.</td></tr>
+<tr><td>Backtest years (<code>asset_simulation_&lt;YEAR&gt;.db</code>)</td><td><code>--init</code> only computes the current year. Compute previous years one by one, e.g. <code>.venv/bin/python asset_perf2.py init /year:2025 /worker:2</code>.</td></tr>
 <tr><td>Ticker universe</td><td><code>seed_db.py</code> creates the predefined list. Load additionally imported markets or groups again, e.g. <code>get_asset_data.py /group:ETP 1d:max</code> and then <code>get_asset_info.py /group:ETP</code>.</td></tr>
 </table>
 <div class="info"><b>If the old computer becomes reachable after all</b>, take these files along – they save almost the entire setup: <code>config.yaml</code>, <code>database/config.db</code>, <code>database/secret.key</code> together with <code>database/credentials.json</code> (only readable together) and <code>database/trades.db</code>. Copying the whole <code>database/</code> folder also saves the hours of downloads. Copy databases only while the app and the scheduler are stopped, and include the matching <code>-wal</code>/<code>-shm</code> files. A <code>scheduler.db</code> copied from the other operating system (Windows ↔ Linux) contains its paths; the app detects this under Admin → Scheduler and rewrites the commands for the new installation via “Rewrite paths”.</div>

@@ -170,7 +170,7 @@ become an <code>fps_*</code> column in the simulation DB: it depends on the sele
 and is not a causal time series. For backtest formulas <code>fps_rs</code> (relative strength
 against the index) remains the right measure.</div>
 
-<h2>Use in the chart, Strategy Finder and Multi Strategies</h2>
+<h2>Use in the chart and in formulas</h2>
 <ul>
   <li><b>Asset Viewer:</b> enable the <code>fps</code> overlay — it draws base, breakout,
       stop, target and the buy/sell markers.</li>
@@ -178,8 +178,6 @@ against the index) remains the right measure.</div>
       <code>(fps_breakout &gt; 0) &amp; (fps_rs &gt; 0) &amp; (fps_best_trend &gt; 150)</code>,
       sell <code>(fps_sell &gt; 0)</code>. Or state-based without signal columns:
       buy <code>(fps_phase &gt;= 3)</code>, sell <code>(fps_phase &lt; 3)</code>.</li>
-  <li><b>Ranking</b> per index via <code>'order_by': 'fps_best_trend'</code> or
-      <code>'fps_rs'</code>.</li>
 </ul>
 
 <div class="warn"><b>Prerequisite for the backtest:</b> the columns have to be written to the

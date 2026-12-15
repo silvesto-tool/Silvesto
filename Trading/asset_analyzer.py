@@ -323,7 +323,9 @@ class TradingApp:
                     }
                     [data-testid="stAppDeployButton"] { display: none; }
                     @media (max-width: 900px) {
-                        .st-key-app_toolbar { position: static; }
+                        /* z-index also applies to static flex items: without the reset the
+                           toolbar covers the first entry of the opened mobile menu. */
+                        .st-key-app_toolbar { position: static; z-index: auto; }
                     }
                     /* Pull sidebar logo to top — remove Streamlit's default gap */
                     section[data-testid="stSidebar"] > div:first-child {

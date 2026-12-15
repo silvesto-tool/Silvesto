@@ -1891,7 +1891,14 @@ class Admin():
             _sb_cfg = sysconf.SystemConfig.sidebar_menu_config(db_path=self.db_path)
             _sb_items = _sb_cfg.get_sidebar_items()
             _sb_new = dict(_sb_items)
+            from tradinglib.ext_availability import (PAPER_TRADING_AVAILABLE,
+                                                     STRATEGY_ENGINE_AVAILABLE)
+            # Pages that exist only with their extension are not offered without it.
+            _sb_hidden = {k for k, ok in (('strategy_finder', STRATEGY_ENGINE_AVAILABLE),
+                                          ('multi', STRATEGY_ENGINE_AVAILABLE),
+                                          ('trading', PAPER_TRADING_AVAILABLE)) if not ok}
             for _grp_label_key, _grp_item_keys in sysconf.SIDEBAR_MENU_GROUPS:
+                _grp_item_keys = [k for k in _grp_item_keys if k not in _sb_hidden]
                 st.markdown(f"**{t(_grp_label_key)}**")
                 _sb_cols = st.columns(2)
                 for _sb_i, _sb_key in enumerate(_grp_item_keys):
