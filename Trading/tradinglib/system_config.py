@@ -313,6 +313,7 @@ class SystemConfig(tools.Db_tools):
         idx_sr_select = self.get_idx_selected(sr_select, 'sr_scaling',4)
         idx_period = self.get_idx_selected(periods, 'period',3)
         idx_mp_details = self.get_idx_selected(b_select, 'mp_details',1)
+        idx_mp_backtest = self.get_idx_selected(b_select, 'mp_backtest', 0 if self.is_admin else 1)
         idx_pine_export = self.get_idx_selected(b_select, 'pine_export', 1)
         idx_require_isin = self.get_idx_selected(b_select, 'require_isin', 1)
         idx_trailing_stop_enabled = self.get_idx_selected(b_select, 'trailing_stop_enabled', 1)
@@ -419,6 +420,8 @@ class SystemConfig(tools.Db_tools):
             self.set_value('oszilator', _coerce_names(_oz_in, ['adx', 'cci', 'ewo']))
             check_list(oszilators, 'oszilator')
             self.set_value('mp_details', st.selectbox(i18n.t("cfg.mp_details"), b_select, idx_mp_details))
+            self.set_value('mp_backtest', st.selectbox(i18n.t("cfg.mp_backtest"), b_select, idx_mp_backtest,
+                                                       help=i18n.t("cfg.mp_backtest_help")))
             self.set_value('pine_export', st.selectbox(i18n.t("cfg.pine_export"), b_select, idx_pine_export))
             self.set_value('show_regime', st.selectbox(i18n.t("cfg.show_regime"), b_select, idx_show_regime))
             self.set_value('mark_nontrading_times', st.selectbox(i18n.t("cfg.mark_nontrading_times"), b_select, idx_mark_nontrading, help=i18n.t("cfg.mark_nontrading_times_help")))
@@ -464,6 +467,18 @@ class SystemConfig(tools.Db_tools):
                 index=_sfb_opts.index(_sfb_cur) if _sfb_cur in _sfb_opts else 0,
                 format_func=lambda v: i18n.t(f"cfg.sf_builder_{v}"),
                 help=i18n.t("cfg.sf_builder_help")))
+            # Width of the left menu (percent of the page): Strategy Finder,
+            # SQL editor and file explorer (admin page).
+            from tradinglib import submenu as _submenu
+            try:
+                _sfw = int(float(self.get_value('sf_sidebar_width', 20)))
+            except (TypeError, ValueError):
+                _sfw = 20
+            self.set_value('sf_sidebar_width', st.slider(
+                i18n.t("cfg.sf_sidebar_width"), min_value=_submenu.MIN_WIDTH_PCT,
+                max_value=_submenu.MAX_WIDTH_PCT,
+                value=min(max(_sfw, _submenu.MIN_WIDTH_PCT), _submenu.MAX_WIDTH_PCT),
+                step=1, format='%d %%', help=i18n.t("cfg.sf_sidebar_width_help")))
             self.set_value('require_isin', st.selectbox(i18n.t("cfg.require_isin"), b_select, idx_require_isin))
             self.set_value('trailing_stop_enabled', st.selectbox(i18n.t("cfg.trailing_stop_enabled"), b_select, idx_trailing_stop_enabled))
             # Globaler harter Stop-Loss in % unter dem Einstandskurs für die Multi-

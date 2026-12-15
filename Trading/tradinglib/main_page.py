@@ -1279,6 +1279,11 @@ class render_mainpage(fetch_data.FetchData):
                         tab_list.append(t('main.tab_info'))
                     if news_articles:
                         tab_list.append(t('main.tab_news'))
+                    # Backtest of the chart's buy/sell markers (switch in the settings;
+                    # default on for admins).
+                    show_backtest = bool(self.sys_conf.get_value('mp_backtest', self.is_admin))
+                    if show_backtest:
+                        tab_list.append(t('main.tab_backtest'))
                     if show_details:
                         tab_list.append(t('main.tab_details'))
 
@@ -1292,6 +1297,7 @@ class render_mainpage(fetch_data.FetchData):
                     tab_rotation = next(tab_iter)
                     tab_info = next(tab_iter) if has_info else None
                     tab_news = next(tab_iter) if news_articles else None
+                    tab_backtest = next(tab_iter) if show_backtest else None
                     if show_details:
                         tab_details = next(tab_iter)
 
@@ -1490,6 +1496,17 @@ class render_mainpage(fetch_data.FetchData):
                             logger.exception("rotation tab failed for %s", ticker_selected)
                             st.error(t('rot.error', error=e))
                         _spin.empty()
+
+                    if tab_backtest is not None:
+                        with tab_backtest:
+                            try:
+                                from tradinglib import chart_backtest_page as cbp
+                                cbp.render(self.t_chart, sys_conf=self.sys_conf,
+                                           is_admin=self.is_admin,
+                                           strategy_finder=STRATEGY_ENGINE_AVAILABLE)
+                            except Exception as e:
+                                logger.exception("backtest tab failed for %s", ticker_selected)
+                                st.error(t('cbt.error', error=e))
 
     #, add_sub_plots=['ewo']
                     if show_details:

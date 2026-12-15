@@ -239,10 +239,14 @@ class SQLiteEditor(tt.TickerTools):
 
         return tpl
 
-    def render_editor(self):
-        """Render the SQLite editor UI with multi-database ATTACH support."""
+    def render_editor(self, width_pct=None):
+        """Render the SQLite editor UI with multi-database ATTACH support.
+
+        *width_pct*: menu width in percent of the page (submenu.menu_ratio);
+        None keeps the default narrow menu.
+        """
         frame = st.empty()
-        (self.sb, self.main) = submenu_layout("sqlite", frame)
+        (self.sb, self.main) = submenu_layout("sqlite", frame, width_pct=width_pct)
 
         # --- Primary database ---
         db_path_input = self.main.text_input("Primäre SQLite-Datenbank:", value=self.db_path)

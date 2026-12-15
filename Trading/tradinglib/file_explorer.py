@@ -80,7 +80,7 @@ class FileExplorer:
                 st.write(f"Size: {file_stats.st_size} Bytes")
 
     @st.fragment(run_every='60s')
-    def render(self):
+    def render(self, width_pct=None):
         """Render the full file explorer UI: directory input, sort options, upload, and tree view."""
         def save_uploaded_file(uploaded_file, path='.'):
             try:
@@ -94,7 +94,7 @@ class FileExplorer:
         st.header("Advanced File Explorer")
 
         frame = st.empty()
-        (self.sb, self.main) = submenu_layout("file_explorer", frame)
+        (self.sb, self.main) = submenu_layout("file_explorer", frame, width_pct=width_pct)
 
         # Input for the base directory
         directory_input = self.sb.text_input("Enter the base directory", self.base_directory)

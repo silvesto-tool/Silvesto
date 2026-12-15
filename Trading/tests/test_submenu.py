@@ -125,3 +125,56 @@ def test_edge_scores_menu_uses_submenu(tmp_path):
     assert "_edge_btn_overview" in keys and "_side_refresh" in keys
     active = [b for b in at.button if b.key == "_edge_btn_overview"][0]
     assert active.proto.type == "primary"
+
+
+def test_menu_ratio_follows_the_configured_width_and_is_clamped():
+    assert submenu.menu_ratio(20) == [20.0, 1.0, 79.0]
+    assert submenu.menu_ratio('25') == [25.0, 1.0, 74.0]
+    assert submenu.menu_ratio(3)[0] == submenu.MIN_WIDTH_PCT
+    assert submenu.menu_ratio(90)[0] == submenu.MAX_WIDTH_PCT
+    assert submenu.menu_ratio(None) == list(submenu.SUBMENU_RATIO)
+    assert submenu.menu_ratio('abc') == list(submenu.SUBMENU_RATIO)
+    assert submenu.menu_ratio(float('nan')) == list(submenu.SUBMENU_RATIO)
+
+
+def test_layout_without_width_keeps_the_default_ratio(tmp_path):
+    at = _run(tmp_path, """
+        import streamlit as st
+        from tradinglib import submenu
+        calls = []
+        orig = st.columns
+        def spy(spec, *a, **k):
+            calls.append(list(spec))
+            return orig(spec, *a, **k)
+        st.columns = spy
+        submenu.submenu_layout("a")
+        submenu.submenu_layout("b", width_pct=30)
+        st.session_state['calls'] = calls
+    """)
+    assert at.session_state['calls'] == [list(submenu.SUBMENU_RATIO), [30.0, 1.0, 69.0]]
+
+
+def test_sql_editor_and_file_explorer_pass_the_width_on(monkeypatch):
+    from tradinglib import file_explorer, sqlite_editor
+
+    class _Stop(Exception):
+        pass
+
+    seen = []
+
+    def fake_layout(name, parent=None, width_pct=None):
+        seen.append((name, width_pct))
+        raise _Stop
+
+    for mod, call in ((sqlite_editor, lambda: sqlite_editor.SQLiteEditor.render_editor(
+                           object.__new__(sqlite_editor.SQLiteEditor), width_pct=25)),
+                      # render is an st.fragment: without a running app it does
+                      # nothing, so the wrapped function is called directly.
+                      (file_explorer, lambda: file_explorer.FileExplorer.render.__wrapped__(
+                           object.__new__(file_explorer.FileExplorer), width_pct=25))):
+        monkeypatch.setattr(mod, 'submenu_layout', fake_layout)
+        try:
+            call()
+        except _Stop:
+            pass
+    assert seen == [('sqlite', 25), ('file_explorer', 25)]

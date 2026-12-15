@@ -36,14 +36,22 @@ class Mtt(_indicator._Indicator):
 
     params = {
         'color_rs':    {'type': 'color', 'default': '', 'label': 'RS rating color'},
-        'color_score': {'type': 'color', 'default': '', 'label': 'Template score color'},
+        'color_score': {'type': 'color', 'default': '',
+                        'label': 'Template score color (empty = scale dark red to dark green)'},
     }
+
+    # Template score 0..7 -> bar colour: 7 = template passed, 4 = undecided.
+    SCORE_COLORS = ((1, '#8b0000'),     # 0-1 dark red
+                    (3, '#e53935'),     # 2-3 red
+                    (4, '#f9c80e'),     # 4   yellow
+                    (6, '#43a047'),     # 5-6 green
+                    (7, '#1b5e20'))     # 7   dark green
 
     def __init__(self, df, symbol="", color_rs='', color_score=''):
         """Initialize the indicator with the provided DataFrame and optional symbol/params."""
         super().__init__(df=df, symbol=symbol)
         self.color_rs = color_rs or 'royalblue'
-        self.color_score = color_score or 'seagreen'
+        self.color_score = color_score      # '' = SCORE_COLORS scale
         self.data()
 
     def _target_index(self) -> pd.DatetimeIndex:
@@ -100,6 +108,17 @@ class Mtt(_indicator._Indicator):
         for column in COLUMNS:
             self.df[column] = projected[column].to_numpy()
 
+    @classmethod
+    def score_colors(cls, score):
+        """Bar colour per template score (0..7); no score = light grey."""
+        out = []
+        for v in pd.to_numeric(pd.Series(score), errors='coerce'):
+            if pd.isna(v):
+                out.append('lightgrey')
+            else:
+                out.append(next(c for top, c in cls.SCORE_COLORS if v <= top or top == 7))
+        return out
+
     def add_fig(self):
         """RS rating as a line, template score (0..7, scaled to 0..100) as bars."""
         self.fig = go.Figure()
@@ -114,7 +133,8 @@ class Mtt(_indicator._Indicator):
 
         self.fig.add_trace(go.Bar(
             x=x, y=score / 7 * 100, name='Template score', showlegend=False,
-            marker_color=self.color_score, opacity=0.35,
+            marker_color=self.color_score or self.score_colors(score),
+            opacity=0.35 if self.color_score else 0.6,
             customdata=score, hovertemplate='Template %{customdata:.0f}/7<extra></extra>'))
         self.fig.add_trace(go.Scatter(
             x=x, y=self.df['mtt_rs'], name='RS rating', showlegend=False,

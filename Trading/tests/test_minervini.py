@@ -141,3 +141,25 @@ def test_spalten_passen_zur_engine():
 def test_formel_aktiviert_den_indikator():
     from tradinglib.fetch_data import indicators_for_expressions
     assert indicators_for_expressions(['(mtt_pass == 1) & (mtt_rs >= 70)']) == ['mtt']
+
+
+def test_score_balken_farbskala_von_dunkelrot_bis_dunkelgruen():
+    from tradinglib.indicator.mtt import Mtt
+    assert Mtt.score_colors([0, 1, 2, 3, 4, 5, 6, 7, None]) == [
+        '#8b0000', '#8b0000', '#e53935', '#e53935', '#f9c80e',
+        '#43a047', '#43a047', '#1b5e20', 'lightgrey']
+
+
+def test_eigene_score_farbe_ersetzt_die_skala(monkeypatch):
+    from tradinglib import four_ps
+    from tradinglib.indicator.mtt import Mtt
+    close = _uptrend(320)
+    monkeypatch.setattr(four_ps, 'load_daily', lambda s, *a, **k: pd.DataFrame({'Close': close}))
+    monkeypatch.setattr(mv, 'stored_rs', lambda *a, **k: pd.Series(dtype=float))
+    ind = Mtt(pd.DataFrame({'Close': close.iloc[-30:]}), symbol='TEST')
+    ind.add_fig()
+    bars = next(tr for tr in ind.fig.data if tr.name == 'Template score')
+    assert len(bars.marker.color) == 30
+    ind = Mtt(pd.DataFrame({'Close': close.iloc[-30:]}), symbol='TEST', color_score='#123456')
+    ind.add_fig()
+    assert next(tr for tr in ind.fig.data if tr.name == 'Template score').marker.color == '#123456'

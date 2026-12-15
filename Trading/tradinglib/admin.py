@@ -1482,11 +1482,18 @@ class Admin():
         _spin.empty()
 
     def _render_database(self, _spin):
+        # Same menu width as the Strategy Finder (setting 'sf_sidebar_width'):
+        # table names and database files are cut off in the narrow default menu.
+        try:
+            _menu_width = sysconf.SystemConfig(db_path=self.db_path, username=self.username) \
+                .get_value('sf_sidebar_width', 20)
+        except Exception:
+            _menu_width = 20
         sql_expander = st.expander('SQL Editor', expanded=True)
         with sql_expander:
             _spin.markdown(_tab_overlay("SQL Editor"), unsafe_allow_html=True)
             sql = sq.SQLiteEditor()
-            sql.render_editor()
+            sql.render_editor(width_pct=_menu_width)
             executor = ee.ExcelSQLExecutor()
             executor.run()
             _spin.empty()
@@ -1495,7 +1502,7 @@ class Admin():
         with explorer_expander:
             _spin.markdown(_tab_overlay("File explorer"), unsafe_allow_html=True)
             explorer = fe.FileExplorer()
-            explorer.render()
+            explorer.render(width_pct=_menu_width)
             _spin.empty()
 
         repair_expander = st.expander('OHLC-Reparatur (NULL-Close)', expanded=False)
