@@ -343,7 +343,7 @@ class tiny_chart(gt.GraphTools):
             logger.debug('tiny_chart: Indikatoren aus den Formeln nicht ableitbar',
                          exc_info=True)
         self.fd = ft.FetchData(database_path='database', tz_info=self.tz_info, indicators=indicators, buy_query=self.buy_query, sell_query=self.sell_query, sys_conf=self.sys_conf)
-        (self.df, self.ticker) = self.fd.fetch_data(self.symbol, period=self.period, interval=self.interval, add_current=self.add_current, max_periods=self.max_periods, pips_select=self.pips_select, region=self.region, end_date=getattr(self, 'end_date', None), sma_history=True)
+        (self.df, self.ticker) = self.fd.fetch_data(self.symbol, period=self.period, interval=self.interval, add_current=self.add_current, max_periods=self.max_periods, pips_select=self.pips_select, region=self.region, end_date=getattr(self, 'end_date', None), chart_history=True)
 
         # Normalize incoming DataFrame: ensure there's a usable 'Date' column
         try:

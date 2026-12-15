@@ -360,7 +360,7 @@ def _live_signal_for_ticker(ticker: str, buy_query: str, sell_query: str,
         fd = FetchData(database_path=db_path, indicators=list(indicators),
                        buy_query=buy_query, sell_query=sell_query, sys_conf=cfg)
         df, _tk = fd.fetch_data(ticker, period=period, interval=interval,
-                                add_current=False, region=None, sma_history=True)
+                                add_current=False, region=None, chart_history=True)
     except Exception as exc:
         logger.warning('live signal %s: fetch failed: %s', ticker, exc)
         return None

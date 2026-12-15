@@ -617,6 +617,22 @@ class FetchData(tt.TickerTools):
     # Simple moving averages every chart frame carries.
     _SMA_WINDOWS = (20, 50, 100, 200)
 
+    # Bars of price history computed before a chart's period (chart_history):
+    # sma200 needs 199, and an EMA has settled after about three times its span.
+    _WARMUP_BARS = 300
+
+    # Indicators computed on the shown period only, even with chart_history:
+    # - their result is defined by the period itself: the period's high/low
+    #   (fib, gan), sums or means from the first shown bar (cumd, vol, hbo),
+    #   price bins of the period (lqz), bricks (renko), a model fitted over the
+    #   period (markov, pre), a forecast cone from the period's returns (fan);
+    # - or they already read the full local daily history themselves
+    #   (atc, fps, prof, edge, mtt, sdc, eps), so earlier chart bars add nothing.
+    _PERIOD_SCOPED = frozenset({
+        'fib', 'gan', 'cumd', 'vol', 'hbo', 'lqz', 'renko', 'markov', 'pre', 'fan',
+        'atc', 'fps', 'prof', 'edge', 'mtt', 'sdc', 'eps',
+    })
+
     @staticmethod
     def _period_with_warmup(interval, period, bars, shown_days=0):
         """Load period ('<n>d') that reaches *bars* bars further back than *period*.
@@ -634,22 +650,24 @@ class FetchData(tt.TickerTools):
             rows = max(rows, shown_days)
         return f'{math.ceil((rows + extra) / plan.DATA_RESOLUTION_PER_DAY[plan.source_table])}d'
 
-    def _closes_before(self, df, full, symbol, period, interval, bars, from_yahoo=False):
-        """Up to *bars* closes that precede the first row of *df*, oldest first.
+    def _rows_before(self, df, full, symbol, period, interval, bars, from_yahoo=False,
+                     aggregate=False):
+        """Up to *bars* price rows that precede the first row of *df*, oldest first.
 
         *full* is the loaded frame before it was cut to the period; only when it
         does not reach back far enough is a longer stretch read, from the same
         source as the chart.
         """
         first = df.index[0]
-        prior = full['Close'][full.index < first]
+        prior = full[full.index < first]
         if len(prior) >= bars:
             return prior.iloc[-bars:]
         try:
             shown = max((pd.Timestamp.now() - pd.Timestamp(first)).days, 0) + 1
             if not from_yahoo:
                 longer = self.load_price_data(
-                    symbol, self._period_with_warmup(interval, period, bars, shown), interval)
+                    symbol, self._period_with_warmup(interval, period, bars, shown), interval,
+                    aggregate=aggregate)
             else:
                 size, unit = self.split_interval(interval)
                 # calendar days per bar, weekends and holidays included
@@ -659,12 +677,17 @@ class FetchData(tt.TickerTools):
                 longer = self._provider_prices(
                     symbol, self._named_period(shown + bars * int(size) * per_bar), interval)
         except Exception as e:
-            self.logger.warning('%s: no earlier prices for the moving averages: %s', symbol, e)
+            self.logger.warning('%s: no earlier prices for the indicators: %s', symbol, e)
             return prior
         if not self.get_num_rows(longer):
             return prior
-        earlier = longer['Close'][longer.index < first]
+        earlier = longer[longer.index < first]
         return earlier.iloc[-bars:] if len(earlier) > len(prior) else prior
+
+    def _closes_before(self, df, full, symbol, period, interval, bars, from_yahoo=False):
+        """Up to *bars* closes that precede the first row of *df*, oldest first."""
+        rows = self._rows_before(df, full, symbol, period, interval, bars, from_yahoo)
+        return rows['Close'] if 'Close' in rows.columns else pd.Series(dtype=float)
 
     def _smas_with_history(self, df, before, windows):
         """Add sma<n> to *df*, computed over *before* plus the closes of *df*."""
@@ -674,7 +697,39 @@ class FetchData(tt.TickerTools):
             df[f'sma{n}'] = closes.rolling(n).mean().iloc[len(before):].to_numpy()
         return df
 
-    def fetch_data(self, symbol, period='1y', interval='1d', max_periods=360, add_current=False, aggregate=False, pips_select=0, region=st, end_date=None, sma_history=False):
+    def _trim_to_shown(self, df, shown_index, names):
+        """Cut *df* and the frames of the indicators *names* back to *shown_index*.
+
+        The indicators draw from their own frames (``df``, and some from a
+        second one such as heikin's ``df_ha``), so every frame or series of an
+        indicator with exactly the computed rows is cut as well. Longer ones
+        (an indicator's own full history) stay; _PERIOD_SCOPED indicators were
+        computed on the period and are not touched. A ``df`` that no longer
+        lines up with the chart rows is left as it is and logged.
+        """
+        keep = df.index.isin(shown_index)
+        out = df[keep]
+        n_all, n_shown = len(df), len(shown_index)
+        for name in names:
+            inst = getattr(self, name, None)
+            if inst is None or name in self._PERIOD_SCOPED:
+                continue
+            for attr, frame in list(vars(inst).items()):
+                if not isinstance(frame, (pd.DataFrame, pd.Series)) or len(frame) != n_all:
+                    if attr == 'df' and isinstance(frame, pd.DataFrame) and len(frame) != n_shown:
+                        self.logger.warning("indicator '%s': %s rows do not match the chart "
+                                            "(%s), frame not cut", name, len(frame), n_all)
+                    continue
+                try:
+                    if frame.index.isin(shown_index).sum() == n_shown:
+                        setattr(inst, attr, frame[frame.index.isin(shown_index)])
+                    else:                       # reset index: same rows by position
+                        setattr(inst, attr, frame[keep])
+                except Exception as e:
+                    self.logger.warning("indicator '%s': %s not cut: %s", name, attr, e)
+        return out
+
+    def fetch_data(self, symbol, period='1y', interval='1d', max_periods=360, add_current=False, aggregate=False, pips_select=0, region=st, end_date=None, chart_history=False):
         """Load, merge, and optionally decorate price data with technical indicators.
 
         Data priority: local DB → Yahoo Finance fallback. When indicators is non-empty,
@@ -686,10 +741,13 @@ class FetchData(tt.TickerTools):
         current price is not appended, and everything computed afterwards
         (indicators, buy/sell markers) sees nothing later.
 
-        *sma_history* (charts): sma20..sma200 also use the prices before the
-        period, so sma200 has a value on a 6-month chart. The returned rows stay
-        those of *period*. Off by default: the stored simulation values come
-        from this method as well.
+        *chart_history* (charts): moving averages and indicators are computed
+        over up to _WARMUP_BARS bars before the period as well, so sma200, macd
+        or ewo have values from the first shown bar on. The returned rows, the
+        indicators' own frames (what they draw) and the buy/sell markers stay
+        those of *period*; _PERIOD_SCOPED indicators still see the period only.
+        Off by default: the stored simulation values come from this method as
+        well.
         """
         cutoff = self._end_cutoff(end_date)
         load_period = self._period_reaching(period, end_date) if cutoff is not None else period
@@ -759,13 +817,22 @@ class FetchData(tt.TickerTools):
                 df = df[pips_forward:pips_back]
 
         before = None
-        if sma_history and self.get_num_rows(df) and 'Close' in df.columns:
-            before = self._closes_before(df, full, symbol, load_period, interval,
-                                         bars=max(self._SMA_WINDOWS) - 1, from_yahoo=from_yahoo)
+        if chart_history and self.get_num_rows(df) and 'Close' in df.columns:
+            before = self._rows_before(df, full, symbol, load_period, interval,
+                                       bars=self._WARMUP_BARS if self.indicators
+                                       else max(self._SMA_WINDOWS) - 1,
+                                       from_yahoo=from_yahoo, aggregate=aggregate)
+            if not self.get_num_rows(before):
+                before = None
 
         # Add performance indicators needed for analysis
         # If self.indicators is empty => skip heavy precompute (lazy mode)
         if self.indicators:
+            shown = df
+            if before is not None:
+                # Everything below runs on the earlier bars plus the period;
+                # _trim_to_shown() cuts frame and indicator frames back.
+                df = pd.concat([before[[c for c in before.columns if c in df.columns]], df])
             # Only compute requested indicators and light helpers
             for tf in [9,21,50]:
                 try:
@@ -776,14 +843,11 @@ class FetchData(tt.TickerTools):
                 df['ema9_angle'] = indicator.angle(df['ema9'])
             except Exception:
                 pass
-            if before is not None:
-                df = self._smas_with_history(df, before, self._SMA_WINDOWS)
-            else:
-                for tf in self._SMA_WINDOWS:
-                    try:
-                        df = indicator.sma(df,tf,'Close')
-                    except Exception:
-                        pass
+            for tf in self._SMA_WINDOWS:
+                try:
+                    df = indicator.sma(df,tf,'Close')
+                except Exception:
+                    pass
             try:
                 df['daily_returns']=(df['Close'].pct_change(fill_method=None))*100
             except Exception:
@@ -837,7 +901,9 @@ class FetchData(tt.TickerTools):
             for itm in wanted:
                 try:
                     # use existing helper to create instance and attach to self
-                    self.init_instance(itm, df=df, symbol=symbol)
+                    scoped = before is not None and itm in self._PERIOD_SCOPED
+                    self.init_instance(itm, df=df.loc[shown.index] if scoped else df,
+                                       symbol=symbol)
                     # if instance has df, adopt columns into main df
                     inst = getattr(self, itm, None)
                     # Debug: log instance df size/columns to detect unexpected truncation
@@ -876,6 +942,9 @@ class FetchData(tt.TickerTools):
                     self.logger.error("Error %s instanciating %s: %s", symbol, itm, e)
                     pass
 
+            if before is not None:
+                df = self._trim_to_shown(df, shown.index, wanted)
+
             # Market breadth is per index and day (market_context.db); the chart
             # frame has no ticker column, so it is joined by the symbol here.
             try:
@@ -896,7 +965,7 @@ class FetchData(tt.TickerTools):
         else:
             # Lazy mode: keep only light transforms (the chart always draws sma200)
             if before is not None:
-                df = self._smas_with_history(df, before, self._SMA_WINDOWS[-1:])
+                df = self._smas_with_history(df, before['Close'], self._SMA_WINDOWS[-1:])
             try:
                 df['daily_returns']=(df['Close'].pct_change(fill_method=None))*100
             except Exception:
