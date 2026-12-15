@@ -147,8 +147,11 @@ def test_layout_without_width_keeps_the_default_ratio(tmp_path):
             calls.append(list(spec))
             return orig(spec, *a, **k)
         st.columns = spy
-        submenu.submenu_layout("a")
-        submenu.submenu_layout("b", width_pct=30)
+        try:
+            submenu.submenu_layout("a")
+            submenu.submenu_layout("b", width_pct=30)
+        finally:
+            st.columns = orig   # same process: later tests need the real one
         st.session_state['calls'] = calls
     """)
     assert at.session_state['calls'] == [list(submenu.SUBMENU_RATIO), [30.0, 1.0, 69.0]]

@@ -10,6 +10,7 @@ Diese Tests halten fest, dass die Listen-Queries sie auch benutzen — der Fehle
 faellt sonst nicht auf, weil die Spalte ja da ist, nur leer.
 """
 import os
+import sqlite3
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -20,8 +21,18 @@ from tradinglib import make_query as mq
 from tradinglib.utils import display_name_sql, get_display_name
 
 
+@pytest.fixture
+def sim_db(tmp_path, monkeypatch):
+    """Own small simulation DB: make_query reads its columns, and a fresh
+    checkout has no database folder."""
+    with sqlite3.connect(tmp_path / 'asset_simulation_.db') as conn:
+        conn.execute('CREATE TABLE asset_simulation (ticker TEXT, Date TEXT, close REAL)')
+    conn.close()
+    monkeypatch.setenv('TradingDB', str(tmp_path))
+
+
 @pytest.mark.parametrize('q', [1, 2, 3])
-def test_listen_queries_loesen_den_namen_auf(q):
+def test_listen_queries_loesen_den_namen_auf(q, sim_db):
     """q=1/2/3 speisen Strategy Finder, Multi Strategies und Performance."""
     sql = mq.make_query('asset_simulation', '^GDAXI', '', q=q)
     assert display_name_sql('ai') in sql, f'q={q} nutzt display_name_sql nicht'

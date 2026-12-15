@@ -460,13 +460,16 @@ class SystemConfig(tools.Db_tools):
                 i18n.t("cfg.signal_window"), min_value=1, max_value=60,
                 value=max(1, _sw_default), step=1, help=i18n.t("cfg.signal_window_help")))
             # Strategy Finder: building blocks (default) or the classic sidebar.
-            _sfb_opts = ['blocks', 'classic']
-            _sfb_cur = self.get_value('sf_builder', 'blocks')
-            self.set_value('sf_builder', st.selectbox(
-                i18n.t("cfg.sf_builder"), _sfb_opts,
-                index=_sfb_opts.index(_sfb_cur) if _sfb_cur in _sfb_opts else 0,
-                format_func=lambda v: i18n.t(f"cfg.sf_builder_{v}"),
-                help=i18n.t("cfg.sf_builder_help")))
+            # Only with the extension; without it the page does not exist.
+            from tradinglib import ext_availability as _ext
+            if _ext.STRATEGY_ENGINE_AVAILABLE:
+                _sfb_opts = ['blocks', 'classic']
+                _sfb_cur = self.get_value('sf_builder', 'blocks')
+                self.set_value('sf_builder', st.selectbox(
+                    i18n.t("cfg.sf_builder"), _sfb_opts,
+                    index=_sfb_opts.index(_sfb_cur) if _sfb_cur in _sfb_opts else 0,
+                    format_func=lambda v: i18n.t(f"cfg.sf_builder_{v}"),
+                    help=i18n.t("cfg.sf_builder_help")))
             # Width of the left menu (percent of the page): Strategy Finder,
             # SQL editor and file explorer (admin page).
             from tradinglib import submenu as _submenu
