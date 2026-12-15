@@ -366,7 +366,22 @@ def _block_best_stocks(db_path: str, per_sector: int = 3, top_n: int = 5,
 _QUAD_SCORE = {"Leading": 1.0, "Improving": 0.5, "Weakening": -0.5, "Lagging": -1.0}
 
 
-def _verdict(fg_b, rot_b, sec_b) -> tuple[str, float]:
+# With fewer inputs a single one would decide alone: on a fresh installation only
+# the sector leader is available, and "Health Care leads" became a full Risk-off.
+_VERDICT_MIN_INPUTS = 2
+
+
+def verdict_gaps(fg_b, rot_b, sec_b) -> list[str]:
+    """The verdict inputs without a value, as tile keys ('fg', 'rot', 'sec')."""
+    return [key for key, ok in (("fg", bool(fg_b)),
+                                ("rot", bool(rot_b and rot_b.get("home"))),
+                                ("sec", bool(sec_b))) if not ok]
+
+
+def _verdict(fg_b, rot_b, sec_b) -> tuple[str | None, float | None]:
+    """(verdict, score); (None, None) when too few inputs have a value."""
+    if 3 - len(verdict_gaps(fg_b, rot_b, sec_b)) < _VERDICT_MIN_INPUTS:
+        return None, None
     score = 0.0
     if fg_b:
         s = fg_b["score"]
@@ -413,16 +428,27 @@ def assess(ticker: str, day: str, db_path: str = "database",
         # stress fliesst bewusst NICHT in _verdict ein: das Verdict ist ein
         # etabliertes Signal aus gleichlaufenden Bausteinen — die Fruehwarnung
         # wird daneben gestellt und qualifiziert es, statt es still zu aendern.
-        verdict, vscore = _verdict(fg_b, rot_b, sec_b)
         return {"ticker": ticker, "fg": fg_b, "rotation": rot_b,
                 "correlation": corr_b, "sector": sec_b, "best_stocks": best_b,
-                "stress": stress_b, "freshness": fresh_b,
-                "verdict": verdict, "verdict_score": vscore}
+                "stress": stress_b, "freshness": fresh_b}
+
+    def _judged(data: dict) -> dict:
+        verdict, vscore = _verdict(data.get("fg"), data.get("rotation"), data.get("sector"))
+        return {**data, "verdict": verdict, "verdict_score": vscore}
 
     from tradinglib.portfolio_analysis import signal_timeframe
-    return rotation_cache.get_or_compute(
-        rotation_cache.assessment_key(ticker, username, signal_timeframe(username)),
-        _compute)
+    key = rotation_cache.assessment_key(ticker, username, signal_timeframe(username))
+    # An entry without enough inputs counts as a miss and is not stored, otherwise
+    # prices loaded in the meantime would only show up the next day.
+    hit = rotation_cache.get(key)
+    if hit:
+        hit = _judged(hit)
+        if hit["verdict"]:
+            return hit
+    data = _judged(_compute())
+    if data["verdict"]:
+        rotation_cache.put(key, data)
+    return data
 
 
 # ── Rendering ─────────────────────────────────────────────────────────────────
@@ -556,6 +582,22 @@ def _preset_sector(universe: str | None) -> dict:
     return {"sr_universe": universe} if universe in UNIVERSES else {}
 
 
+# Index prices feed Fear & Greed and the rotation, currencies its euro conversion.
+_LOAD_COMMAND = "prices /group:INDEX,CURRENCIES 1d:max"
+
+
+def _render_gaps(region, gaps: list[str], index: str) -> None:
+    """Say which inputs of the verdict are missing and how to load them."""
+    from tradinglib import data_ready
+    names = {"fg": t("ma.fg_label", index=str(_fg_index_for(index)).lstrip("^")),
+             "rot": t("ma.rotation_label", code=str(index).lstrip("^")),
+             "sec": t("ma.sector_label")}
+    region.info(t("ma.verdict_unknown_hint", missing=", ".join(names[g] for g in gaps)),
+                icon="ℹ️")
+    region.code(data_ready.command_line(_LOAD_COMMAND), language=None)
+    region.caption(t("ma.verdict_unknown_after"))
+
+
 def _go_to(params: dict, preset_fn=None, preset_arg=None) -> None:
     """Button callback: preset the target page's selectors, then switch route."""
     if preset_fn is not None:
@@ -598,7 +640,7 @@ def render(region=st, username: str = "admin", db_path: str = "database") -> Non
     tk = str(ticker).lstrip("^")
     verdict = data["verdict"]
     vcolor = _VERDICT_COLOR.get(verdict, "#9E9E9E")
-    vlabel = t(f"ma.verdict_{verdict}")
+    vlabel = t(f"ma.verdict_{verdict or 'unknown'}")
 
     region.markdown(
         f"### {t('ma.header', ticker=tk)} "
@@ -606,6 +648,9 @@ def render(region=st, username: str = "admin", db_path: str = "database") -> Non
         f"color:#fff;padding:2px 10px;border-radius:12px;margin-left:8px'>"
         f"{vlabel}</span>", unsafe_allow_html=True)
     region.caption(t("ma.subtitle"))
+    if not verdict:
+        _render_gaps(region, verdict_gaps(data.get("fg"), data.get("rotation"),
+                                          data.get("sector")), ticker)
 
     # Datenstand — ohne diesen Hinweis wuerde ein stiller Pipeline-Ausfall
     # als aktuelle Marktaussage durchgehen.

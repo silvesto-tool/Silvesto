@@ -57,14 +57,19 @@ def missing(needs=('info', 'sim'), sim_db: str = 'asset_simulation_.db') -> list
     return [k for k in STEPS if k in needs and not checks[k]()]
 
 
+def command_line(command: str) -> str:
+    """*command* of silvesto.py as it is typed in the folder Trading on this system."""
+    python = r'.venv\Scripts\python.exe' if os.name == 'nt' else '.venv/bin/python'
+    return f'{python} silvesto.py {command}'
+
+
 def show_notice(steps) -> None:
     """The hint with one command per missing step."""
-    python = r'.venv\Scripts\python.exe' if os.name == 'nt' else '.venv/bin/python'
     st.info(t('data.not_loaded'), icon='ℹ️')
     for key in steps:
         label, command = STEPS[key]
         st.markdown(t(label))
-        st.code(f'{python} silvesto.py {command}', language=None)
+        st.code(command_line(command), language=None)
     st.caption(t('data.steps_hint'))
 
 

@@ -1012,7 +1012,7 @@ def build_prompt(report: dict, lang_code: str = 'de') -> str:
     m = p.get('market') or {}
     if m:
         region = 'USA' if (m.get('sector_universe') or p.get('sector_universe')) == 'us' else 'Europa (STOXX 600)'
-        lines.append(f"\nMARKTLAGE (Lagebild, keine Prognose): {m.get('verdict')}, Fear&Greed "
+        lines.append(f"\nMARKTLAGE (Lagebild, keine Prognose): {m.get('verdict') or 'kein Urteil, zu wenig Daten'}, Fear&Greed "
                      f"{_f(m.get('fg_score'), 0)} ({m.get('fg_band')}), Sektor-Fuehrer {region} nach "
                      f"relativer Staerke (Mansfield, 30 Wochen) {m.get('sector_leader')} "
                      f"{_f(m.get('sector_leader_rsc'), 1, True)}, Schlusslicht {m.get('sector_laggard')}")
