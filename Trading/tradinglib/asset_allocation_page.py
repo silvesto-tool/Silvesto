@@ -257,12 +257,12 @@ def _candidates(username: str, db_path: str, currency: str) -> None:
         return
     with st.form('al_cand_form'):
         new = {'indices': st.multiselect(t('al.indices'), options, [i for i in opt['indices'] if i in options])}
-        cols = st.columns(5)
-        for c, key in zip(cols, ('min_cap', 'min_yield', 'max_payout', 'per_sector', 'count')):
+        keys = ('min_cap', 'min_yield', 'max_payout', 'per_sector', 'count', 'min_home')
+        for c, key in zip(st.columns(len(keys)), keys):
             lo, hi = ac.LIMITS[key]
             kind = type(ac.DEFAULTS[key])
             new[key] = c.number_input(t(f'al.opt_{key}', cur=currency), kind(lo), kind(hi), kind(opt[key]),
-                                      help=t(f'al.opt_{key}_help'))
+                                      help=t(f'al.opt_{key}_help', cur=currency))
         if st.form_submit_button(t('al.apply'), type='primary'):
             ac.save_settings(username, new)
             opt = ac.clean(new)
@@ -272,7 +272,7 @@ def _candidates(username: str, db_path: str, currency: str) -> None:
     st.subheader(t('al.cls_stocks'))
     with st.spinner(t('al.loading')):
         rated = _rated(tuple(opt['indices']), db_path, currency, day)
-        found, why = ac.pick_stocks(rated, opt)
+        found, why, cut = ac.pick_stocks(rated, opt, currency)
     if found.empty:
         st.info(t('al.no_stocks') if rated.empty else t('al.none_left'))
     else:
@@ -280,6 +280,8 @@ def _candidates(username: str, db_path: str, currency: str) -> None:
     if len(why):
         st.caption(t('al.left_out', n=len(rated)) + ' '
                    + ', '.join(f"{t(f'al.why_{k}')} {n}" for k, n in why.items()))
+    if len(found):
+        st.caption(_cut_text(cut, len(found), opt, currency))
     for cls in ('bonds', 'commodities'):
         st.subheader(t(f'al.cls_{cls}'))
         with st.spinner(t('al.loading')):
@@ -289,6 +291,20 @@ def _candidates(username: str, db_path: str, currency: str) -> None:
         else:
             _fund_table(funds, held, currency, cls)
     st.caption(t('al.cand_note'))
+
+
+def _cut_text(cut: dict, listed: int, opt: dict, currency: str) -> str:
+    """How many stocks pass all filters, and why some of them are not in the list."""
+    missing = cut['sector'] + cut['length'] + cut['double']
+    out = [t('al.cut_passed', n=listed + missing, listed=listed)]
+    if missing:
+        bits = [t(f'al.cut_{k}', n=cut[k], max=opt['per_sector'], count=opt['count'])
+                for k in ('sector', 'length', 'double') if cut[k]]
+        out.append(t('al.cut_missing', n=missing) + ' ' + '; '.join(bits) + '.')
+    out.append(t('al.cut_home', n=cut['home'], listed=listed, cur=currency))
+    if cut['home'] < cut['wanted']:
+        out.append(t('al.cut_home_short', n=cut['wanted'], cur=currency))
+    return ' '.join(out)
 
 
 def _link() -> st.column_config.LinkColumn:

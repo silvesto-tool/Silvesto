@@ -12,6 +12,10 @@ A stock is only listed when it pays a dividend it earns (``payout``), has no red
 the quality score, and is not among the weakest in any of the three parts (``MIN_PART``):
 an average would let a very high yield hide a weak company.
 
+The list is cut twice: ``per_sector`` and ``count``. ``min_home`` reserves a share of it for
+stocks quoted in the user's own currency, because a worldwide ranking is dominated by the
+many US members. The score itself is not touched by it.
+
 **Bonds and commodities** have no valuation, profit or (for commodities) income to rank.
 Within each kind of fund the cheap and heavily traded one comes first.
 
@@ -36,9 +40,9 @@ logger = logging.getLogger(__name__)
 CONFIG_KEY = 'asset_allocation_candidates'
 DEFAULT_INDICES = ('^GDAXI', '^MDAXI', '^STOXX50E', '^FCHI', '^SSMI', '^FTSE', '^SPX')
 DEFAULTS = {'indices': list(DEFAULT_INDICES), 'min_cap': 5.0, 'min_yield': 2.0,
-            'max_payout': 80.0, 'per_sector': 3, 'count': 20}
+            'max_payout': 80.0, 'per_sector': 3, 'count': 20, 'min_home': 50}
 LIMITS = {'min_cap': (0, 500), 'min_yield': (0, 10), 'max_payout': (20, 150),
-          'per_sector': (1, 20), 'count': (5, 60)}
+          'per_sector': (1, 20), 'count': (5, 60), 'min_home': (0, 100)}
 PARTS = ('valuation', 'profit', 'dividend')
 MIN_PART = 33.0                  # none of the three parts below this
 MAX_YIELD = 12.0                 # above: special payment, collapsed price or wrong figure
@@ -185,17 +189,46 @@ def _company(name: str) -> str:
     return ' '.join(s.split())
 
 
-def pick_stocks(rated: pd.DataFrame, opt: dict) -> tuple[pd.DataFrame, pd.Series]:
-    """(candidates best first, number of left-out stocks per reason)."""
+def is_home(currencies: pd.Series, currency: str) -> pd.Series:
+    """Quoted in *currency*; pence count as pounds."""
+    from tradinglib.utils import DataUtils
+    return currencies.map(lambda c: DataUtils.normalize_currency(c)[0] == currency).astype(bool)
+
+
+def pick_stocks(rated: pd.DataFrame, opt: dict, currency: str = 'EUR') -> tuple[pd.DataFrame, pd.Series, dict]:
+    """(candidates best first, left-out stocks per reason, what cut the list).
+
+    First the best stocks in *currency* fill the share ``min_home``, then the best of all
+    the rest; the limit per sector counts both. The third value counts the stocks that pass
+    every filter and are still not listed: ``sector`` (its places are taken), ``length``
+    (list full) and ``double`` (another listing of the same company is in), plus ``home``
+    (listed stocks in *currency*) and ``wanted`` (how many ``min_home`` asks for).
+    """
     if rated.empty:
-        return rated, pd.Series(dtype=int)
+        return rated, pd.Series(dtype=int), {}
     why = reasons(rated, opt)
     ok = rated[why == ''].sort_values('score', ascending=False)
-    ok = ok[~ok['name'].map(_company).duplicated()]
-    ok = ok[ok.groupby('sector').cumcount() < opt['per_sector']].head(opt['count'])
+    home, company = is_home(ok['currency'], currency), ok['name'].map(_company)
+    wanted = int(np.ceil(opt['count'] * opt['min_home'] / 100))
+    taken, names, places = [], set(), {}
+    for tickers, limit in ((ok.index[home], wanted), (ok.index, opt['count'])):
+        for tk in tickers:
+            if len(taken) >= limit:
+                break
+            sector = ok.at[tk, 'sector']
+            if tk in taken or company[tk] in names or places.get(sector, 0) >= opt['per_sector']:
+                continue
+            taken.append(tk)
+            names.add(company[tk])
+            places[sector] = places.get(sector, 0) + 1
+    cut = {'sector': 0, 'length': 0, 'double': 0, 'home': int(home[taken].sum()), 'wanted': wanted}
+    for tk in ok.index.difference(taken):
+        full = places.get(ok.at[tk, 'sector'], 0) >= opt['per_sector']
+        cut['double' if company[tk] in names else 'sector' if full else 'length'] += 1
+    ok = ok[ok.index.isin(taken)].copy()
     # a yield far above its own average usually means that the price has dropped
     ok['yield_jump'] = ok['dividendYield'] > 1.5 * ok['fiveYearAvgDividendYield']
-    return ok, why[why != ''].value_counts()
+    return ok, why[why != ''].value_counts(), cut
 
 
 # ---------------------------------------------------------------------------

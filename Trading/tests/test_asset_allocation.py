@@ -164,14 +164,14 @@ def _stocks(n=12):
     i = np.arange(n, dtype=float)
     return pd.DataFrame({
         'name': [f'Muster {chr(65 + k)} AG' for k in range(n)], 'sector': 'Industrials', 'flags': '',
-        'fwd_pe': 10 + i, 'ev_ebitda': 6 + i, 'pb': 1 + i / 10, 'market_cap': 20.0,
+        'currency': 'EUR', 'fwd_pe': 10 + i, 'ev_ebitda': 6 + i, 'pb': 1 + i / 10, 'market_cap': 20.0,
         'returnOnEquity': 0.30 - i / 100, 'returnOnAssets': 0.15 - i / 200, 'operatingMargins': 0.25 - i / 100,
         'dividendYield': 5 - i / 5, 'payoutRatio': 0.5, 'fiveYearAvgDividendYield': 4.0},
         index=[f'T{k}' for k in range(n)])
 
 
 def test_best_stock_first_and_weak_parts_out():
-    ok, why = ac.pick_stocks(ac.rate(_stocks()), {**ac.DEFAULTS, 'per_sector': 10})
+    ok, why, _ = ac.pick_stocks(ac.rate(_stocks()), {**ac.DEFAULTS, 'per_sector': 10})
     assert ok.index[0] == 'T0' and ok['score'].is_monotonic_decreasing
     assert why['weak_part'] >= 3 and 'T11' not in ok.index
 
@@ -191,15 +191,48 @@ def test_exceptions_to_the_rules():
     df['sector'] = ac.REAL_ESTATE
     df['payoutRatio'] = 2.0                             # depreciation lowers the profit there
     df.loc['T0', 'flags'] = 'surprise'                  # a missed forecast is no red flag here
-    ok, _ = ac.pick_stocks(ac.rate(df), ac.DEFAULTS)
+    ok, _, _ = ac.pick_stocks(ac.rate(df), ac.DEFAULTS)
     assert ok.index[0] == 'T0' and len(ok) == ac.DEFAULTS['per_sector']
 
 
 def test_two_listings_of_a_company_count_once():
     df = _stocks()
     df.loc['T1', 'name'] = 'Muster A Aktiengesellschaft'
-    ok, _ = ac.pick_stocks(ac.rate(df), ac.DEFAULTS)
-    assert 'T0' in ok.index and 'T1' not in ok.index
+    ok, _, cut = ac.pick_stocks(ac.rate(df), ac.DEFAULTS)
+    assert 'T0' in ok.index and 'T1' not in ok.index and cut['double'] == 1
+
+
+def _pick(currencies, sectors=None, **opt):
+    df = ac.rate(_stocks())
+    df['currency'] = currencies
+    df[list(ac.PARTS)] = 50.0                           # all of them pass, T0 stays the best
+    df['score'] = np.arange(90.0, 78.0, -1)
+    if sectors:
+        df['sector'] = sectors
+    return ac.pick_stocks(df, {**ac.DEFAULTS, 'per_sector': 12, 'count': 6, **opt})
+
+
+def test_minimum_share_of_the_own_currency():
+    cur = ['USD'] * 8 + ['EUR'] * 4
+    ok, _, cut = _pick(cur, min_home=0)
+    assert list(ok.index) == [f'T{k}' for k in range(6)] and cut['home'] == 0
+    ok, _, cut = _pick(cur, min_home=50)
+    assert list(ok.index) == ['T0', 'T1', 'T2', 'T8', 'T9', 'T10']          # best of each, by points
+    assert (cut['home'], cut['wanted'], cut['length'], cut['sector']) == (3, 3, 6, 0)
+    ok, _, cut = _pick(['EUR'] * 8 + ['USD'] * 4, min_home=50)
+    assert cut['home'] == 6                             # a minimum, not a quota
+    ok, _, cut = _pick(cur, min_home=100)
+    assert len(ok) == 6 and (cut['home'], cut['wanted']) == (4, 6)          # filled up with others
+
+
+def test_sector_limit_counts_both_currencies():
+    ok, _, cut = _pick(['USD'] * 8 + ['EUR'] * 4, ['A', 'B'] * 6, per_sector=2, min_home=50)
+    assert ok['sector'].value_counts().max() == 2 and len(ok) == 4
+    assert cut['home'] == 3 and cut['sector'] == 8 and cut['length'] == 0
+
+
+def test_pence_count_as_pounds():
+    assert list(ac.is_home(pd.Series(['GBp', 'GBP', 'EUR', None]), 'GBP')) == [True, True, False, False]
 
 
 @pytest.mark.parametrize('name, kind, euro', [
@@ -307,6 +340,8 @@ def test_page_candidates(db):
         f'p._candidates("alex", {str(db)!r}, "EUR")\n', default_timeout=60).run()
     assert not at.exception
     assert 'symbol=T0&' in at.dataframe[0].value['ticker'].iloc[0]
+    line = next(c.value for c in at.caption if 'EUR' in c.value and '3' in c.value)
+    assert not re.search(r'[{}]|al\.cut', line)          # list, reasons and share in one line
     assert at.dataframe[1].value['name'].tolist() == ['Muster Euro Government Bond UCITS ETF']
 
 
@@ -326,6 +361,7 @@ def test_texts_and_wiring():
     keys |= {f'al.part_{p}{s}' for p in ac.PARTS + ('score',) for s in ('', '_help')}
     keys |= {f'al.kind_{k}' for v in ac.SAFE_KINDS.values() for k in v}
     keys |= {f'al.why_{w}' for w in ('size', 'implausible', 'yield', 'payout', 'flags', 'incomplete', 'weak_part')}
+    keys |= {f'al.cut_{k}' for k in ('sector', 'length', 'double')}
     for lang in ('de', 'en'):
         d = json.loads((ROOT / 'locales' / f'{lang}.json').read_text(encoding='utf-8'))
         assert not keys - set(d), (lang, keys - set(d))
