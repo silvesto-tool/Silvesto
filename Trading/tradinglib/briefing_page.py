@@ -9,6 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from tradinglib import briefing
+from tradinglib import briefing_actions
 from tradinglib import briefing_export
 from tradinglib.i18n import t
 
@@ -117,6 +118,23 @@ def _attention(att: dict, d: dict):
     if att.get('quiet'):
         with st.expander(t('brief.att_quiet', n=len(att['quiet'])), expanded=False):
             st.markdown(', '.join(f'[{tk}]({_viewer(tk)})' for tk in att['quiet']))
+
+
+def _actions(act: dict | None, cur: str):
+    """Buy / sell: new hits of the user's own rules (older reports have no such section)."""
+    v = briefing_actions.view(act, t, cur)
+    if not v:
+        return
+    st.markdown(f"#### {v['title']}")
+    for side, icon in (('sell', '🔻'), ('buy', '🔺')):
+        if v[side]:
+            st.markdown(f"**{icon} {t(f'brief.act_{side}', n=len(v[side]))}**\n" + '\n'.join(
+                f'- [{tk}]({_viewer(tk)}) {name}: {text}' for tk, name, text in v[side]))
+    if v['none']:
+        st.success(v['none'])
+    for w in v['warnings']:
+        st.warning(w)
+    st.caption(' '.join(v['notes']))
 
 
 def _depot(src: str, d: dict, ch_day: dict, ch_week: dict, cur: str, weekly: bool,
@@ -448,6 +466,7 @@ def render_report(rep: dict):
         logger.warning('briefing page: export failed', exc_info=True)
     if rep.get('ai_text'):
         st.info(rep['ai_text'], icon='🤖')
+    _actions(p.get('actions'), cur)
     att = None if weekly else p.get('attention')
     if att is not None:
         st.caption(t('brief.att_caption', days=briefing.REMIND_BDAYS))

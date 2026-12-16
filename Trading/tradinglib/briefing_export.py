@@ -13,6 +13,7 @@ import re
 import pandas as pd
 
 from tradinglib import briefing
+from tradinglib import briefing_actions
 from tradinglib import briefing_charts as bc
 from tradinglib.i18n import t
 
@@ -134,6 +135,21 @@ def _attention(att: dict) -> str:
     if not out:
         out.append(f"<p>✅ {_e(t('brief.att_none'))}</p>")
     return ''.join(out)
+
+
+def _actions(act: dict | None, cur: str) -> str:
+    v = briefing_actions.view(act, t, cur)
+    if not v:
+        return ''
+    out = [f"<h2>{_e(v['title'])}</h2>"]
+    for side in ('sell', 'buy'):
+        if v[side]:
+            out.append(f"<b>{_e(t(f'brief.act_{side}', n=len(v[side])))}</b><ul>" + ''.join(
+                f'<li><b>{_e(tk)}</b> {_e(name)}: {_e(text)}</li>' for tk, name, text in v[side]) + '</ul>')
+    if v['none']:
+        out.append(f"<p>✅ {_e(v['none'])}</p>")
+    out += [f'<p>⚠️ {_e(w)}</p>' for w in v['warnings']]
+    return ''.join(out) + f"<p class='muted small'>{_e(' '.join(v['notes']))}</p>"
 
 
 def _depot(src: str, d: dict, cur: str, att: dict | None) -> str:
@@ -345,6 +361,7 @@ def to_html(rep: dict) -> str:
              f"<p class='muted small'>{_e(t('brief.created', ts=(rep.get('created') or '')[:16].replace('T', ' ')))}</p>"]
     if rep.get('ai_text'):
         parts.append(f"<div class='ai'>{_md(rep['ai_text'])}</div>")
+    parts.append(_actions(p.get('actions'), cur))
     for src in briefing.report_sources(p):
         parts.append(_depot(src, (p.get('depots') or {}).get(src) or {}, cur,
                             None if att is None else (att.get(src) or {})))

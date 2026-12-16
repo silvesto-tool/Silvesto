@@ -17,7 +17,9 @@ that links to the Briefing page (login required).
 
 Framing, as in the portfolio review: the market, sector and news parts are a
 picture of the situation, not signals -- our own measurements found no timing
-edge in them. Suggestions come from the fixed risk rules only.
+edge in them. Suggestions come from the fixed risk rules only; the section
+"Buy / Sell" (``briefing_actions``) lists new hits of the user's own stop rule
+and strategies.
 """
 from __future__ import annotations
 
@@ -964,6 +966,25 @@ def bond_hint(payload: dict, prev: dict | None, kind: str) -> bool:
     return bm.changed(cur, old)
 
 
+def actions_block(payload: dict, prev: dict | None, kind: str, username: str, db_path: str,
+                  today: str) -> dict:
+    """Section "Buy / Sell": new stop breaches and, with a Multi depot, new strategy signals."""
+    from tradinglib import briefing_actions as ba
+    signals, errors = None, payload.setdefault('errors', {})
+    if 'multi' in sources_for(username):
+        def read():
+            from tradinglib import depot
+            from tradinglib.ext import strategy_signals as ss
+            res = ss.recent(ba.signals_since(prev, kind, today), today, db_path)
+            if res:
+                held = ((payload.get('depots') or {}).get('own') or {}).get('positions') or []
+                isins = ss.own_isins([p['ticker'] for p in held], db_path, depot.db_name(username))
+                ss.mark_own(res['rows'], held, isins)
+            return res
+        signals = _safe('signals', read, errors)
+    return ba.build(payload, prev, kind, signals, failed='signals' in errors)
+
+
 def build_prompt(report: dict, lang_code: str = 'de') -> str:
     """German scaffold (as the portfolio review); the answer in the user's language."""
     p = report['payload']
@@ -1009,6 +1030,9 @@ def build_prompt(report: dict, lang_code: str = 'de') -> str:
     if tr.get('rows'):
         lines.append(f"\nTRAILING STOPS ({_f(tr['mult'], 1)} ATR): gerissen {len(tr['breached'])} "
                      f"({', '.join(tr['breached'][:8])}), nah {len(tr['near'])} ({', '.join(tr['near'])})")
+    from tradinglib.briefing_actions import prompt_lines
+    actions = prompt_lines(p.get('actions'), p.get('currency', ''))
+    lines += actions
     m = p.get('market') or {}
     if m:
         region = 'USA' if (m.get('sector_universe') or p.get('sector_universe')) == 'us' else 'Europa (STOXX 600)'
@@ -1056,7 +1080,7 @@ AUFGABE: Schreibe ein kurzes Morgen-Briefing (hoechstens 220 Woerter, Sprache: {
    und des gerechneten Rebalancing-Vorschlags sowie der gerechneten Anleihen-Beimischung;
    keine eigenen Stueckzahlen, Titel oder Anleihe-Produkte ergaenzen.
 4. Anstehende Termine der gehaltenen Werte.
-REGELN: KEINE neuen Kauf- oder Verkaufsempfehlungen ueber die Regel-Befunde hinaus, keine Kursziele, keine Prognose.
+REGELN: KEINE neuen Kauf- oder Verkaufsempfehlungen ueber die Regel-Befunde{' und die Liste KAUFEN / VERKAUFEN' if actions else ''} hinaus, keine Kursziele, keine Prognose.
 Marktlage, Sektoren und Nachrichten sind Lagebild; ob sie Kurse vorhersagen, ist nicht belegt.
 Kandidaten im Trend sind ein Filter, kein Kaufsignal.""")
     return '\n'.join(lines)
@@ -1093,6 +1117,9 @@ def build_push(report: dict, lang: dict, url: str = '') -> tuple[str, str]:
         pct = d.get('week_pct') if weekly else d.get('day_pct')
         lines.append(f"{lang.get(f'brief.src_{src}', src)}: {_f(d['total'], 0)} {cur} "
                      f"({_f(pct, 1, True)} % {lang.get('brief.week' if weekly else 'brief.day', '')})")
+    from tradinglib.briefing_actions import push_lines
+    lines += push_lines(p.get('actions'), lang)
+    named = {r['ticker'] for r in (p.get('actions') or {}).get('sell') or [] if r['rule'] == 'stop'}
     ix = {x['ticker']: x for x in p.get('indices') or []}
     ix_bits = [f"{ix[tk]['name']} {_f(ix[tk].get('d5' if weekly else 'd1'), 1, True)} %"
                for tk in PUSH_INDICES if tk in ix]
@@ -1104,7 +1131,8 @@ def build_push(report: dict, lang: dict, url: str = '') -> tuple[str, str]:
         # Daily: counts stay complete, names only for what changed or is due again.
         own = att.get('own') or {}
         fresh = [x['ticker'] for x in own.get('new', [])
-                 if any(r['code'] in ('stop_breached', 'trail_near') for r in x['reasons'])]
+                 if x['ticker'] not in named         # already in the sell line above
+                 and any(r['code'] in ('stop_breached', 'trail_near') for r in x['reasons'])]
         if tr.get('breached') or tr.get('near'):
             lines.append(lang.get('brief.push_stops', 'Stops: {b} gerissen, {n} nah').format(
                 b=len(tr.get('breached', [])), n=len(tr.get('near', [])))
@@ -1282,8 +1310,11 @@ def run(username: str = 'admin', db_path: str = 'database', kind: str = 'daily',
     payload['changes_day'] = compare(payload, prev_day)
     # Daily reports only show what changed (weekly ones show everything).
     payload['attention'] = attention(payload, prev_day, today) if kind == 'daily' else None
-    payload['changes_week'] = compare(payload, previous(today, 'daily', db_path, 7, who)
-                                      or previous(today, 'weekly', db_path, 7, who))
+    prev_week = previous(today, 'daily', db_path, 7, who) or previous(today, 'weekly', db_path, 7, who)
+    payload['changes_week'] = compare(payload, prev_week)
+    payload['actions'] = _safe('actions', lambda: actions_block(
+        payload, prev_week if kind == 'weekly' else prev_day, kind, username, db_path, today),
+        payload['errors'])
     payload['bond_hint'] = bond_hint(payload, prev_day, kind)
     payload = _clean(payload)
     report['payload'] = payload
