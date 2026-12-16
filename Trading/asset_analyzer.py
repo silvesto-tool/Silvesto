@@ -103,6 +103,7 @@ _START_PAGE_ROUTES = {
     'risk_profile':    {'risk_profile': 'true'},
     'sector_compare':  {'sector_compare': 'true'},
     'briefing':        {'briefing': 'true'},
+    'asset_allocation': {'asset_allocation': 'true'},
 }
 
 # Server-side mobile detection via the request User-Agent. Not 100 % (recent
@@ -819,6 +820,7 @@ class TradingApp:
         #    profile, own transactions and the withdrawal simulator). Non-admins work on an own sample depot
         #    (tradinglib.depot), never on the admins' trades.db.
         add(sb.get('briefing'), N('briefing', {'briefing': 'true'}, 'nav.briefing', nav.PORTFOLIO))
+        add(sb.get('asset_allocation'), N('asset_allocation', {'asset_allocation': 'true'}, 'nav.asset_allocation', nav.PORTFOLIO))
         add(sb.get('risk_profile'), N('risk_profile', {'risk_profile': 'true'}, 'nav.risk_profile', nav.PORTFOLIO))
         add(adm and sb.get('strategy_finder') and se, N('strategy_finder', {'strategy_finder': 'true'}, 'nav.strategy_finder', nav.PORTFOLIO))
         add(adm and sb.get('multi') and se, N('multi', {'multi': 'true'}, 'nav.multi_strategies', nav.PORTFOLIO))
@@ -1400,6 +1402,17 @@ class TradingApp:
                         except Exception as e:
                             self.logger.exception('briefing page failed')
                             st.error(t('error.load_briefing', error=e))
+                    elif parms.get('asset_allocation'):
+                        self.set_page_config(t('page.asset_allocation'))
+                        try:
+                            from tradinglib.asset_allocation_page import render as render_allocation
+                            render_allocation(
+                                username=self.username, db_path='database',
+                                currency=self.sys_config.get_value('system_currency', 'EUR') or 'EUR',
+                                is_admin=self.is_admin)
+                        except Exception as e:
+                            self.logger.exception('asset allocation page failed')
+                            st.error(t('error.load_asset_allocation', error=e))
                     elif parms.get('withdrawal'):
                         self.set_page_config(t('page.withdrawal_simulation'))
                         try:

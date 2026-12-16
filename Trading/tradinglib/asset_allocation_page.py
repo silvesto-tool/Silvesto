@@ -1,0 +1,332 @@
+"""Asset allocation page (?asset_allocation=true): target against depot, risk barometer, candidates.
+
+All figures come from :mod:`tradinglib.asset_allocation` and
+:mod:`tradinglib.asset_allocation_candidates`; this module only renders. Settings are stored by
+a button, never by an on_change callback.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import logging
+from urllib.parse import quote
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+# module import, not 'from tradinglib import ...': see sector_compare_page
+import tradinglib.asset_allocation as al
+import tradinglib.asset_allocation_candidates as ac
+from tradinglib.i18n import t
+
+logger = logging.getLogger(__name__)
+
+_BLUE, _RED, _INK = '#2a78d6', '#e34948', '#7a7a78'
+_GRID = 'rgba(128,128,128,0.15)'
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _table(db_path: str, day: str, stamp: float) -> pd.DataFrame:
+    return al.monthly(al.load_series(db_path), day)
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _positions(username: str, db_path: str, currency: str) -> pd.DataFrame:
+    return al.positions(username, db_path, currency)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _rated(indices: tuple, db_path: str, currency: str, day: str) -> pd.DataFrame:
+    df = ac.load_stocks(indices, db_path, currency)
+    return ac.rate(df) if not df.empty else df
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _funds(cls: str, db_path: str, currency: str, day: str) -> pd.DataFrame:
+    return ac.pick_funds(ac.load_funds(cls, db_path, currency))
+
+
+def _num(x, digits: int = 1, sign: bool = False) -> str:
+    """Number in the notation of the display language, '–' without a value."""
+    if x is None or pd.isna(x):
+        return '–'
+    s = f'{x:{"+" if sign else ""},.{digits}f}'
+    return s.translate(str.maketrans(',.', '.,')) if t('al.decimal') == ',' else s
+
+
+def _stamp() -> float:
+    """Changes with every measurement, so that the cached table follows."""
+    import os
+    path = al.credit.db_path()
+    return max((os.path.getmtime(p) for p in (path, path + '-wal') if os.path.exists(p)), default=0.0)
+
+
+def render(username: str = '', db_path: str = 'database', currency: str = 'EUR',
+           is_admin: bool = False) -> None:
+    st.title(t('al.title'))
+    st.caption(t('al.subtitle'))
+    table = _table(db_path, dt.date.today().isoformat(), _stamp())
+    tab_split, tab_risk, tab_cand = st.tabs(
+        [t('al.tab_split'), t('al.tab_risk'), t('al.tab_candidates')], key='al_tabs', on_change='rerun')
+    with tab_split:
+        _split(table, username, db_path, currency)
+    with tab_risk:
+        _risk(table, db_path, is_admin)
+    with tab_cand:
+        if tab_cand.open:                # reads the prices of several hundred funds
+            _candidates(username, db_path, currency)
+
+
+# ---------------------------------------------------------------------------
+# target and depot
+# ---------------------------------------------------------------------------
+
+def _settings_form(opt: dict, username: str) -> dict:
+    with st.form('al_form'):
+        mode = st.radio(t('al.mode'), al.MODES, index=al.MODES.index(opt['mode']), horizontal=True,
+                        format_func=lambda m: t(f'al.mode_{m}'), help=t('al.mode_help'))
+        cols = st.columns(5)
+        new = {'mode': mode}
+        for c, cls in zip(cols, al.CLASSES):
+            new[cls] = c.number_input(f"{t(f'al.cls_{cls}')} (%)", 0, 100, int(opt[cls]), step=5)
+        new['band'] = cols[3].number_input(t('al.band'), 1, 20, int(opt['band']), help=t('al.band_help'))
+        new['shift'] = cols[4].number_input(t('al.shift'), 0, 20, int(opt['shift']), help=t('al.shift_help'))
+        if st.form_submit_button(t('al.save'), type='primary'):
+            why = al.problem(new)
+            if why:
+                st.error(t(f'al.problem_{why}', total=_num(sum(new[c] for c in al.CLASSES), 0), max=al.MAX_CLASS))
+            else:
+                al.save_settings(username, new)
+                st.success(t('al.saved'))
+                return al.clean(new)
+    return opt
+
+
+def _split(table: pd.DataFrame, username: str, db_path: str, currency: str) -> None:
+    opt = _settings_form(al.settings(username), username)
+    now = al.decision(table)
+    want = al.target(opt, now['alert'])
+    text = ' / '.join(f"{t(f'al.cls_{c}')} {_num(want[c], 0)} %" for c in al.CLASSES)
+    st.markdown(f"**{t('al.target_now')}** {text}")
+    if opt['mode'] == 'variable':
+        if now['alert'] is None:
+            st.warning(t('al.no_verdict', n=now['readable'], min=al.MIN_SIGNALS))
+        else:
+            st.caption(t('al.verdict_on' if now['alert'] else 'al.verdict_off', n=now['warnings'],
+                         total=now['readable'], day=now['day'].strftime('%d.%m.%Y'), at=al.ALERT_AT))
+
+    pos = _positions(username, db_path, currency)
+    if pos.empty:
+        st.info(t('al.no_positions'))
+        return
+    split = pos[pos['cls'] != al.OTHER]
+    plan, due = al.plan(split, want, opt['band'])
+    if due:
+        # name the classes, otherwise the warning seems to be about whichever weight was just changed
+        off = plan[plan['gap'].abs() > opt['band'] + 1e-9]
+        st.warning(t('al.due', band=_num(opt['band'], 0), classes=', '.join(
+            t('al.due_class', cls=t(f'al.cls_{c}'), share=_num(r['share'], 0), target=_num(r['target'], 0))
+            for c, r in off.iterrows())))
+    else:
+        st.success(t('al.not_due', band=_num(opt['band'], 0)))
+    st.plotly_chart(_split_chart(plan, opt['band']), width='stretch', key='al_split_chart')
+    st.dataframe(pd.DataFrame({
+        t('al.col_class'): [t(f'al.cls_{c}') for c in plan.index],
+        t('al.col_value', cur=currency): [_num(v, 0) for v in plan['value']],
+        t('al.col_share'): [f'{_num(v)} %' for v in plan['share']],
+        t('al.col_target'): [f'{_num(v, 0)} %' for v in plan['target']],
+        t('al.col_gap'): [f"{_num(v, 1, True)}" for v in plan['gap']],
+        t('al.col_move', cur=currency): [_num(v, 0, True) if abs(v) >= 1 else '–' for v in plan['move']],
+    }), hide_index=True, width='stretch')
+    if due:
+        st.caption(t('al.move_note'))
+    with st.expander(t('al.positions', n=len(pos))):
+        st.caption(t('al.positions_note'))
+        order = {c: i for i, c in enumerate(al.CLASSES + (al.OTHER,))}
+        show = pos.sort_values(['cls', 'value'], key=lambda s: s.map(order) if s.name == 'cls' else -s)
+        st.dataframe(pd.DataFrame({
+            t('al.col_class'): [t(f'al.cls_{c}') for c in show['cls']],
+            t('al.col_ticker'): show['ticker'].to_numpy(), t('al.col_name'): show['name'].to_numpy(),
+            t('al.col_value', cur=currency): show['value'].round(0).to_numpy()}),
+            hide_index=True, width='stretch')
+
+
+def _split_chart(plan: pd.DataFrame, band: float) -> go.Figure:
+    """Share per class as a bar, the target as a line with its band."""
+    names = [t(f'al.cls_{c}') for c in plan.index]
+    fig = go.Figure(go.Bar(
+        x=plan['share'], y=names, orientation='h', width=0.5, marker_color=_BLUE,
+        text=[f'{_num(v)} %' for v in plan['share']], textposition='inside', insidetextanchor='start',
+        hovertemplate='%{y}: %{x:.1f} %<extra></extra>', showlegend=False))
+    for i, (_, r) in enumerate(plan.iterrows()):
+        fig.add_shape(type='rect', x0=max(r['target'] - band, 0), x1=r['target'] + band, y0=i - 0.38, y1=i + 0.38,
+                      fillcolor=_INK, opacity=0.22, line_width=0, layer='above')
+        fig.add_shape(type='line', x0=r['target'], x1=r['target'], y0=i - 0.38, y1=i + 0.38,
+                      line=dict(color=_INK, width=3))
+    fig.update_layout(height=210, margin=dict(l=10, r=10, t=30, b=30), bargap=0.4,
+                      title=dict(text=t('al.chart_title', band=_num(band, 0)), font=dict(size=13)),
+                      xaxis=dict(range=[0, 100], ticksuffix=' %', gridcolor=_GRID),
+                      yaxis=dict(autorange='reversed', automargin=True))
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# risk barometer
+# ---------------------------------------------------------------------------
+
+def _reading(name: str, r: pd.Series) -> str:
+    value, change = r['value'], r['change']
+    if pd.isna(value):
+        return '–'
+    return t(f'al.read_{name}', value=_num(value, 0 if name == 'trend' else 2 if name in ('spread', 'financial') else 1),
+             change=_num(change, 2 if name == 'spread' else 1, True))
+
+
+def _risk(table: pd.DataFrame, db_path: str, is_admin: bool) -> None:
+    st.caption(t('al.risk_intro', at=al.ALERT_AT))
+    if is_admin and st.button(t('al.measure')):
+        with st.spinner(t('al.measuring')):
+            try:
+                res = al.measure(db_path)
+            except Exception as e:
+                logger.exception('risk barometer failed')
+                st.error(t('al.measure_failed', error=e))
+                return
+        if res['failed']:
+            st.warning(t('al.measure_partly', names=', '.join(t(f'al.sig_{n}') for n in res['failed'])))
+        table = al.monthly(al.load_series(db_path))
+    c = al.counts(table)
+    last = c.iloc[-1]
+    if not last['readable']:
+        st.info(t('al.never_measured'))
+        return
+    now = al.decision(table)
+    a, b = st.columns(2)
+    a.metric(t('al.today'), t('al.of', n=int(last['warnings']), total=int(last['readable'])))
+    b.metric(t('al.in_force'), t('al.of', n=now['warnings'], total=now['readable']),
+             help=t('al.in_force_help'))
+    icon = {1.0: '🔴', 0.0: '🟢'}
+    rows = [{t('al.col_sign'): t(f'al.sig_{n}'), t('al.col_reading'): _reading(n, table[n].iloc[-1]),
+             t('al.col_rule'): t(f'al.rule_{n}'),
+             t('al.col_state'): (f"{icon[w]} {t('al.warn' if w else 'al.calm')}"
+                                 if pd.notna(w := table[n]['warn'].iloc[-1]) else f"⚪ {t('al.unknown')}")}
+            for n in al.SIGNALS]
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width='stretch')
+    st.plotly_chart(_history_chart(c), width='stretch', key='al_history')
+    st.caption(t('al.history_note'))
+    log = al.log()
+    if not log.empty:
+        with st.expander(t('al.log')):
+            st.dataframe(pd.DataFrame(
+                {t('al.col_day'): log.index,
+                 **{t(f'al.sig_{n}'): [icon.get(v, '⚪') for v in log[n]] for n in al.SIGNALS}}),
+                hide_index=True, width='stretch')
+    with st.expander(t('al.measured_title')):
+        st.markdown(t('al.measured_text'))
+
+
+def _history_chart(c: pd.DataFrame) -> go.Figure:
+    c = c[c['readable'] >= al.MIN_SIGNALS]
+    fig = go.Figure(go.Bar(
+        x=c.index, y=c['warnings'], marker_line_width=0,
+        marker_color=np.where(c['warnings'] >= al.ALERT_AT, _RED, _BLUE),
+        hovertemplate='%{x|%m/%Y}: %{y:.0f}<extra></extra>'))
+    fig.add_hline(y=al.ALERT_AT, line=dict(color=_INK, width=1, dash='dot'))
+    fig.update_layout(height=230, margin=dict(l=10, r=10, t=30, b=20), bargap=0, showlegend=False,
+                      title=dict(text=t('al.history_title'), font=dict(size=13)),
+                      yaxis=dict(range=[0, len(al.SIGNALS)], dtick=1, gridcolor=_GRID))
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# candidates
+# ---------------------------------------------------------------------------
+
+def _viewer_url(ticker: str) -> str:
+    return f'/asset?symbol={quote(str(ticker))}&details=true'
+
+
+def _candidates(username: str, db_path: str, currency: str) -> None:
+    import tradinglib.sector_compare as sc
+    st.caption(t('al.cand_intro'))
+    opt = ac.settings(username)
+    options = sc.indices(db_path)
+    if not options:
+        st.info(t('al.no_stocks'))
+        return
+    with st.form('al_cand_form'):
+        new = {'indices': st.multiselect(t('al.indices'), options, [i for i in opt['indices'] if i in options])}
+        cols = st.columns(5)
+        for c, key in zip(cols, ('min_cap', 'min_yield', 'max_payout', 'per_sector', 'count')):
+            lo, hi = ac.LIMITS[key]
+            kind = type(ac.DEFAULTS[key])
+            new[key] = c.number_input(t(f'al.opt_{key}', cur=currency), kind(lo), kind(hi), kind(opt[key]),
+                                      help=t(f'al.opt_{key}_help'))
+        if st.form_submit_button(t('al.apply'), type='primary'):
+            ac.save_settings(username, new)
+            opt = ac.clean(new)
+    day = dt.date.today().isoformat()
+    held = set(_positions(username, db_path, currency)['ticker'])
+
+    st.subheader(t('al.cls_stocks'))
+    with st.spinner(t('al.loading')):
+        rated = _rated(tuple(opt['indices']), db_path, currency, day)
+        found, why = ac.pick_stocks(rated, opt)
+    if found.empty:
+        st.info(t('al.no_stocks') if rated.empty else t('al.none_left'))
+    else:
+        _stock_table(found, held, currency)
+    if len(why):
+        st.caption(t('al.left_out', n=len(rated)) + ' '
+                   + ', '.join(f"{t(f'al.why_{k}')} {n}" for k, n in why.items()))
+    for cls in ('bonds', 'commodities'):
+        st.subheader(t(f'al.cls_{cls}'))
+        with st.spinner(t('al.loading')):
+            funds = _funds(cls, db_path, currency, day)
+        if funds.empty:
+            st.info(t('al.no_funds'))
+        else:
+            _fund_table(funds, held, currency, cls)
+    st.caption(t('al.cand_note'))
+
+
+def _link() -> st.column_config.LinkColumn:
+    return st.column_config.LinkColumn(t('al.col_ticker'), display_text=r'symbol=([^&]+)')
+
+
+def _stock_table(df: pd.DataFrame, held: set, currency: str) -> None:
+    score = {k: st.column_config.ProgressColumn(t(f'al.part_{k}'), min_value=0, max_value=100, format='%.0f',
+                                                help=t(f'al.part_{k}_help')) for k in ac.PARTS + ('score',)}
+    show = pd.DataFrame({
+        'ticker': [_viewer_url(x) for x in df.index], 'name': df['name'], 'sector': df['sector'],
+        'score': df['score'], **{p: df[p] for p in ac.PARTS},
+        'pe': df['fwd_pe'], 'roe': df['returnOnEquity'] * 100, 'dy': df['dividendYield'],
+        'payout': df['payoutRatio'] * 100, 'cap': df['market_cap'],
+        'note': [', '.join(x for x in (t('al.held') if tk in held else '',
+                                       t('al.yield_jump') if j else '') if x)
+                 for tk, j in zip(df.index, df['yield_jump'])]})
+    st.dataframe(show, hide_index=True, width='stretch', column_config={
+        'ticker': _link(), 'name': t('al.col_name'), 'sector': t('al.col_sector'), **score,
+        'pe': st.column_config.NumberColumn(t('al.col_pe'), format='%.1f'),
+        'roe': st.column_config.NumberColumn(t('al.col_roe'), format='%.0f'),
+        'dy': st.column_config.NumberColumn(t('al.col_yield'), format='%.1f'),
+        'payout': st.column_config.NumberColumn(t('al.col_payout'), format='%.0f'),
+        'cap': st.column_config.NumberColumn(t('al.col_cap', cur=currency), format='%.0f'),
+        'note': st.column_config.TextColumn(t('al.col_note'), help=t('al.yield_jump_help'))})
+
+
+def _fund_table(df: pd.DataFrame, held: set, currency: str, cls: str) -> None:
+    show = pd.DataFrame({
+        'ticker': [_viewer_url(x) for x in df.index], 'kind': [t(f'al.kind_{k}') for k in df['kind']],
+        'name': df['name'], 'cost': df['cost'], 'dy': df['yield'], 'turnover': df['turnover'] / 1e6,
+        'ret': df['ret_12m'], 'note': [t('al.held') if tk in held else '' for tk in df.index]})
+    if cls == 'commodities':
+        show = show.drop(columns='dy')
+    st.dataframe(show, hide_index=True, width='stretch', column_config={
+        'ticker': _link(), 'kind': t('al.col_kind'), 'name': t('al.col_name'),
+        'cost': st.column_config.NumberColumn(t('al.col_cost'), format='%.2f'),
+        'dy': st.column_config.NumberColumn(t('al.col_yield'), format='%.1f', help=t('al.fund_yield_help')),
+        'turnover': st.column_config.NumberColumn(t('al.col_turnover', cur=currency), format='%.1f'),
+        'ret': st.column_config.NumberColumn(t('al.col_ret'), format='%.1f', help=t('al.col_ret_help')),
+        'note': t('al.col_note')})

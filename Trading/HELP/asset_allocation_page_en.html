@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Asset allocation – Help</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fef7e0;border-left:4px solid #f9ab00;padding:7px 11px;margin:8px 0;font-size:.9em}
+h3{color:#174ea6;font-size:.97em;margin:11px 0 3px}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f1f3f4;padding:1px 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<h1>Asset allocation <small style="font-size:.6em;color:#888">asset_allocation_page.py · asset_allocation.py · asset_allocation_candidates.py</small></h1>
+<p>Compares your portfolio with a target split of stocks, bonds and commodities, measures market risk and suggests candidates to look at. The page places no orders and is not investment advice.</p>
+<h2>Target and actual</h2>
+<ul><li><b>Weights:</b> default 50 % stocks, 40 % bonds, 10 % commodities. They must add up to 100 %, and a class may have at most 80 %.</li>
+<li><b>Band:</b> nothing moves until a class is further from its target than the band, then everything goes back to the target. That way you buy what has fallen without trading all the time.</li>
+<li><b>Fixed:</b> your weights always apply. This is the default.</li>
+<li><b>Variable:</b> when the risk barometer shows at least three warnings at the end of a month, the points set under “Shift” move from stocks to bonds. Once fewer than three are left at a later month-end, your weights apply again.</li></ul>
+<p><b>Classes:</b> they follow from the type of security and its name. Money market funds count as bonds, gold mining funds as stocks, crypto and currencies are left out. The list below the table shows every assignment. The page does not know your cash balance.</p>
+<h2>Risk barometer</h2>
+<table><tr><th>Sign</th><th>Source</th><th>Warning when</th></tr>
+<tr><td>Bank lending</td><td>FRED DRTSCILM, quarterly</td><td>more than 10 % of banks (net) are tightening</td></tr>
+<tr><td>Corporate bond spread</td><td>FRED BAA10Y, daily</td><td>the spread rises by more than 0.20 points in 3 months</td></tr>
+<tr><td>Financial conditions</td><td>FRED NFCI, weekly</td><td>the index is above 0</td></tr>
+<tr><td>US inflation</td><td>FRED CPIAUCSL, monthly</td><td>it is above 3 % and up by more than 0.5 points in 6 months</td></tr>
+<tr><td>S&amp;P 500 trend</td><td>own price data</td><td>the index is below the average of ten month-ends</td></tr></table>
+<ul><li>Each value counts only from the day it was published. Outdated values count as “no data”. With fewer than four readable signs there is no verdict and the fixed weights apply.</li>
+<li>An administrator measures with the “Measure now” button or with <code>python silvesto.py risk-barometer</code>. Once a week is enough, most easily with a job in the scheduler. Readings are stored in <code>macro.db</code>, table <code>risk_signals</code>.</li></ul>
+<div class="warn"><b>What the measurement showed:</b> the variable allocation gained about 0.05 points a year in 1991–2026 and 0.13 in 2000–2026 against a fixed mix with the same amount of stocks. This is not statistically proven, and in the more recent half the gain was negative. Losses were slightly smaller. The rule was the best of nine tested, and taxes are not included. The financial conditions index is revised later, so the measurement contains some hindsight.</div>
+<h2>Candidates</h2>
+<p><b>Stocks</b> from the chosen indices get three equally weighted marks from 0 to 100:</p>
+<ul><li><b>Valuation:</b> expected P/E, EV/EBITDA and price-to-book against the sector, cheap is good. Financials have no EV/EBITDA. If a company reports in another currency than it trades in, EV/EBITDA and price-to-book do not count.</li>
+<li><b>Profitability:</b> return on equity, return on assets and operating margin against the sector.</li>
+<li><b>Dividend:</b> yield against all stocks of the selection.</li></ul>
+<p>Left out are stocks whose payout is too high or unknown, those with red flags in the accounts (debt, interest, cash burn, losses), yields above 12 %, and those with fewer than 33 points in one of the three parts. The number per sector is limited.</p>
+<p><b>Bonds and commodities</b> have no P/E and no profitability. So the three funds with low cost and high trading volume come first for each kind. Only bond funds without currency risk in your system currency are shown. High yield, emerging markets, fixed-term funds and leveraged products are missing. Watch the maturity of the bonds yourself: the longer, the more the price moves.</p>
+<div class="info">The list is a filter on today's figures. Whether it beats the market has not been measured. Master data and quality scores come from the weekly download.</div>
+</body>
+</html>

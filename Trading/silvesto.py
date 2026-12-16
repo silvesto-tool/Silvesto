@@ -57,6 +57,7 @@ COMMANDS = {
     'correlation':    ('analysis', 'recalc_correlation.py'),
     'fear-greed':     ('analysis', 'log_fear_greed.py'),
     'edge-scores':    ('analysis', 'log_edge_scores.py'),
+    'risk-barometer': ('analysis', 'log_risk_barometer.py'),
     'warm-rotation':  ('analysis', 'warm_rotation.py'),
     'warm-stress':    ('analysis', 'warm_market_stress.py'),
     'pine-export':    ('analysis', 'tradinglib.pine_strategy_export'),

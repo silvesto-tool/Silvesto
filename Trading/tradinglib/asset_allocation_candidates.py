@@ -1,0 +1,292 @@
+"""Candidates for the three parts of the asset allocation, from the stored master data.
+
+**Stocks** are ranked by three equal parts, each 0..100 and higher is better:
+
+* ``valuation``: expected P/E, EV/EBITDA and price-to-book against the same sector
+  (``sector_compare.valuation``, turned round so that cheap is high)
+* ``profit``: return on equity, return on assets and operating margin against the same
+  sector (financials without the margin)
+* ``dividend``: yield against all stocks of the selection
+
+A stock is only listed when it pays a dividend it earns (``payout``), has no red flag of
+the quality score, and is not among the weakest in any of the three parts (``MIN_PART``):
+an average would let a very high yield hide a weak company.
+
+**Bonds and commodities** have no valuation, profit or (for commodities) income to rank.
+Within each kind of fund the cheap and heavily traded one comes first.
+
+All of this is a filter on today's figures. It has not been measured as a strategy -- the
+history of these figures only starts in 08/2026 -- and says nothing about future returns.
+All access is read-only. No Streamlit here.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+import pandas as pd
+
+import tradinglib.asset_allocation as al
+import tradinglib.sector_compare as sc
+
+logger = logging.getLogger(__name__)
+
+CONFIG_KEY = 'asset_allocation_candidates'
+DEFAULT_INDICES = ('^GDAXI', '^MDAXI', '^STOXX50E', '^FCHI', '^SSMI', '^FTSE', '^SPX')
+DEFAULTS = {'indices': list(DEFAULT_INDICES), 'min_cap': 5.0, 'min_yield': 2.0,
+            'max_payout': 80.0, 'per_sector': 3, 'count': 20}
+LIMITS = {'min_cap': (0, 500), 'min_yield': (0, 10), 'max_payout': (20, 150),
+          'per_sector': (1, 20), 'count': (5, 60)}
+PARTS = ('valuation', 'profit', 'dividend')
+MIN_PART = 33.0                  # none of the three parts below this
+MAX_YIELD = 12.0                 # above: special payment, collapsed price or wrong figure
+REAL_ESTATE = 'Real Estate'      # pays out of cash flow; profit after depreciation says little
+BAD_FLAGS = ('leverage', 'interest', 'cash_burn', 'losses')
+TURNOVER_BARS = 60
+MIN_TURNOVER = 50_000            # average traded value per day of a fund
+
+_EXTRA = ('returnOnEquity', 'returnOnAssets', 'operatingMargins', 'dividendYield', 'payoutRatio',
+          'fiveYearAvgDividendYield')
+_LEVERED = re.compile(r'leverage|inverse|\bshort\b(?!.{0,3}(dur|term|mat))|\b[-+]?[2345]x\b|\bdaily\b(?! hedged)|'
+                      r'incomeshares|option|\byield etp\b|market neutral', re.I)
+# kind of fund -> pattern; the first match counts
+BOND_KINDS = (
+    ('money', r'overnight|overnig|money mark|geldmarkt|€str|\b0-1 ?(y|yr)?\b|0-6 ?m|1m - 1y'),
+    ('fixed_term', r'ibonds|bulletshares|fixed maturity|target maturity|\bterm\b.*20\d\d|20\d\d.*\bterm\b'),
+    ('inflation', r'inflation|\btips\b|linked'),
+    ('risky', r'high yield|emerging|\bem\b|crossover|fallen|china|india|brazil|coco|\bat1\b|cat bond|convertible|clo\b|'
+              r'spread widening|italy|btp|asia|hybrid|subordinated|private|local'),
+    ('corporate', r'corp|credit'),
+    ('government', r'gov|treasur|bund|gilt|staatsanleihe|germany|eurozone'),
+    ('aggregate', r'aggregate'),
+)
+COMMODITY_KINDS = (
+    ('gold', r'(?<!silver )\bgold\b(?!.*silver)|xetra-gold'),
+    ('broad', r'\bcommodit|rohstoff'),
+)
+# funds worth a look for the safe part; the risky and fixed-term ones move or end on their own
+SAFE_KINDS = {'bonds': ('money', 'government', 'aggregate', 'corporate', 'inflation'),
+              'commodities': ('gold', 'broad')}
+PER_KIND = 3
+
+
+# ---------------------------------------------------------------------------
+# settings
+# ---------------------------------------------------------------------------
+
+def clean(values: dict | None) -> dict:
+    out = {**DEFAULTS, 'indices': list(DEFAULT_INDICES)}
+    values = values if isinstance(values, dict) else {}
+    if isinstance(values.get('indices'), (list, tuple)) and values['indices']:
+        out['indices'] = [str(x) for x in values['indices']]
+    for key, (lo, hi) in LIMITS.items():
+        try:
+            v = min(max(float(values[key]), lo), hi)
+        except (KeyError, TypeError, ValueError):
+            continue
+        out[key] = int(v) if isinstance(DEFAULTS[key], int) else v
+    return out
+
+
+def settings(username: str) -> dict:
+    try:
+        from tradinglib.system_config import SystemConfig
+        return clean(SystemConfig(username=username).get_value(CONFIG_KEY, None))
+    except Exception:
+        logger.debug('asset_allocation_candidates: no stored settings', exc_info=True)
+        return clean(None)
+
+
+def save_settings(username: str, values: dict) -> None:
+    from tradinglib.system_config import SystemConfig
+    SystemConfig(username=username).set_value(CONFIG_KEY, clean(values))
+
+
+# ---------------------------------------------------------------------------
+# stocks
+# ---------------------------------------------------------------------------
+
+def load_stocks(indices, db_path: str = 'database', currency: str = 'EUR') -> pd.DataFrame:
+    """Figures per stock of the indices, index = ticker; ``market_cap`` in billions of *currency*."""
+    from tradinglib import portfolio_map as pm
+    from tradinglib.utils import DataUtils
+    tickers = sc.members(indices, db_path)
+    df = sc._info(tickers, db_path) if tickers else pd.DataFrame()
+    if df.empty:
+        return df
+    have = set(sc._read('asset_info.db', db_path, 'PRAGMA table_info(asset_info)').get('name', []))
+    cols = ', '.join(c if c in have else f'NULL AS {c}' for c in _EXTRA)
+    extra = sc._chunked('asset_info.db', db_path,
+                        f'SELECT ticker, {cols} FROM asset_info WHERE ticker IN ({{ph}})',
+                        list(df.index)).drop_duplicates('ticker').set_index('ticker')
+    for c in _EXTRA:
+        df[c] = pd.to_numeric(extra[c], errors='coerce').replace([np.inf, -np.inf], np.nan).reindex(df.index)
+    # Yahoo divides a price in one currency by a book value in another
+    major = df['currency'].map(lambda c: DataUtils.normalize_currency(c)[0])
+    df.loc[df['report_ccy'].fillna('').ne('') & (major != df['report_ccy']), ['ev_ebitda', 'pb']] = np.nan
+    fx: dict = {}
+    df['market_cap'] = df['market_cap'] * df['currency'].map(lambda c: pm._fx_factor(c, currency, fx)) / 1e9
+    dead = inactive(db_path)
+    return df[~df.index.isin(dead)]
+
+
+def inactive(db_path: str = 'database') -> set[str]:
+    """Tickers marked as delisted, renamed or without data."""
+    return set(sc._read('asset_info.db', db_path, 'SELECT ticker FROM asset_status').get('ticker', []))
+
+
+def rate(df: pd.DataFrame) -> pd.DataFrame:
+    """Add ``valuation``, ``profit``, ``dividend`` (0..100, higher is better) and ``score``."""
+    df = df.copy()
+    for part in PARTS:
+        df[part] = np.nan
+    for sector, g in df.groupby('sector'):
+        g = g.assign(member=True)
+        df.loc[g.index, 'valuation'] = 100 - sc.valuation(g, sector)
+        # a return on equity says nothing once the equity is gone or almost gone
+        roe = g['returnOnEquity'].where(g['returnOnEquity'].abs() <= 1.0)
+        figs = [roe, g['returnOnAssets']] + ([] if sector == sc.FINANCIAL else [g['operatingMargins']])
+        r = pd.concat([sc.percentile(x, x) for x in figs], axis=1)
+        df.loc[g.index, 'profit'] = r.mean(axis=1).where(r.notna().sum(axis=1) >= 2)
+    paying = df['dividendYield'].where(df['dividendYield'].between(0, MAX_YIELD))
+    df['dividend'] = sc.percentile(paying, paying)
+    df['score'] = df[list(PARTS)].mean(axis=1, skipna=False)
+    return df
+
+
+def reasons(df: pd.DataFrame, opt: dict) -> pd.Series:
+    """Why a rated stock is not listed ('' = candidate); the first reason counts."""
+    dy, payout = df['dividendYield'], df['payoutRatio'] * 100
+    estate = df['sector'] == REAL_ESTATE
+    flags = df['flags'].fillna('')
+    checks = [
+        ('size', ~(df['market_cap'] >= opt['min_cap'])),
+        ('implausible', dy > MAX_YIELD),
+        ('yield', ~(dy >= opt['min_yield'])),
+        # 0 next to a paid dividend means: not known
+        ('payout', ~estate & ~(payout.gt(0) & payout.le(opt['max_payout']))),
+        ('flags', flags.map(lambda f: any(b in f for b in BAD_FLAGS))),
+        ('incomplete', df['score'].isna()),
+        ('weak_part', df[list(PARTS)].min(axis=1) < MIN_PART),
+    ]
+    out = pd.Series('', index=df.index)
+    for name, hit in checks:
+        out[(out == '') & hit] = name
+    return out
+
+
+def _company(name: str) -> str:
+    """Company without share class and legal form, so that two listings count once."""
+    s = re.sub(r'[^\w ]', ' ', str(name or '').lower())
+    s = re.sub(r'\b(inc|corp|corporation|plc|ag|se|sa|nv|ltd|limited|company|co|group|holdings?|the|class [a-z]|'
+               r'aktiengesellschaft|kgaa|vz|vorzugsaktien|s a|n v)\b', ' ', s)
+    return ' '.join(s.split())
+
+
+def pick_stocks(rated: pd.DataFrame, opt: dict) -> tuple[pd.DataFrame, pd.Series]:
+    """(candidates best first, number of left-out stocks per reason)."""
+    if rated.empty:
+        return rated, pd.Series(dtype=int)
+    why = reasons(rated, opt)
+    ok = rated[why == ''].sort_values('score', ascending=False)
+    ok = ok[~ok['name'].map(_company).duplicated()]
+    ok = ok[ok.groupby('sector').cumcount() < opt['per_sector']].head(opt['count'])
+    # a yield far above its own average usually means that the price has dropped
+    ok['yield_jump'] = ok['dividendYield'] > 1.5 * ok['fiveYearAvgDividendYield']
+    return ok, why[why != ''].value_counts()
+
+
+# ---------------------------------------------------------------------------
+# bond and commodity funds
+# ---------------------------------------------------------------------------
+
+def kind_of(name: str, cls: str) -> str:
+    kinds = {'bonds': BOND_KINDS, 'commodities': COMMODITY_KINDS}[cls]
+    return next((k for k, rx in kinds if re.search(rx, name, re.I)), '')
+
+
+def in_currency(name: str, currency: str, cls: str) -> bool:
+    """Bond fund without currency risk for an investor in *currency*, judged by the name.
+
+    Commodities are priced in dollars everywhere, so the question does not arise there.
+    """
+    if cls != 'bonds':
+        return True
+    hedged = re.search(rf'{currency} ?\(?(hdg|hedged)|(hdg|hedged) ?(to )?\(?{currency}|\bh{currency}\b|'
+                       rf'{currency} ?\(h\)|\(h\) ?{currency}', name, re.I)
+    if hedged:
+        return True
+    home = {'EUR': r'€|euro\b|\beur\b(?=.*(gov|corp|bond|overnight|aggregate))|eurozone|\bemu\b|germany|pfandbrief',
+            'USD': r'\$|\bus\b|\busd\b(?=.*(gov|corp|bond|aggregate))|treasur', 'GBP': r'gilt|£|\bgbp\b',
+            'CHF': r'\bchf\b|swiss'}.get(currency)
+    foreign = {'EUR': r'\$|\busd?\b(?! acc| dis)|u\.s\.|global|world|japan|treasur|\bcny\b|\bgbp\b|£|gilt|\bchf\b',
+               'USD': r'€|euro|global|japan|gilt', 'GBP': r'€|euro|\$|global|japan',
+               'CHF': r'€|euro|\$|global|japan'}.get(currency)
+    return bool(home and re.search(home, name, re.I) and not re.search(foreign, name, re.I))
+
+
+def _turnover(ticker: str, db_path: str) -> tuple[float, float]:
+    """(average traded value per day, return over 12 months in percent) from local prices."""
+    close, volume = sc._closes(ticker, db_path)
+    if len(close) < TURNOVER_BARS:
+        return np.nan, np.nan
+    year = close[close.index >= close.index[-1] - pd.DateOffset(months=12)]
+    full = close.index[0] <= close.index[-1] - pd.DateOffset(months=12)
+    return (float((close * volume.fillna(0)).tail(TURNOVER_BARS).mean()),
+            float((year.iloc[-1] / year.iloc[0] - 1) * 100) if full else np.nan)
+
+
+def load_funds(cls: str, db_path: str = 'database', currency: str = 'EUR') -> pd.DataFrame:
+    """Plain funds of one class with kind, cost (percent a year), yield and daily turnover."""
+    have = set(sc._read('asset_info.db', db_path, 'PRAGMA table_info(asset_info)').get('name', []))
+    if 'ticker' not in have:
+        return pd.DataFrame()
+    want = {'quoteType': 'qt', 'currency': 'currency', 'netExpenseRatio': 'cost', 'dividendYield': 'yield_'}
+    cols = ', '.join(f'{c} AS {a}' if c in have else f'NULL AS {a}' for c, a in want.items())
+    df = sc._read('asset_info.db', db_path,
+                  f"SELECT ticker, COALESCE(longName, shortName, '') AS name, {cols} FROM asset_info "
+                  "WHERE quoteType IN ('ETF', 'EQUITY') AND currency = ?", (currency,))
+    if df.empty:
+        return df
+    dead = inactive(db_path)
+    df['kind'] = [kind_of(n, cls) for n in df['name']]
+    # one mask: an empty list would select no columns instead of no rows
+    df = df[np.array([kind in SAFE_KINDS[cls] and tk not in dead and not _LEVERED.search(nm)
+                      and al.asset_class(tk, qt, nm) == cls and in_currency(nm, currency, cls)
+                      for tk, qt, nm, kind in zip(df['ticker'], df['qt'], df['name'], df['kind'])], dtype=bool)]
+    if df.empty:
+        return df
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        figs = list(ex.map(lambda tk: _turnover(tk, db_path), df['ticker']))
+    df['turnover'], df['ret_12m'] = [f[0] for f in figs], [f[1] for f in figs]
+    df['cost'] = pd.to_numeric(df['cost'], errors='coerce').where(lambda x: x > 0)
+    dy = pd.to_numeric(df.pop('yield_'), errors='coerce')
+    df['yield'] = dy.where(dy.between(0.01, MAX_YIELD))         # 0 = accumulating or not known
+    return df.set_index('ticker')
+
+
+def pick_funds(df: pd.DataFrame, per_kind: int = PER_KIND) -> pd.DataFrame:
+    """The cheapest and most traded funds of each kind, one per fund family and index."""
+    if df.empty:
+        return df
+    df = df[df['turnover'] >= MIN_TURNOVER].copy()
+    parts = []
+    for kind, g in df.groupby('kind'):
+        cost = 1 - g['cost'].rank(pct=True)
+        rank = g.assign(score=(cost.fillna(0.5) + g['turnover'].rank(pct=True)) * 50)
+        rank['_base'] = rank['name'].map(_fund)
+        rank = rank.sort_values('score', ascending=False).drop_duplicates('_base').head(per_kind)
+        parts.append(rank.drop(columns='_base'))
+    if not parts:
+        return df.assign(score=np.nan)
+    out = pd.concat(parts)
+    order = {k: i for i, k in enumerate(SAFE_KINDS['bonds'] + SAFE_KINDS['commodities'])}
+    return out.sort_values(['kind', 'score'], key=lambda s: s.map(order) if s.name == 'kind' else -s)
+
+
+def _fund(name: str) -> str:
+    """Fund without its share class (accumulating, distributing, currency)."""
+    s = re.split(r'\bucits\b|\betc\b|\betf\b', name.lower())[0]
+    return ' '.join(re.sub(r'[^\w ]|\b(eur|usd|hedged|hdg|acc|dist|dis)\b', ' ', s).split())

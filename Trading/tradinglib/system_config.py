@@ -48,6 +48,7 @@ DEFAULT_SIDEBAR_ITEMS = {
     'trading': False,
     'own_trades': True,
     'briefing': True,
+    'asset_allocation': True,
     'admin_ticker': True,
     'admin_database': False,
     'admin_credentials': True,
@@ -61,7 +62,7 @@ DEFAULT_SIDEBAR_ITEMS = {
 SIDEBAR_MENU_GROUPS = [
     ('nav.group_market', ['marketmap', 'rotation', 'market_overview', 'correlation', 'fear_greed', 'global_rotation', 'edge_scores']),
     ('nav.group_assets', ['asset', 'asset_search', 'candidates', 'four_ps', 'sector_compare', 'summary', 'performance', 'compound']),
-    ('nav.group_portfolio', ['briefing', 'risk_profile', 'strategy_finder', 'multi', 'trading', 'own_trades', 'withdrawal']),
+    ('nav.group_portfolio', ['briefing', 'asset_allocation', 'risk_profile', 'strategy_finder', 'multi', 'trading', 'own_trades', 'withdrawal']),
     ('nav.group_admin', ['admin_ticker', 'admin_database', 'admin_credentials', 'admin_system', 'admin_scheduler', 'admin_pine']),
 ]
 
@@ -84,6 +85,7 @@ SIDEBAR_ITEM_LABEL_KEYS = {
     'compound': 'nav.compound_simulation',
     'withdrawal': 'nav.withdrawal_simulation',
     'briefing': 'nav.briefing',
+    'asset_allocation': 'nav.asset_allocation',
     'strategy_finder': 'nav.strategy_finder',
     'multi': 'nav.multi_strategies',
     'trading': 'nav.trading',
@@ -306,7 +308,7 @@ class SystemConfig(tools.Db_tools):
         # Viewer). Keys mirror _START_PAGE_ROUTES in asset_analyzer.py.
         start_pages = ['dashboard', 'asset', 'summary', 'performance',
                        'own_trades', 'market_overview', 'marketmap', 'rotation', 'fear_greed', 'global_rotation', 'edge_scores', 'asset_search',
-                       'candidates', 'risk_profile', 'four_ps', 'sector_compare', 'briefing']
+                       'candidates', 'risk_profile', 'four_ps', 'sector_compare', 'briefing', 'asset_allocation']
 
         idx_b_select = self.get_idx_selected(b_select, 'logging',1)
         idx_rt_select = self.get_idx_selected(b_select, 'rt_prices',1)
@@ -871,6 +873,7 @@ class SystemConfig(tools.Db_tools):
                     ("Asset-Suche", "asset_search_page"),
                     ("Kandidaten", "candidates_page"),
                     ("Risikoprofil", "risk_profile_page"),
+                    ("Aufteilung", "asset_allocation_page"),
                     ("4PS Methode", "four_ps_page"),
                     ("Sektorvergleich", "sector_compare_page"),
                     ("Dashboard", "banner_page"),

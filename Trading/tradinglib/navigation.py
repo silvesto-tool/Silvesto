@@ -52,7 +52,7 @@ ROUTE_KEYS = frozenset({
     'admin', 'live_chart', 'performance', 'multi', 'own_trades', 'strategy_finder',
     'trading', 'rotation', 'rotation_hub', 'market_overview', 'correlation',
     'fear_greed', 'edge', 'cot', 'global_rotation', 'four_ps', 'risk_profile',
-    'sector_compare', 'candidates', 'asset_search', 'compound', 'briefing',
+    'sector_compare', 'candidates', 'asset_allocation', 'asset_search', 'compound', 'briefing',
     'withdrawal', 'marketmap', 'summary', 'option_calc', 'dashboard', 'asset',
 })
 

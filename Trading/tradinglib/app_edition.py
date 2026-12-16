@@ -82,6 +82,7 @@ _ROUTE_PARAMS = (
     'strategy_finder', 'trading', 'rotation', 'rotation_hub', 'market_overview',
     'correlation', 'compound', 'withdrawal', 'marketmap', 'summary', 'candidates', 'four_ps',
     'briefing',
+    'asset_allocation',
     'risk_profile',
     'sector_compare',
     'option_calc',

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Aufteilung – Hilfe</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fef7e0;border-left:4px solid #f9ab00;padding:7px 11px;margin:8px 0;font-size:.9em}
+h3{color:#174ea6;font-size:.97em;margin:11px 0 3px}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f1f3f4;padding:1px 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<h1>Aufteilung <small style="font-size:.6em;color:#888">asset_allocation_page.py · asset_allocation.py · asset_allocation_candidates.py</small></h1>
+<p>Vergleicht dein Depot mit einer Zielaufteilung aus Aktien, Anleihen und Rohstoffen, misst das Risiko am Markt und schlägt Kandidaten zum Ansehen vor. Die Seite löst keine Order aus und ist keine Anlageberatung.</p>
+<h2>Soll und Ist</h2>
+<ul><li><b>Gewichte:</b> Vorgabe 50 % Aktien, 40 % Anleihen, 10 % Rohstoffe. Zusammen müssen es 100 % sein, eine Klasse darf höchstens 80 % haben.</li>
+<li><b>Band:</b> Umgeschichtet wird erst, wenn eine Klasse weiter als das Band vom Ziel entfernt ist, dann aber ganz zurück zum Ziel. So kaufst du nach, was gefallen ist, ohne ständig zu handeln.</li>
+<li><b>Fest:</b> Es gelten immer deine Gewichte. Das ist die Vorgabe.</li>
+<li><b>Variabel:</b> Zeigt das Risikobarometer am Monatsende mindestens drei Warnungen, gehen so viele Punkte wie unter „Verschiebung“ eingestellt von Aktien in Anleihen. Sinkt die Zahl an einem späteren Monatsende unter drei, gelten wieder deine Gewichte.</li></ul>
+<p><b>Einordnung:</b> Sie folgt der Art des Papiers und dem Namen. Geldmarktfonds zählen zu den Anleihen, Goldminen-Fonds zu den Aktien, Krypto und Währungen zählen nicht mit. Die Liste unter der Tabelle zeigt jede Zuordnung. Guthaben auf dem Konto kennt die Seite nicht.</p>
+<h2>Risikobarometer</h2>
+<table><tr><th>Zeichen</th><th>Quelle</th><th>Warnung, wenn</th></tr>
+<tr><td>Kreditvergabe der Banken</td><td>FRED DRTSCILM, vierteljährlich</td><td>über 10 % der Banken (netto) strenger werden</td></tr>
+<tr><td>Risikoaufschlag Firmenanleihen</td><td>FRED BAA10Y, täglich</td><td>der Aufschlag in 3 Monaten um mehr als 0,20 Punkte steigt</td></tr>
+<tr><td>Finanzierungsbedingungen</td><td>FRED NFCI, wöchentlich</td><td>der Index über 0 liegt</td></tr>
+<tr><td>Inflation USA</td><td>FRED CPIAUCSL, monatlich</td><td>sie über 3 % liegt und in 6 Monaten um mehr als 0,5 Punkte steigt</td></tr>
+<tr><td>Trend S&amp;P 500</td><td>eigene Kursdaten</td><td>der Index unter dem Durchschnitt aus zehn Monatsständen liegt</td></tr></table>
+<ul><li>Jeder Wert zählt erst ab dem Tag, an dem er veröffentlicht war. Veraltete Werte gelten als „keine Daten“. Sind weniger als vier Zeichen lesbar, gibt es kein Urteil und es gelten die festen Gewichte.</li>
+<li>Ein Administrator misst mit dem Knopf „Jetzt messen“ oder mit <code>python silvesto.py risk-barometer</code>. Einmal pro Woche reicht, am einfachsten mit einem Job im Scheduler. Gespeichert wird in <code>macro.db</code>, Tabelle <code>risk_signals</code>.</li></ul>
+<div class="warn"><b>Was die Messung ergab:</b> Die variable Aufteilung brachte 1991–2026 rund 0,05 und 2000–2026 rund 0,13 Punkte pro Jahr gegenüber einer festen Mischung mit gleich viel Aktien. Das ist statistisch nicht belegt, in der jüngeren Hälfte war der Vorteil negativ. Die Verluste waren etwas kleiner. Die Regel war die beste von neun geprüften, Steuern fehlen in der Rechnung. Der Index der Finanzierungsbedingungen wird nachträglich geändert, in der Messung steckt deshalb etwas späteres Wissen.</div>
+<h2>Kandidaten</h2>
+<p><b>Aktien</b> aus den gewählten Indizes erhalten drei gleich gewichtete Teilnoten von 0 bis 100:</p>
+<ul><li><b>Bewertung:</b> erwartetes KGV, EV/EBITDA und KBV im Vergleich zum Sektor, günstig ist gut. Bei Finanzwerten entfällt EV/EBITDA. Berichtet ein Unternehmen in einer anderen Währung, als es gehandelt wird, zählen EV/EBITDA und KBV nicht.</li>
+<li><b>Rentabilität:</b> Eigenkapitalrendite, Gesamtkapitalrendite und operative Marge im Vergleich zum Sektor.</li>
+<li><b>Dividende:</b> Rendite im Vergleich zu allen Aktien der Auswahl.</li></ul>
+<p>Heraus fallen Aktien mit zu hoher oder unbekannter Ausschüttung, mit Warnzeichen in der Bilanz (Schulden, Zinslast, Geldverbrennung, Verluste), mit mehr als 12 % Dividende und solche, die in einem der drei Teile weniger als 33 Punkte haben. Je Sektor gibt es eine Obergrenze.</p>
+<p><b>Anleihen und Rohstoffe:</b> Für sie gibt es weder KGV noch Rentabilität. Deshalb stehen je Art die drei Fonds oben, die wenig kosten und viel gehandelt werden. Gezeigt werden nur Anleihefonds ohne Währungsrisiko in deiner Systemwährung. Hochzins, Schwellenländer, Fonds mit fester Laufzeit und gehebelte Produkte fehlen. Auf die Laufzeit der Anleihen musst du selbst achten: Je länger, desto stärker schwankt der Kurs.</p>
+<div class="info">Die Liste ist ein Filter auf die heutigen Zahlen. Ob sie besser läuft als der Markt, ist nicht gemessen. Stammdaten und Qualitätswerte kommen aus dem wöchentlichen Abruf.</div>
+</body>
+</html>
