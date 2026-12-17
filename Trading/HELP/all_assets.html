@@ -24,23 +24,39 @@ code{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:2px 6
 <h2>Bedienung</h2>
 <table>
 <tr><th>Element</th><th>Wirkung</th></tr>
-<tr><td>Filter-Eingabefeld (oben)</td><td>Freitext-Query, mit der die Ergebnistabelle gefiltert wird – Standardwert ist die globale Kauf-Query aus den Systemeinstellungen</td></tr>
+<tr><td>Filter</td><td>Auswahl aus deinen eigenen Filtern (★), den Vorschlägen und deiner Kauf-Formel aus den Einstellungen. Im Feld kannst du tippen und damit Name und Kommentar durchsuchen. Die Zahl in Klammern sind die heutigen Treffer</td></tr>
+<tr><td>Daten filtern nach</td><td>Die Formel des gewählten Filters. Du kannst sie ändern, ohne den gespeicherten Filter zu verändern</td></tr>
+<tr><td>Speichern</td><td>Legt die Formel mit Name und Kommentar ab. Ein gleicher Name überschreibt den bisherigen Filter. Eigene Filter lassen sich dort auch löschen</td></tr>
+<tr><td>Auch frühere Tage</td><td>Aus: nur der letzte Stand je Titel. An: jeder Tag seit Jahresbeginn, an dem der Filter zutraf, höchstens 7.000 Zeilen. Fundamentaldaten sind dabei immer die heutigen</td></tr>
+<tr><td>Alle Spalten</td><td>Aus: die wichtigsten Kurs- und Fundamentaldaten und die Spalten der Formel. An: alle gespeicherten Spalten unter ihrem Namen für den Filter</td></tr>
 <tr><td>Klick auf eine Tabellenzeile</td><td>Öffnet ein Mini-Chart des gewählten Titels mit Link zur vollen <b>Asset Details</b>-Seite</td></tr>
-<tr><td>📥 Datensatz herunterladen</td><td>Excel-Export der gefilterten Tabelle</td></tr>
+<tr><td>📥 Assets herunterladen</td><td>Excel-Export der angezeigten Tabelle</td></tr>
 <tr><td>Chart-Grid anzeigen</td><td>Blendet zusätzlich ein Raster aus Mini-Charts ein (Anzahl wählbar: 5/10/20), sortiert nach Sortino-Ratio</td></tr>
 </table>
 
 <h2>Sortierung &amp; Inhalt</h2>
-<p>Die Tabelle zeigt den jeweils aktuellsten Datensatz (<code>Date DESC</code>) je Ticker aus der jeweiligen Datenbank (<code>asset_simulation_all.db</code> bzw. <code>asset_simulation_etp.db</code>), sortiert nach Währung und Sortino-Ratio. Alle berechneten Indikator-Spalten sind enthalten.</p>
+<p>Die Tabelle zeigt den letzten Stand je Titel aus der jeweiligen Datenbank (<code>asset_simulation_all.db</code> bzw. <code>asset_simulation_etp.db</code>), höchstens zehn Tage alt, die größten Unternehmen zuerst. Die Daten werden alle zehn Minuten neu gelesen. Spalten ohne Werte fehlen in der kurzen Ansicht.</p>
 
 <h2>Filter-Syntax</h2>
-<p>Das Filterfeld akzeptiert pandas-/SQL-kompatible Bedingungen auf den Indikator-Spalten, z.&nbsp;B.:</p>
+<p>Eine Bedingung je Zeile, alle müssen zutreffen. Vergleiche mit früheren Tagen wie <code>macd.shift(2)</code> gehören in eine eigene Zeile und gehen nur für den letzten Stand. Beispiele:</p>
 <ul>
   <li><code>sortino &gt; 1</code></li>
   <li><code>(rsi &gt; 20) AND (rsi &lt; 80) AND (ewo &gt; ewo_ema)</code></li>
-  <li><code>macd_diff &gt; 0</code></li>
+  <li><code>(forwardPE BETWEEN 3 AND 12)</code></li>
+  <li><code>(sector = 'Technology')</code></li>
+  <li><code>(cap_bn &gt;= 5)</code></li>
 </ul>
 
-<div class="info">Verfügbare Spaltennamen sind alle berechneten Indikatoren aus <code>asset_simulation_all.db</code>. Die Standard-Kauf-/Verkauf-Queries werden im Konfigurationsdialog (🏵) unter <i>Systemeinstellungen</i> festgelegt.</div>
+<p>Nutzbar sind alle berechneten Indikatoren und diese Fundamentaldaten:</p>
+<ul>
+  <li><b>Bewertung:</b> <code>forwardPE</code>, <code>trailingPE</code>, <code>trailingPegRatio</code>, <code>priceToBook</code>, <code>priceToSalesTrailing12Months</code>, <code>enterpriseToEbitda</code></li>
+  <li><b>Dividende:</b> <code>dividendYield</code> (in Prozent), <code>fiveYearAvgDividendYield</code>, <code>payoutRatio</code></li>
+  <li><b>Wachstum und Ertrag:</b> <code>revenueGrowth</code>, <code>earningsGrowth</code>, <code>grossMargins</code>, <code>operatingMargins</code>, <code>profitMargins</code>, <code>returnOnEquity</code>, <code>returnOnAssets</code>. Anteile sind Bruchzahlen: 0.1 heißt 10&nbsp;%</li>
+  <li><b>Größe und Bilanz:</b> <code>cap_bn</code> (Börsenwert in Mrd. der Systemwährung), <code>debtToEquity</code>, <code>currentRatio</code>, <code>freeCashflow</code>, <code>quality_score</code></li>
+  <li><b>Sonstiges:</b> <code>sector</code>, <code>industry</code>, <code>country</code>, <code>beta</code>, <code>shortPercentOfFloat</code>, <code>netExpenseRatio</code></li>
+  <li><b>Abgeleitet:</b> <code>over_sma200</code> und <code>from_high</code>, jeweils in Prozent</li>
+</ul>
+<p>Einige Indikatoren stehen auf 0, wenn der Wert fehlt, etwa <code>riskScore</code> und <code>rsi</code>. Setze deshalb bei „kleiner als“ auch eine Untergrenze. Beim <code>riskScore</code> ist 100 der ruhigste Wert.</p>
+<div class="info">Die Vorschläge sind Suchhilfen, keine Kauf- oder Verkaufssignale. Die Standard-Kauf-/Verkauf-Queries werden im Konfigurationsdialog (🏵) unter <i>Systemeinstellungen</i> festgelegt.</div>
 </body>
 </html>

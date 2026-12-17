@@ -3,18 +3,39 @@ from tradinglib import (
         graph_tools as gt,
         search as sr,
         system_config as sysconf,
+        asset_filters as af,
+        candidates as cand,
         tiny_chart as tc,
         fetch_data as fd,
     )
-try:
-    from tradinglib.ext import asset_simulator as ass
-except ImportError:
-    ass = None
 from tradinglib.tiny_chart_grid import ChartsGridRenderer
-from tradinglib.utils import display_name_sql
 from tradinglib.i18n import t
 import pandas as pd
-import streamlit as st 
+import streamlit as st
+
+BUY, FREE = 'buy', 'free'           # options of the selector besides af.BUILTIN and 'own:<name>'
+
+
+@st.cache_resource(ttl=600, show_spinner=False, max_entries=4)
+def _matcher(sim_db: str, currency: str) -> af.Matcher:
+    """Newest row of all tickers, read once in ten minutes."""
+    return af.Matcher(af.snapshot(sim_db, system_currency=currency), sim_db)
+
+
+def _scaled(df: pd.DataFrame) -> pd.DataFrame:
+    """Shares as percent for the display (Yahoo stores 0.12)."""
+    return df.assign(**{c: df[c] * f for c, f, _ in af.SHORT if c in df and f not in (None, 1)})
+
+
+def _column_config(df: pd.DataFrame, currency: str) -> dict:
+    out = {}
+    for c, _, fmt in af.SHORT:
+        if c in df:
+            label, note = t(f'af.col_{c}', cur=currency), t('af.col_help', name=c)
+            out[c] = (st.column_config.NumberColumn(label, format=fmt, help=note) if fmt
+                      else st.column_config.TextColumn(label, help=note))
+    out['Date'] = st.column_config.DateColumn(t('af.col_Date'), format='YYYY-MM-DD')
+    return out
 
 class AllAssetsView(tt.TickerTools):
 
@@ -59,6 +80,61 @@ class AllAssetsView(tt.TickerTools):
         else:
             st.warning(f"No chart data available for {ticker}.")
 
+    def _filter_bar(self, sk: str) -> tuple[str, bool, bool]:
+        """Choose, edit and store a filter; returns (formula, every day, all columns)."""
+        own = {f"own:{x['name']}": x for x in af.load(self.sys_config)}
+        view = af.ETP if sk.endswith('_etp') else af.STOCKS
+        formulas = {BUY: str(self.sys_config.get_value("buy_query", default="(ewo>ewo_ema)"))}
+        formulas |= {k: x['formula'] for k, x in own.items()}
+        formulas |= {k: f for k, (views, f) in af.BUILTIN.items() if view in views}
+        formulas[FREE] = ''
+        with st.spinner(t('af.loading')):
+            counts = _matcher(f'{sk}.db', self.system_currency).counts(formulas)
+
+        def label(key):
+            if key in own:
+                name, note = f"★ {own[key]['name']}", own[key]['note']
+            else:
+                name, note = t(f'af.{key}'), t(f'af.{key}_short')
+            n = counts.get(key)
+            return name + (f' ({n})' if n is not None and key != FREE else '') + (f' – {note}' if note else '')
+
+        sel_key = f'aa_filter_{sk}'
+        chosen = st.session_state.pop(f'aa_filter_next_{sk}', None)     # after saving or deleting
+        if chosen:
+            st.session_state[sel_key] = chosen
+        if st.session_state.get(sel_key) not in formulas:
+            st.session_state[sel_key] = BUY
+        col_sel, col_save = st.columns([5, 1], vertical_alignment='bottom')
+        key = col_sel.selectbox(t('af.choose'), list(formulas), format_func=label, key=sel_key, help=t('af.choose_help'))
+        if len(own.get(key, {}).get('note', '')) > 60:                  # cut off in the selector
+            st.caption(own[key]['note'])
+        if key in af.BUILTIN:
+            st.caption(t(f'af.{key}_note') + ' ' + t('af.no_signal'))
+        formula = st.text_area(t('assets.filter_label'), formulas[key], key=f'aa_formula_{sk}_{key}', height=110,
+                               help=t('af.formula_help'))
+        with col_save.popover(t('af.save'), width='stretch'):
+            old = own.get(key, {})
+            with st.form(f'aa_save_{sk}_{key}', border=False):
+                name = st.text_input(t('af.name'), old.get('name', ''), max_chars=af.MAX_NAME)
+                note = st.text_area(t('af.note'), old.get('note', ''), max_chars=af.MAX_NOTE, height=80)
+                st.caption(t('af.save_help'))
+                if st.form_submit_button(t('af.save'), type='primary'):
+                    stored = af.save(self.sys_config, name, note, formula)
+                    if stored:
+                        st.session_state.pop(f'aa_formula_{sk}_own:{stored}', None)
+                        st.session_state[f'aa_filter_next_{sk}'] = f'own:{stored}'
+                        st.rerun()
+                    st.error(t('af.save_missing'))
+            if old and st.button(t('af.delete', name=old['name']), key=f'aa_del_{sk}_{key}'):
+                af.delete(self.sys_config, old['name'])
+                st.session_state[f'aa_filter_next_{sk}'] = BUY
+                st.rerun()
+        c1, c2 = st.columns(2)
+        every_day = c1.toggle(t('af.every_day'), key=f'aa_days_{sk}', help=t('af.every_day_help', n=af.LIMIT))
+        full = c2.toggle(t('af.all_columns'), key=f'aa_full_{sk}', help=t('af.all_columns_help'))
+        return formula, every_day, full
+
     def render(self):
         """Render the full screener: filtered asset table, Excel export, and optional mini-chart grid."""
         db_name = self.db_name
@@ -66,70 +142,51 @@ class AllAssetsView(tt.TickerTools):
         if not data_ready.require(sim_db=f'{db_name}.db'):
             return
         _sk = db_name  # session-state key suffix — prevents state collisions between All/ETP views
-        db = tt.tools.Db_tools(db_path='database', database_name=f'{db_name}.db')
-        # Attach die anderen Datenbanken
-        buy_query = self.sys_config.get_value("buy_query",default="(ewo>ewo_ema)")
-        sell_query = self.sys_config.get_value("sell_query",default="(ewo<ewo_ema)")
-        tt.tools.attach_db(db.conn, self.get_path(path = 'database', file_name='asset_info.db'), "info_db")
-        bq_input = st.text_input(t('assets.filter_label'), buy_query)
-        o_by = "ORDER BY Date DESC, ap.currency, ap.sortino DESC Limit 7000;"
-#        if qv:
-#            o_by = "ORDER BY Date DESC, ap.currency Limit 7000;"
-
-        # ai exposes only longName/exchange: asset_info also has an "open" column, and
-        # SQLite matches identifiers case-insensitively, so an unqualified Open/High/Low
-        # in the user filter would clash with asset_simulation's Open/High/Low
-        # ("ambiguous column name"). Narrowing the join keeps OHLC filters unqualified.
-        # longName kommt ueber display_name_sql (longName -> shortName -> ticker):
-        # Yahoo liefert fuer viele ETFs keinen Langnamen, ohne Fallback stand in
-        # der Tabelle dann 'None'. shortName wird dafuer mit in die Subquery
-        # genommen -- es kollidiert nicht mit asset_simulation-Spalten.
-        query = f"""SELECT ai.longName, ai.exchange, ap.* FROM asset_simulation as ap
-        INNER JOIN (SELECT ticker, {display_name_sql()}, exchange FROM info_db.asset_info) as ai on ap.ticker = ai.ticker
-        WHERE {bq_input}
-        {o_by}
-        """
+        formula, every_day, full = self._filter_bar(_sk)
+        if every_day and cand.needs_pandas(formula):
+            st.info(t('af.every_day_series'))
+            return
         try:
-            df = pd.read_sql_query(query, db.conn)
+            # Surface the message (e.g. "no such column") so an invalid filter formula is
+            # diagnosable instead of masked behind a generic "no data" notice.
+            with st.spinner(t('af.loading')):
+                df = (af.history(formula, f'{db_name}.db', system_currency=self.system_currency) if every_day
+                      else _matcher(f'{db_name}.db', self.system_currency).select(formula))
         except Exception as exc:
-            # Surface the SQLite message (e.g. "no such column", "ambiguous column
-            # name") so an invalid filter formula is diagnosable instead of masked
-            # behind a generic "no data" notice.
-            st.error(f"{t('assets.no_data_error')} — {exc}")
-            df = pd.DataFrame()
-        try:
-            cols = list(df)
-            cols.insert(0, cols.pop(cols.index('invest')))
-            df = df.loc[:, cols]
-        except Exception:
-            pass
-
-
-        if not df.empty:
-
+            st.error(t('af.error', error=exc))
+            return
+        if df.empty:
+            st.info(t('assets.no_data_error'))
+        else:
+            view = df[af.full_columns(df)] if full else df[af.short_columns(df, formula)]
+            st.caption(t('af.hits', n=len(df), day=str(df['Date'].max())[:10], cur=self.system_currency)
+                       + (' ' + t('af.cut', n=af.LIMIT) if len(df) >= af.LIMIT else ''))
             event = st.dataframe(
-                df,
+                view if full else _scaled(view),
                 hide_index=True,
-                use_container_width=True,
+                width='stretch',
                 on_select="rerun",
                 selection_mode="single-row",
-                key=f"aa_asset_table_{_sk}",
+                column_config=None if full else _column_config(view, self.system_currency),
+                # a selected row must not survive a change of the rows
+                key=f"aa_asset_table_{_sk}_{hash((formula, every_day, full))}",
             )
-            if event.selection.rows:
-                selected_ticker = df.iloc[event.selection.rows[0]]['ticker']
+            if event.selection.rows and event.selection.rows[0] < len(df):
+                row = df.iloc[[event.selection.rows[0]]]
+                selected_ticker = row['ticker'].iloc[0]
                 if st.session_state.get(f"aa_last_shown_{_sk}") != selected_ticker:
                     st.session_state[f"aa_last_shown_{_sk}"] = selected_ticker
-                    self.overlay_chart(df.iloc[[event.selection.rows[0]]])
+                    self.overlay_chart(row)
             else:
                 st.session_state.pop(f"aa_last_shown_{_sk}", None)
 
-            self.export_to_excel(df, button_label=t('assets.download_btn'), file_name='Asset_dataset.xlsx', region=st)
+            self.export_to_excel(view, button_label=t('assets.download_btn'), file_name='Asset_dataset.xlsx', region=st)
             col_chk, col_sel = st.columns([1, 2])
             show_grid = col_chk.checkbox(t('perf.show_grid'), value=False, key=f'aa_show_grid_{_sk}')
             grid_count = col_sel.selectbox(t('perf.grid_count'), [5, 10, 20], index=1, key=f'aa_grid_count_{_sk}') if show_grid else 10
             if show_grid:
-                date = df['Date'].iloc[0] if not df.empty else None
-                tickers = df[df['Date']==date].sort_values('sortino', ascending=False)['ticker'].head(grid_count)
+                newest = df[df['Date'] == df['Date'].iloc[0]] if every_day else df
+                tickers = newest.sort_values('sortino', ascending=False)['ticker'].head(grid_count)
 
                 renderer = ChartsGridRenderer(columns=2)
                 (interval, period, overlays, oszilators) = renderer.get_selectors(self.sys_config)
@@ -150,80 +207,3 @@ class AllAssetsView(tt.TickerTools):
                         name_field='longName',
                         log_exceptions=True,
                     )
-
-
-        if False:
-#        if qv:
-
-            invest = 2000000
-            no_assets = 6
-            limit = 100000
-            r_entries = st.empty()
-            (fe, ie, ne, li) = r_entries.columns([3,1,1,1])
-            sq_input = fe.text_input('Filter data by: ',sell_query)
-            iv_input = int(ie.text_input('Invest: ', invest))
-            na_input = int(ne.text_input('no of assets: ',no_assets))
-            li_input = int(li.text_input('Limit: ',limit))
-
-            o_by = f" ORDER BY Date DESC, ticker LIMIT {li_input}"
-            query = f"""SELECT ai.longName, ai.exchange, ap.* FROM asset_simulation as ap
-            INNER JOIN (SELECT ticker, {display_name_sql()}, exchange FROM info_db.asset_info) as ai on ap.ticker = ai.ticker {o_by}
-            """
-            try:
-                df = pd.read_sql_query(query, db.conn)
-            except Exception:
-                st.error(t('assets.no_data_error'))
-                df = pd.DataFrame()
-                pass
-
-            # we fake some columns
-            df['take_profit'] = None
-            df['stop_loss'] = None
-            df['ISIN'] = None
-            df['stockIndex'] = None
-            df['vola'] = None
-            self.simulator = ass.AssetSimulator("yf_tickers.db", f"{db_name}.db", "asset_info.db", db_path='database', username=self.username)
-
-            df = df.sort_values(['Date'], ascending=[True])
-
-            try:
-                signal_gen = ass.tools.BuySellSignalGenerator(df=df,
-                                                    buy_condition=bq_input,
-                                                    sell_condition=sq_input,
-                                                    buy_delay_days = 1,
-                                                    signal_window=ass.tools.signal_window(
-                                                        self.username or ''))
-
-                combined_df = signal_gen.apply_signals()
-                portfolio = ass.PortfolioSimulator(data = combined_df, initial_cash=iv_input, max_assets=na_input)
-                portfolio.simulate()
-
-                # use DataUtils helper for conversions instead of creating converter instance
-                transact_df = portfolio.get_transaction_dataframe()
-                if not transact_df.empty:
-                    transact_df = transact_df.sort_values(['timestamp','ticker'], ascending=[False,True])
-                    #for idx, row in transact_df.iterrows():
-                    #    if pd.isna(transact_df.loc[idx,f'sellValue']):
-                    #transact_df[f'sellValue{self.system_currency}'] = transact_df.apply(lambda row: float(converter.convert(row["sellDate"], row["sellValue"], row["currency"])), axis=1)
-                    #transact_df[f'buyValue{self.system_currency}'] = transact_df.apply(lambda row: float(converter.convert(row["buyDate"], row["buyValue"], row["currency"])), axis=1)
-
-
-                    selection = self.simulator.dataframe_with_selections(transact_df, region = st)    
-
-                    """
-                    total_invest = 0
-                    for n in portfolio.bought_assets:
-                        total_invest += transact_df.loc[transact_df['ticker']==n].value.sum()
-                    
-                    total_invest = round(total_invest,2)
-
-                    gain = round(portfolio.cash+(-total_invest),0)
-                    t_gain = round((gain/invest*100)-100,1)
-                    st.write(f"Gain: {gain}, Total gain in percent: {t_gain}%")
-                    """
-                else:
-                    st.write('No data')
-
-            except Exception as e:
-                st.write(e)
-                pass

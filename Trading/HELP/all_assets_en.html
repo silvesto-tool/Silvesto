@@ -24,23 +24,39 @@ code{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:2px 6
 <h2>Usage</h2>
 <table>
 <tr><th>Element</th><th>Effect</th></tr>
-<tr><td>Filter input field (top)</td><td>Free-text query used to filter the result table – the default is the global buy query from the system settings</td></tr>
+<tr><td>Filter</td><td>Choose from your own filters (★), the suggestions and your buy formula from the settings. Type in the field to search names and comments. The number in brackets is today’s hits</td></tr>
+<tr><td>Filter data by</td><td>The formula of the chosen filter. You can change it without touching the stored filter</td></tr>
+<tr><td>Save</td><td>Stores the formula with a name and a comment. The same name replaces the existing filter. Your own filters can be deleted there too</td></tr>
+<tr><td>Earlier days too</td><td>Off: only the latest row per ticker. On: every day since the start of the year on which the filter held, at most 7,000 rows. Fundamentals are always today’s</td></tr>
+<tr><td>All columns</td><td>Off: the most important price and fundamental figures and the columns of the formula. On: all stored columns under their names for the filter</td></tr>
 <tr><td>Click a table row</td><td>Opens a mini chart of the selected name with a link to the full <b>Asset Details</b> page</td></tr>
-<tr><td>📥 Download dataset</td><td>Excel export of the filtered table</td></tr>
+<tr><td>📥 Download assets</td><td>Excel export of the table shown</td></tr>
 <tr><td>Show chart grid</td><td>Additionally shows a grid of mini charts (count selectable: 5/10/20), sorted by Sortino ratio</td></tr>
 </table>
 
 <h2>Sorting &amp; content</h2>
-<p>The table shows the most recent dataset (<code>Date DESC</code>) per ticker from the respective database (<code>asset_simulation_all.db</code> or <code>asset_simulation_etp.db</code>), sorted by currency and Sortino ratio. All computed indicator columns are included.</p>
+<p>The table shows the latest row per ticker from the respective database (<code>asset_simulation_all.db</code> or <code>asset_simulation_etp.db</code>), at most ten days old, largest companies first. The data is read again every ten minutes. Columns without values are left out of the short view.</p>
 
 <h2>Filter syntax</h2>
-<p>The filter field accepts pandas-/SQL-compatible conditions on the indicator columns, e.g.:</p>
+<p>One condition per line, all have to hold. Comparisons with earlier days such as <code>macd.shift(2)</code> need their own line and only work for the latest row. Examples:</p>
 <ul>
   <li><code>sortino &gt; 1</code></li>
   <li><code>(rsi &gt; 20) AND (rsi &lt; 80) AND (ewo &gt; ewo_ema)</code></li>
-  <li><code>macd_diff &gt; 0</code></li>
+  <li><code>(forwardPE BETWEEN 3 AND 12)</code></li>
+  <li><code>(sector = 'Technology')</code></li>
+  <li><code>(cap_bn &gt;= 5)</code></li>
 </ul>
 
-<div class="info">Available column names are all computed indicators from <code>asset_simulation_all.db</code>. The default buy/sell queries are set in the configuration dialog (🏵) under <i>System settings</i>.</div>
+<p>You can use all computed indicators and these fundamentals:</p>
+<ul>
+  <li><b>Valuation:</b> <code>forwardPE</code>, <code>trailingPE</code>, <code>trailingPegRatio</code>, <code>priceToBook</code>, <code>priceToSalesTrailing12Months</code>, <code>enterpriseToEbitda</code></li>
+  <li><b>Dividend:</b> <code>dividendYield</code> (in percent), <code>fiveYearAvgDividendYield</code>, <code>payoutRatio</code></li>
+  <li><b>Growth and profit:</b> <code>revenueGrowth</code>, <code>earningsGrowth</code>, <code>grossMargins</code>, <code>operatingMargins</code>, <code>profitMargins</code>, <code>returnOnEquity</code>, <code>returnOnAssets</code>. Shares are fractions: 0.1 means 10&nbsp;%</li>
+  <li><b>Size and balance sheet:</b> <code>cap_bn</code> (market value in billions of the system currency), <code>debtToEquity</code>, <code>currentRatio</code>, <code>freeCashflow</code>, <code>quality_score</code></li>
+  <li><b>Other:</b> <code>sector</code>, <code>industry</code>, <code>country</code>, <code>beta</code>, <code>shortPercentOfFloat</code>, <code>netExpenseRatio</code></li>
+  <li><b>Derived:</b> <code>over_sma200</code> and <code>from_high</code>, both in percent</li>
+</ul>
+<p>Some indicators are 0 when the value is missing, for example <code>riskScore</code> and <code>rsi</code>. With “less than”, set a lower limit as well. For <code>riskScore</code>, 100 is the calmest value.</p>
+<div class="info">The suggestions are search aids, not buy or sell signals. The default buy/sell queries are set in the configuration dialog (🏵) under <i>System settings</i>.</div>
 </body>
 </html>

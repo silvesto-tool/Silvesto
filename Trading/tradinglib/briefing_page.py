@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from tradinglib import briefing
-from tradinglib import briefing_actions
+from tradinglib import briefing_actions, briefing_hype
 from tradinglib import briefing_export
 from tradinglib.i18n import t
 
@@ -399,6 +399,30 @@ def _trend(tb: dict):
     st.caption(t('brief.trend_caption'))
 
 
+def _hype(h: dict | None, cur: str):
+    """Weekly reports only (``briefing_hype``)."""
+    v = briefing_hype.view(h, t, cur)
+    if not v:
+        return
+    st.markdown(f"#### {v['title']}")
+    st.markdown('  \n'.join(v['lines']))
+    if v['held']:
+        st.markdown(f"**{t('brief.hype_held')}**\n" + '\n'.join(
+            f'- [{tk}]({_viewer(tk)}) {name}: {text}' for tk, name, text in v['held']))
+    else:
+        st.markdown(v['held_none'])
+    if v['rows']:
+        st.markdown(f"**{v['new_title']}**")
+        df = pd.DataFrame(v['rows'], columns=v['columns'])
+        tick, _, _, over, cap, pe = v['columns']
+        df[tick] = df[tick].map(_viewer)
+        df[[over, cap, pe]] = df[[over, cap, pe]].astype(float)
+        st.dataframe(df, hide_index=True, width='stretch', column_config={
+            tick: st.column_config.LinkColumn(tick, display_text=r'/asset\?symbol=(.*)'),
+            **{c: st.column_config.NumberColumn(c, format=f) for c, f in ((over, '%.0f'), (cap, '%.1f'), (pe, '%.1f'))}})
+    st.caption(' '.join(v['notes']))
+
+
 def _dark() -> bool:
     try:
         return (st.context.theme.type or 'light') == 'dark'
@@ -487,6 +511,7 @@ def render_report(rep: dict):
     _sector_table(p.get('sector_table') or [], _universe(p), p.get('sector_table_us') or [])
     _events(p.get('events') or [])
     _trend(p.get('trend') or {})
+    _hype(p.get('hype'), cur)
     _news(p.get('news') or [])
     if p.get('errors'):
         with st.expander(t('brief.errors', n=len(p['errors'])), expanded=False):

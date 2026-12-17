@@ -239,6 +239,24 @@ def test_sector_limit_counts_both_currencies():
     assert cut['home'] == 3 and cut['sector'] == 8 and cut['length'] == 0
 
 
+def test_price_state_marks_runs_and_crashes(tmp_path):
+    days = pd.bdate_range(end=DAY, periods=300)
+    paths = {'UP': np.linspace(40, 100, 300), 'FLAT': np.full(300, 50.0),
+             'DOWN': np.r_[np.linspace(50, 100, 200), np.linspace(99, 55, 100)],
+             'SPLIT': np.r_[np.full(200, 100.0), np.full(100, 25.0)], 'YOUNG': np.linspace(40, 100, 100),
+             'OLD': np.full(300, 50.0)}
+    for tk, close in paths.items():
+        idx = days[-len(close):] - pd.Timedelta(days=30 if tk == 'OLD' else 0)
+        with sqlite3.connect(tmp_path / f'yf_{tk}.db') as con:
+            pd.DataFrame({'Date': idx.strftime('%Y-%m-%d'), 'Close': close, 'Volume': 1000.0}).to_sql(
+                'day_data', con, index=False)
+    s = ac.price_state([*paths, 'NONE'], str(tmp_path))
+    assert s.index[s['hot']].tolist() == ['UP'] and s.index[s['fallen']].tolist() == ['DOWN']
+    assert s.at['DOWN', 'from_high'] == pytest.approx(-45) and s.at['UP', 'from_high'] == 0
+    assert s.loc[['SPLIT', 'OLD', 'NONE'], ['ret_12m', 'from_high']].isna().all(axis=None)
+    assert np.isnan(s.at['YOUNG', 'ret_12m']) and s.at['YOUNG', 'from_high'] == 0
+
+
 def test_pence_count_as_pounds():
     assert list(ac.is_home(pd.Series(['GBp', 'GBP', 'EUR', None]), 'GBP')) == [True, True, False, False]
 
@@ -347,7 +365,9 @@ def test_page_candidates(db):
         'p._rated.clear(); p._funds.clear(); p._positions.clear()\n'
         f'p._candidates("alex", {str(db)!r}, "EUR")\n', default_timeout=60).run()
     assert not at.exception
-    assert 'symbol=T0&' in at.dataframe[0].value['ticker'].iloc[0]
+    stocks = at.dataframe[0].value
+    assert 'symbol=T0&' in stocks['ticker'].iloc[0]
+    assert stocks['high'].isna().all() and not stocks['note'].str.contains('al\\.').any()    # no prices, no note
     line = next(c.value for c in at.caption if 'EUR' in c.value and '3' in c.value)
     assert not re.search(r'[{}]|al\.cut', line)          # list, reasons and share in one line
     assert at.dataframe[1].value['name'].tolist() == ['Muster Euro Government Bond UCITS ETF']
@@ -403,6 +423,7 @@ def test_texts_and_wiring():
     keys |= {f'al.{p}_{n}' for p in ('sig', 'read', 'rule') for n in al.SIGNALS}
     keys |= {f'al.opt_{k}{s}' for k in ac.LIMITS for s in ('', '_help')} | {'al.problem_sum', 'al.problem_max'}
     keys |= {f'al.part_{p}{s}' for p in ac.PARTS + ('score',) for s in ('', '_help')}
+    keys |= {'al.hot', 'al.fallen', 'al.yield_jump'}
     keys |= {f'al.kind_{k}' for v in ac.SAFE_KINDS.values() for k in v}
     keys |= {f'al.why_{w}' for w in ('size', 'implausible', 'yield', 'payout', 'flags', 'incomplete', 'weak_part')}
     keys |= {f'al.cut_{k}' for k in ('sector', 'length', 'double')}

@@ -13,7 +13,7 @@ import re
 import pandas as pd
 
 from tradinglib import briefing
-from tradinglib import briefing_actions
+from tradinglib import briefing_actions, briefing_hype
 from tradinglib import briefing_charts as bc
 from tradinglib.i18n import t
 
@@ -322,6 +322,23 @@ def _trend(tb: dict) -> str:
         + f"<p class='muted small'>{_e(t('brief.trend_caption'))}</p>")
 
 
+def _hype(h: dict | None, cur: str) -> str:
+    v = briefing_hype.view(h, t, cur)
+    if not v:
+        return ''
+    out = [f"<h2>{_e(v['title'])}</h2>"] + [f'<p>{_e(x)}</p>' for x in v['lines']]
+    if v['held']:
+        out.append(f"<b>{_e(t('brief.hype_held'))}</b><ul>" + ''.join(
+            f'<li><b>{_e(tk)}</b> {_e(name)}: {_e(text)}</li>' for tk, name, text in v['held']) + '</ul>')
+    else:
+        out.append(f"<p>{_e(v['held_none'])}</p>")
+    if v['rows']:
+        out.append(f"<b>{_e(v['new_title'])}</b>" + _table(
+            [(c, k > 2) for k, c in enumerate(v['columns'])],
+            [[_e(x) for x in r[:3]] + [_f(r[3], 0), _f(r[4], 1), _f(r[5], 1)] for r in v['rows']]))
+    return ''.join(out) + f"<p class='muted small'>{_e(' '.join(v['notes']))}</p>"
+
+
 def _news(news: list) -> str:
     if not news:
         return ''
@@ -377,6 +394,7 @@ def to_html(rep: dict) -> str:
     parts.append(_sector_table(p.get('sector_table') or [], uni, p.get('sector_table_us') or []))
     parts.append(_events(p.get('events') or []))
     parts.append(_trend(p.get('trend') or {}))
+    parts.append(_hype(p.get('hype'), cur))
     parts.append(_news(p.get('news') or []))
     disc = t('brief.disclaimer') + (' ' + t('brief.disclaimer_ai') if rep.get('ai_text') else '')
     parts.append(f"<p class='muted small' style='margin-top:18px'>{_e(disc)}</p>")

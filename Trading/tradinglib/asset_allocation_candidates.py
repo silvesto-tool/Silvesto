@@ -16,6 +16,10 @@ The list is cut twice: ``per_sector`` and ``count``. ``min_home`` reserves a sha
 stocks quoted in the user's own currency, because a worldwide ranking is dominated by the
 many US members. The score itself is not touched by it.
 
+``price_state`` adds how far the price has run or fallen. It warns and never filters: a stock
+that has doubled or dropped by 40 % lost another 30 % within a year 1.5 to 2 times as often as
+the average one, but did not earn less on average (measured 2015-2025, today's members only).
+
 **Bonds and commodities** have no valuation, profit or (for commodities) income to rank.
 Within each kind of fund the cheap and heavily traded one comes first.
 
@@ -49,6 +53,8 @@ MAX_YIELD = 12.0                 # above: special payment, collapsed price or wr
 REAL_ESTATE = 'Real Estate'      # pays out of cash flow; profit after depreciation says little
 BAD_FLAGS = ('leverage', 'interest', 'cash_burn', 'losses')
 TURNOVER_BARS = 60
+HOT = 100.0                      # percent in 12 months: 'run hot'
+FALLEN = -40.0                   # percent from the 12-month high: 'fallen hard'
 MIN_TURNOVER = 50_000            # average traded value per day of a fund
 
 _EXTRA = ('returnOnEquity', 'returnOnAssets', 'operatingMargins', 'dividendYield', 'payoutRatio',
@@ -229,6 +235,31 @@ def pick_stocks(rated: pd.DataFrame, opt: dict, currency: str = 'EUR') -> tuple[
     # a yield far above its own average usually means that the price has dropped
     ok['yield_jump'] = ok['dividendYield'] > 1.5 * ok['fiveYearAvgDividendYield']
     return ok, why[why != ''].value_counts(), cut
+
+
+def _state(ticker: str, db_path: str) -> dict:
+    close, volume = sc._closes(ticker, db_path)
+    figs = sc.price_figures(close, volume=volume)
+    out = {'ret_12m': np.nan, 'from_high': np.nan, 'last': figs['last']}
+    if not figs['issue']:                     # a split that was not adjusted looks like a crash
+        year = close[close.index >= close.index[-1] - pd.DateOffset(months=12)]
+        out.update(ret_12m=figs['ret_12m'], from_high=float(year.iloc[-1] / year.max() - 1) * 100)
+    return out
+
+
+def price_state(tickers, db_path: str = 'database') -> pd.DataFrame:
+    """Per ticker ``ret_12m`` and ``from_high`` (percent, closes in the listing currency), ``hot``, ``fallen``.
+
+    Empty where the prices have a break or ended more than a week before the newest of the list.
+    """
+    tickers = list(tickers)
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        rows = list(ex.map(lambda tk: _state(tk, db_path), tickers))
+    df = pd.DataFrame(rows, index=tickers, columns=['ret_12m', 'from_high', 'last'])
+    last = pd.to_datetime(df.pop('last'))
+    df[last < last.max() - pd.Timedelta(days=sc.STALE_DAYS)] = np.nan
+    df['hot'], df['fallen'] = df['ret_12m'] >= HOT, df['from_high'] <= FALLEN
+    return df
 
 
 # ---------------------------------------------------------------------------

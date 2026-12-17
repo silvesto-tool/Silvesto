@@ -44,6 +44,11 @@ def _rated(indices: tuple, db_path: str, currency: str, day: str) -> pd.DataFram
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
+def _prices(tickers: tuple, db_path: str, day: str) -> pd.DataFrame:
+    return ac.price_state(tickers, db_path)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
 def _funds(cls: str, db_path: str, currency: str, day: str) -> pd.DataFrame:
     return ac.pick_funds(ac.load_funds(cls, db_path, currency))
 
@@ -334,6 +339,8 @@ def _candidates(username: str, db_path: str, currency: str) -> None:
     if found.empty:
         st.info(t('al.no_stocks') if rated.empty else t('al.none_left'))
     else:
+        with st.spinner(t('al.loading')):
+            found = found.join(_prices(tuple(found.index), db_path, day))
         _stock_table(found, held, currency)
     if len(why):
         st.caption(t('al.left_out', n=len(rated)) + ' '
@@ -377,9 +384,10 @@ def _stock_table(df: pd.DataFrame, held: set, currency: str) -> None:
         'score': df['score'], **{p: df[p] for p in ac.PARTS},
         'pe': df['fwd_pe'], 'roe': df['returnOnEquity'] * 100, 'dy': df['dividendYield'],
         'payout': df['payoutRatio'] * 100, 'cap': df['market_cap'],
-        'note': [', '.join(x for x in (t('al.held') if tk in held else '',
-                                       t('al.yield_jump') if j else '') if x)
-                 for tk, j in zip(df.index, df['yield_jump'])]})
+        'ret': df['ret_12m'], 'high': df['from_high'],
+        'note': [', '.join([t('al.held')] * (tk in held)
+                           + [t(f'al.{k}') for k in ('hot', 'fallen', 'yield_jump') if df.at[tk, k]])
+                 for tk in df.index]})
     st.dataframe(show, hide_index=True, width='stretch', column_config={
         'ticker': _link(), 'name': t('al.col_name'), 'sector': t('al.col_sector'), **score,
         'pe': st.column_config.NumberColumn(t('al.col_pe'), format='%.1f'),
@@ -387,7 +395,10 @@ def _stock_table(df: pd.DataFrame, held: set, currency: str) -> None:
         'dy': st.column_config.NumberColumn(t('al.col_yield'), format='%.1f'),
         'payout': st.column_config.NumberColumn(t('al.col_payout'), format='%.0f'),
         'cap': st.column_config.NumberColumn(t('al.col_cap', cur=currency), format='%.0f'),
-        'note': st.column_config.TextColumn(t('al.col_note'), help=t('al.yield_jump_help'))})
+        'ret': st.column_config.NumberColumn(t('al.col_ret'), format='%.0f', help=t('al.col_ret_stock_help')),
+        'high': st.column_config.NumberColumn(t('al.col_high'), format='%.0f', help=t('al.col_high_help')),
+        'note': st.column_config.TextColumn(t('al.col_note'), help=t(
+            'al.note_help', hot=_num(ac.HOT, 0), fallen=_num(-ac.FALLEN, 0)))})
 
 
 def _fund_table(df: pd.DataFrame, held: set, currency: str, cls: str) -> None:

@@ -985,6 +985,13 @@ def actions_block(payload: dict, prev: dict | None, kind: str, username: str, db
     return ba.build(payload, prev, kind, signals, failed='signals' in errors)
 
 
+def hype_block(payload: dict, db_path: str) -> dict:
+    """Weekly section: stocks that have run hot, and which of the positions are among them."""
+    from tradinglib import briefing_hype
+    held = [p['ticker'] for d in (payload.get('depots') or {}).values() for p in d.get('positions', [])]
+    return briefing_hype.build(held, db_path, payload.get('currency') or 'EUR')
+
+
 def build_prompt(report: dict, lang_code: str = 'de') -> str:
     """German scaffold (as the portfolio review); the answer in the user's language."""
     p = report['payload']
@@ -1068,6 +1075,8 @@ def build_prompt(report: dict, lang_code: str = 'de') -> str:
             x['ticker'] + (f" (RS {x['mtt_rs']:.0f})"
                            if isinstance(x.get('mtt_rs'), (int, float)) else '')
             for x in tb[:8]))
+    from tradinglib import briefing_hype
+    lines += briefing_hype.prompt_lines(p.get('hype'))
     news = p.get('news') or []
     for n in news:
         lines.append(f"NEWS {n['ticker']}: " + ' | '.join(i['title'] for i in n['items']))
@@ -1189,6 +1198,10 @@ def build_push(report: dict, lang: dict, url: str = '') -> tuple[str, str]:
         n = (p.get('trend') or {}).get('n') or len(cand)
         lines.append(lang.get('brief.push_candidates', 'Kandidaten-Filter: {items}').format(
             items=', '.join(cand[:PUSH_CANDIDATES]) + (f' (+{n - PUSH_CANDIDATES})' if n > PUSH_CANDIDATES else '')))
+    from tradinglib import briefing_hype
+    hype = briefing_hype.push_line(p.get('hype'), lang)
+    if hype:
+        lines.append(hype)
     ev = p.get('events') or []
     if ev and att is None:            # daily: events enter as 'new' when they come close
         lines.append(lang.get('brief.push_events', 'Termine: {e}').format(e='; '.join(
@@ -1316,6 +1329,8 @@ def run(username: str = 'admin', db_path: str = 'database', kind: str = 'daily',
         payload, prev_week if kind == 'weekly' else prev_day, kind, username, db_path, today),
         payload['errors'])
     payload['bond_hint'] = bond_hint(payload, prev_day, kind)
+    if kind == 'weekly':
+        payload['hype'] = _safe('hype', lambda: hype_block(payload, db_path), payload['errors'], {})
     payload = _clean(payload)
     report['payload'] = payload
 
