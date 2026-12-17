@@ -18,6 +18,7 @@ import streamlit as st
 # module import, not 'from tradinglib import ...': see sector_compare_page
 import tradinglib.asset_allocation as al
 import tradinglib.asset_allocation_candidates as ac
+import tradinglib.bond_maturity as mat
 from tradinglib.i18n import t
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,12 @@ def _funds(cls: str, db_path: str, currency: str, day: str) -> pd.DataFrame:
     return ac.pick_funds(ac.load_funds(cls, db_path, currency))
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def _yields(currency: str, day: str) -> tuple:
+    mat.ensure_fresh(currency)
+    return mat.yields(currency)
+
+
 def _num(x, digits: int = 1, sign: bool = False) -> str:
     """Number in the notation of the display language, '–' without a value."""
     if x is None or pd.isna(x):
@@ -70,7 +77,9 @@ def render(username: str = '', db_path: str = 'database', currency: str = 'EUR',
     tab_split, tab_risk, tab_cand = st.tabs(
         [t('al.tab_split'), t('al.tab_risk'), t('al.tab_candidates')], key='al_tabs', on_change='rerun')
     with tab_split:
-        _split(table, username, db_path, currency)
+        want = _split(table, username, db_path, currency)
+        if want['bonds'] > 0:
+            _maturity(username, currency)
     with tab_risk:
         _risk(table, db_path, is_admin)
     with tab_cand:
@@ -103,7 +112,8 @@ def _settings_form(opt: dict, username: str) -> dict:
     return opt
 
 
-def _split(table: pd.DataFrame, username: str, db_path: str, currency: str) -> None:
+def _split(table: pd.DataFrame, username: str, db_path: str, currency: str) -> dict[str, float]:
+    """Target against depot; returns the target in force."""
     opt = _settings_form(al.settings(username), username)
     now = al.decision(table)
     want = al.target(opt, now['alert'])
@@ -115,11 +125,12 @@ def _split(table: pd.DataFrame, username: str, db_path: str, currency: str) -> N
         else:
             st.caption(t('al.verdict_on' if now['alert'] else 'al.verdict_off', n=now['warnings'],
                          total=now['readable'], day=now['day'].strftime('%d.%m.%Y'), at=al.ALERT_AT))
+    _profile_hint(opt, username)
 
     pos = _positions(username, db_path, currency)
     if pos.empty:
         st.info(t('al.no_positions'))
-        return
+        return want
     split = pos[pos['cls'] != al.OTHER]
     plan, due = al.plan(split, want, opt['band'])
     if due:
@@ -150,6 +161,53 @@ def _split(table: pd.DataFrame, username: str, db_path: str, currency: str) -> N
             t('al.col_ticker'): show['ticker'].to_numpy(), t('al.col_name'): show['name'].to_numpy(),
             t('al.col_value', cur=currency): show['value'].round(0).to_numpy()}),
             hide_index=True, width='stretch')
+    return want
+
+
+def _profile_hint(opt: dict, username: str) -> None:
+    """Warn when the split and the risk profile ask for different amounts of risk.
+
+    Compared with the weights the user entered: a shift by the barometer is temporary.
+    """
+    from tradinglib import bond_mix as bm, risk_profile as rp
+    name = rp.settings(username)['profile']
+    vol = bm.settings(username, name)
+    gap = mat.profile_gap(opt['stocks'], vol['target_vol'])
+    if not gap:
+        return
+    pct = _num(vol['target_vol'] * 100, 0 if abs(vol['target_vol'] * 100 % 1) < 1e-6 else 1)
+    source = (t('al.profile_source', name=t(f'risk.name_{name}'), vol=pct)
+              if abs(vol['target_vol'] - bm.target_for(name)) < 1e-9 else t('al.profile_source_own', vol=pct))
+    st.warning(t('al.profile_gap', source=source, expected=_num(gap['expected'], 0), stocks=_num(opt['stocks'], 0),
+                 effect=t('al.profile_fewer' if gap['expected'] > opt['stocks'] else 'al.profile_more'),
+                 nearest=t(f"risk.name_{gap['nearest']}")))
+
+
+def _maturity(username: str, currency: str) -> None:
+    """Which maturities the bond part should have, and what a rate change costs."""
+    from tradinglib import bond_mix as bm
+    st.subheader(t('al.mat_head'))
+    dur = mat.durations(currency)
+    horizon = bm.settings(username)['horizon']
+    lo, hi, split = mat.fitting(horizon, dur)
+    parts = ', '.join(f"{_num(w * 100, 0)} % {t(f'bm.mat.{m}')}" for m, w in split.items() if w > 0)
+    st.markdown(t('al.mat_fit', horizon=_num(horizon, 0), lo=_num(lo), hi=_num(hi), split=parts))
+    now, day = _yields(currency, dt.date.today().isoformat())
+    if not now:
+        st.caption(t('al.mat_no_yields' if currency in mat.REGION else 'al.mat_no_curve', cur=currency))
+        return
+    df = mat.table(now, dur)
+    st.dataframe(pd.DataFrame({
+        t('al.mat_col'): [t(f'bm.mat.{m}') for m in df.index],
+        t('al.mat_yield'): [f'{_num(v, 2)} %' for v in df['yield']],
+        t('al.mat_duration'): [_num(v) for v in df['duration']],
+        t('al.mat_up'): [f'{_num(v, 1, True)} %' for v in df['up']],
+        t('al.mat_down'): [f'{_num(v, 1, True)} %' for v in df['down']],
+    }), hide_index=True, width='stretch')
+    extra, used_up = mat.advantage(df)
+    st.markdown(t('al.mat_advantage', extra=_num(extra, 2), rise=_num(used_up, 2)) if extra > 0
+                else t('al.mat_no_advantage', less=_num(-extra, 2)))
+    st.caption(t(f'al.mat_note_{mat.REGION[currency]}', day=day.strftime('%d.%m.%Y')) + ' ' + t('al.mat_note'))
 
 
 def _split_chart(plan: pd.DataFrame, band: float) -> go.Figure:

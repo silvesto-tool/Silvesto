@@ -14,7 +14,7 @@ Financial Modeling Prep (FMP) oder EODHD mit eigenem API-Schlüssel oder eigene 
 Jeder Nutzer ist **selbst verantwortlich** für die Einhaltung der Nutzungsbedingungen dieser Anbieter, insbesondere der
 [FMP Terms of Service](https://site.financialmodelingprep.com/terms-of-service) und der
 [EODHD Terms & Conditions](https://eodhd.com/financial-apis/terms-conditions).
-Je nach Einstellung nutzt die App weitere Dienste (z. B. FRED, OECD, BIS, Eurostat, CFTC, Pushover), für die jeweils eigene Bedingungen gelten.
+Je nach Einstellung nutzt die App weitere Dienste (z. B. FRED, EZB, OECD, BIS, Eurostat, CFTC, Pushover), für die jeweils eigene Bedingungen gelten.
 **Vollständige Linkliste: [THIRD_PARTY_TERMS.md](THIRD_PARTY_TERMS.md)** – in der App unter Hilfe (❓) → ⚖️ Rechtliches.
 
 **EN** — This app is a personal tool for information and analysis and does
@@ -27,7 +27,7 @@ Financial Modeling Prep (FMP) or EODHD with your own API key, or your own CSV fi
 Each user is **solely responsible** for complying with the terms of those providers, in particular the
 [FMP Terms of Service](https://site.financialmodelingprep.com/terms-of-service) and the
 [EODHD Terms & Conditions](https://eodhd.com/financial-apis/terms-conditions).
-Depending on your settings the app uses further services (e.g. FRED, OECD, BIS, Eurostat, CFTC, Pushover), each with its own terms.
+Depending on your settings the app uses further services (e.g. FRED, ECB, OECD, BIS, Eurostat, CFTC, Pushover), each with its own terms.
 **Full list of links: [THIRD_PARTY_TERMS.md](THIRD_PARTY_TERMS.md)** – in the app under Help (❓) → ⚖️ Legal.
 
 > **Lizenz / Licence:** [GNU AGPL v3.0](../LICENSE), ohne jede Gewährleistung / without any warranty.

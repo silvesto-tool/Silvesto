@@ -37,8 +37,8 @@ def test_builder_selection_follows_the_extension(tmp_path, monkeypatch, availabl
         assert (i18n.t(key) in labels) is available, key
     # The stop-loss stays: the Pine strategy export reads it without the extension too.
     assert i18n.t('cfg.stop_loss_pct') in [n.label for n in at.number_input]
-    # The width setting stays: SQL editor and file explorer use it as well.
-    assert i18n.t('cfg.sf_sidebar_width') in [s.label for s in at.slider]
+    # The width setting is general: SQL editor and file explorer use it as well.
+    assert i18n.t('cfg.sf_sidebar_width') in [s.label for s in at.tabs[0].slider]
     # A hidden selection must not overwrite the stored choice.
     conf = system_config.SystemConfig(username='tester', bare_mode=True)
     assert conf.get_value('sf_builder') == 'classic'

@@ -9,10 +9,18 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from tradinglib import asset_allocation as al, asset_allocation_candidates as ac
+from tradinglib import asset_allocation as al, asset_allocation_candidates as ac, bond_maturity as mat
 
 ROOT = Path(__file__).resolve().parent.parent
 DAY = pd.Timestamp('2026-06-17')
+
+
+@pytest.fixture(autouse=True)
+def offline(monkeypatch):
+    """The page loads yields by itself; no test may ask the network for them."""
+    def refuse(*a, **k):
+        raise ConnectionError('offline')
+    monkeypatch.setattr(mat.requests, 'get', refuse)
 
 
 def _series(loans=0.0, spread=2.0, nfci=-0.5, trend=1.0):
@@ -292,7 +300,7 @@ def _app(db, positions, admin=True):
     code = ('import pandas as pd\n'
             'import tradinglib.asset_allocation_page as p\n'
             f'p.al.positions = lambda *a: pd.DataFrame({positions!r}, columns=["ticker", "name", "value", "cls"])\n'
-            'p._positions.clear(); p._table.clear(); p._rated.clear(); p._funds.clear()\n'
+            'p._positions.clear(); p._table.clear(); p._rated.clear(); p._funds.clear(); p._yields.clear()\n'
             f'p.render("alex", {str(db)!r}, "EUR", is_admin={admin})\n')
     return AppTest.from_string(code, default_timeout=60).run()
 
@@ -352,6 +360,42 @@ def test_page_without_any_data(tmp_path, monkeypatch):
     assert not at.exception and len(at.info) == 2        # no positions, never measured
 
 
+def _store_yields(day=None):
+    from contextlib import closing
+    day = (day or dt.date.today()).isoformat()
+    with closing(al.credit._connect()) as con:
+        con.executemany('INSERT INTO credit_daily VALUES (?,?,?)', [
+            (f'YIELD_EUR_{y}Y', day, v) for y, v in ((2, 2.0), (7, 2.2), (10, 2.4), (20, 3.0), (30, 3.2))])
+        con.commit()
+
+
+def test_page_shows_maturities_and_the_contradiction(db, monkeypatch):
+    from tradinglib import bond_mix as bm, risk_profile as rp
+    from tradinglib.i18n import t
+    monkeypatch.setattr(al, 'positions', al.positions)
+    _store_yields()
+    pos = [('T0', 'Muster A AG', 500.0, 'stocks'), ('GOV.DE', 'Muster Euro Government Bond', 400.0, 'bonds'),
+           ('GOLD', 'Muster Gold', 100.0, 'commodities')]
+    at = _app(db, pos)
+    assert not at.exception and not at.warning            # balanced and 50 % stocks go together
+    shown = next(d.value for d in at.dataframe if t('al.mat_yield') in d.value.columns)
+    assert shown[t('al.mat_col')].tolist() == [t(f'bm.mat.{m}') for m in bm.MATURITIES]
+    rp.save_settings('alex', {'profile': 'offensive'})
+    bm.save_settings('alex', {'horizon': 5, 'target_from_profile': True})
+    at = _app(db, pos)
+    assert not at.exception and len(at.warning) == 1
+    assert t('risk.name_offensive') in at.warning[0].value and t('risk.name_balanced') in at.warning[0].value
+    assert any('100 %' in m.value and t('bm.mat.short') in m.value for m in at.markdown)
+    assert not any(re.search(r'[{}]|al\.mat', m.value) for m in list(at.markdown) + list(at.caption))
+
+
+def test_page_without_bonds_names_no_maturity(db, monkeypatch):
+    from tradinglib.i18n import t
+    monkeypatch.setattr(al, 'positions', al.positions)
+    al.save_settings('alex', {'stocks': 80, 'bonds': 0, 'commodities': 20})
+    assert t('al.mat_head') not in [s.value for s in _app(db, []).subheader]
+
+
 def test_texts_and_wiring():
     src = (ROOT / 'tradinglib' / 'asset_allocation_page.py').read_text(encoding='utf-8')
     keys = set(re.findall(r"""['"](al\.[a-z0-9_]+)['"]""", src))
@@ -362,6 +406,7 @@ def test_texts_and_wiring():
     keys |= {f'al.kind_{k}' for v in ac.SAFE_KINDS.values() for k in v}
     keys |= {f'al.why_{w}' for w in ('size', 'implausible', 'yield', 'payout', 'flags', 'incomplete', 'weak_part')}
     keys |= {f'al.cut_{k}' for k in ('sector', 'length', 'double')}
+    keys |= {f'al.mat_note_{r}' for r in mat.REGION.values()}
     for lang in ('de', 'en'):
         d = json.loads((ROOT / 'locales' / f'{lang}.json').read_text(encoding='utf-8'))
         assert not keys - set(d), (lang, keys - set(d))

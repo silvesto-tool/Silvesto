@@ -45,6 +45,8 @@
 | **OECD** | Makrodaten / macro data | [OECD Terms and Conditions](https://www.oecd.org/en/about/terms-conditions.html) |
 | **BIS** (Bank for International Settlements) | Makrodaten / macro data | [BIS Terms and Conditions](https://www.bis.org/about/terms-conditions) |
 | **Eurostat / Europäische Kommission** | Makrodaten / macro data | [Eurostat Copyright Notice](https://ec.europa.eu/eurostat/help/copyright-notice) |
+| **EZB / ECB** | Renditen von Staatsanleihen / government bond yields | [ECB Disclaimer & Copyright](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html) |
+| **U.S. Department of the Treasury** | Renditen von Staatsanleihen / government bond yields | [Site Policies and Notices](https://home.treasury.gov/subfooter/site-policies-and-notices) |
 | **CFTC** (Commitments of Traders) | COT-Daten / COT data | [CFTC Web Policy](https://www.cftc.gov/WebPolicy/index.htm) |
 
 ## 3. Broker und Benachrichtigungen / Brokers and notifications

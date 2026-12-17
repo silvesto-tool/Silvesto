@@ -409,6 +409,18 @@ class SystemConfig(tools.Db_tools):
             self.set_value('loading_overlay', st.selectbox(
                 i18n.t("cfg.loading_overlay"), b_select, idx_loading_overlay,
                 help=i18n.t("cfg.loading_overlay_help")))
+            # Width of the left menu (percent of the page): Strategy Finder,
+            # SQL editor and file explorer (admin page).
+            from tradinglib import submenu as _submenu
+            try:
+                _sfw = int(float(self.get_value('sf_sidebar_width', 20)))
+            except (TypeError, ValueError):
+                _sfw = 20
+            self.set_value('sf_sidebar_width', st.slider(
+                i18n.t("cfg.sf_sidebar_width"), min_value=_submenu.MIN_WIDTH_PCT,
+                max_value=_submenu.MAX_WIDTH_PCT,
+                value=min(max(_sfw, _submenu.MIN_WIDTH_PCT), _submenu.MAX_WIDTH_PCT),
+                step=1, format='%d %%', help=i18n.t("cfg.sf_sidebar_width_help")))
             self.set_value('tz_info', st.text_input(i18n.t("cfg.timezone"), self.get_value('tz_info', "Europe/Berlin")))
             self.set_value('monitored_assets', st.text_input(i18n.t("cfg.monitored_assets"), self.get_value('monitored_assets', "")))
 
@@ -472,18 +484,6 @@ class SystemConfig(tools.Db_tools):
                     index=_sfb_opts.index(_sfb_cur) if _sfb_cur in _sfb_opts else 0,
                     format_func=lambda v: i18n.t(f"cfg.sf_builder_{v}"),
                     help=i18n.t("cfg.sf_builder_help")))
-            # Width of the left menu (percent of the page): Strategy Finder,
-            # SQL editor and file explorer (admin page).
-            from tradinglib import submenu as _submenu
-            try:
-                _sfw = int(float(self.get_value('sf_sidebar_width', 20)))
-            except (TypeError, ValueError):
-                _sfw = 20
-            self.set_value('sf_sidebar_width', st.slider(
-                i18n.t("cfg.sf_sidebar_width"), min_value=_submenu.MIN_WIDTH_PCT,
-                max_value=_submenu.MAX_WIDTH_PCT,
-                value=min(max(_sfw, _submenu.MIN_WIDTH_PCT), _submenu.MAX_WIDTH_PCT),
-                step=1, format='%d %%', help=i18n.t("cfg.sf_sidebar_width_help")))
             # Only read by the Strategy Finder and Multi Strategies.
             if _ext.STRATEGY_ENGINE_AVAILABLE:
                 self.set_value('require_isin', st.selectbox(i18n.t("cfg.require_isin"), b_select, idx_require_isin))
