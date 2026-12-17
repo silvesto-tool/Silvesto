@@ -1,4 +1,5 @@
 import logging
+import os
 from typing import Optional
 from logging.handlers import RotatingFileHandler
 
@@ -34,7 +35,12 @@ def configure_logging(to_console: bool = True, level: str = 'INFO', logfile: Opt
         # Default rotation parameters
         max_bytes = 10 * 1024 * 1024  # 10 MB
         backup_count = 5
-        has_file = any(isinstance(h, logging.FileHandler) and getattr(h, 'baseFilename', None) == logfile for h in root_logger.handlers)
+        # baseFilename is absolute; comparing it with a relative name never matched, so
+        # every call added one more handler and each line was written that many times.
+        target = os.path.normcase(os.path.abspath(logfile))
+        has_file = any(isinstance(h, logging.FileHandler)
+                       and os.path.normcase(h.baseFilename) == target
+                       for h in root_logger.handlers)
         if not has_file:
             try:
                 fh = RotatingFileHandler(logfile, maxBytes=max_bytes, backupCount=backup_count)

@@ -1621,7 +1621,7 @@
   "mv.freetext_label": "Freitext (optional):",
   "mv.freetext_placeholder": "Eigene Fragen oder Anweisungen an die KI …",
   "mv.prov.claude": "Claude  (Sonnet 5 · beste Qualität · kostenpflichtig)",
-  "mv.prov.groq": "Groq  (llama-4-scout · kostenlos · schnell)",
+  "mv.prov.groq": "Groq  (gpt-oss-120b · kostenlos · schnell)",
   "mv.prov.github": "GitHub Models  (gpt-4o-mini · kostenlos · GPT-Qualität)",
   "mv.prov.gemini": "Gemini  (flash-lite · kostenlos)",
   "mv.prov.ollama": "Ollama  (lokal)",
