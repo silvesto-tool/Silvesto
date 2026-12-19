@@ -78,9 +78,9 @@ class NewsSentiment:
         """Headlines of the ticker from the data providers as a list of article dicts."""
         return _cached_fetch_news(self.ticker)
 
-    def fetch_article_text(self, url):
-        """Article body text for the scoring; None means: score the title."""
-        return None
+    def fetch_article_texts(self, urls) -> dict:
+        """Article body texts for the scoring by URL; without a text the title is scored."""
+        return {}
 
     def analyze_sentiment(self, articles, single=False):
         """Score sentiment with VADER; single=True returns a score dict for one text string."""
@@ -90,8 +90,9 @@ class NewsSentiment:
                 return {'neg': 0.0, 'neu': 1.0, 'pos': 0.0, 'compound': 0.0}
             return articles
         if not single:
+            texts = self.fetch_article_texts([a['link'] for a in articles])
             for article in articles:
-                text = self.fetch_article_text(article['link'])
+                text = texts.get(article['link'])
                 content = text if text else article['title']
                 sentiment = self.sia.polarity_scores(content)
                 article.update(sentiment)

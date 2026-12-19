@@ -1,6 +1,12 @@
+import time
+_RUN_STARTED = time.perf_counter()  # opening of this script run, see tradinglib/app_theme.py
 import os
 import re
 import streamlit as st
+from tradinglib import app_theme
+# Before the slow imports, so a restarted server does not show the dark default
+# first. A tick request has no page to redraw and must not be interrupted.
+app_theme.restore_last(_RUN_STARTED, rerun=st.query_params.get('stream') != 'api')
 import datetime as dt
 import yaml
 from yaml.loader import SafeLoader
@@ -53,33 +59,6 @@ from tradinglib.i18n import t
 # Enable debug logging to the console so module debug statements (e.g. tiny_chart)
 # are visible when running Streamlit. Adjust level if too verbose.
 lgc.enable_logging(to_console=False, level='DEBUG')
-
-
-# Theme palettes for the ☀️/🌙 sidebar toggle. Applied at runtime via
-# streamlit config.set_option — no server restart, no config.toml rewrite.
-_THEMES = {
-    'dark': {
-        'theme.base': 'dark',
-        'theme.primaryColor': '#60a5fa',
-        'theme.backgroundColor': '#0f172a',
-        'theme.secondaryBackgroundColor': '#1e293b',
-        'theme.textColor': '#e2e8f0',
-    },
-    'light': {
-        'theme.base': 'light',
-        'theme.primaryColor': '#3b82f6',
-        'theme.backgroundColor': '#ffffff',
-        'theme.secondaryBackgroundColor': '#eaf2fd',
-        'theme.textColor': '#1e293b',
-    },
-}
-
-
-def _apply_theme(mode: str) -> None:
-    """Set the Streamlit theme options at runtime; takes effect on the next rerun."""
-    from streamlit import config as _st_config
-    for key, value in _THEMES.get(mode, _THEMES['dark']).items():
-        _st_config.set_option(key, value)
 
 
 # Entry-page routing: maps the user-facing 'start_page' config value (config.db)
@@ -918,8 +897,9 @@ class TradingApp:
         """
         _theme_mode = self.sys_config.get_value('theme_mode', 'dark')
         _is_dark = _theme_mode != 'light'
-        # Re-apply on every run so the saved preference survives server restarts
-        _apply_theme(_theme_mode if _theme_mode in ('dark', 'light') else 'dark')
+        # On every run: the theme is global to the server and another user may have
+        # changed it. The first run of a session starts over if it shows the wrong one.
+        app_theme.sync_session(_theme_mode, _RUN_STARTED)
 
         _show_hdr = str(self.sys_config.get_value('show_view_header', False)).lower() in ('true', '1', 'yes', 'on')
         _logo_mode, _, _ = bp.logo_settings(self.sys_config)
@@ -940,7 +920,8 @@ class TradingApp:
                          key='_nav_theme', help=_theme_help, type='tertiary'):
                 _new_mode = 'light' if _is_dark else 'dark'
                 self.sys_config.set_value('theme_mode', _new_mode)
-                _apply_theme(_new_mode)
+                app_theme.apply(_new_mode)
+                app_theme.remember(_new_mode)
                 st.rerun()
             if st.button(":material/settings:", key='_nav_settings', help=t('nav.settings'), type='tertiary'):
                 self.sys_config.render()
