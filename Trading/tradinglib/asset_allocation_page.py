@@ -320,6 +320,9 @@ def _candidates(username: str, db_path: str, currency: str) -> None:
         return
     with st.form('al_cand_form'):
         new = {'indices': st.multiselect(t('al.indices'), options, [i for i in opt['indices'] if i in options])}
+        new['balanced'] = st.radio(t('al.balance'), ac.BALANCED, ac.BALANCED.index(opt['balanced']), horizontal=True,
+                                   format_func=lambda n: t('al.balance_on', n=n) if n else t('al.balance_off'),
+                                   help=t('al.balance_help'))
         keys = ('min_cap', 'min_yield', 'max_payout', 'per_sector', 'count', 'min_home')
         for c, key in zip(st.columns(len(keys)), keys):
             lo, hi = ac.LIMITS[key]
@@ -363,9 +366,15 @@ def _cut_text(cut: dict, listed: int, opt: dict, currency: str) -> str:
     missing = cut['sector'] + cut['length'] + cut['double']
     out = [t('al.cut_passed', n=listed + missing, listed=listed)]
     if missing:
-        bits = [t(f'al.cut_{k}', n=cut[k], max=opt['per_sector'], count=opt['count'])
+        bits = [t(f'al.cut_{k}', n=cut[k], max=opt['balanced'] or opt['per_sector'], count=opt['count'])
                 for k in ('sector', 'length', 'double') if cut[k]]
         out.append(t('al.cut_missing', n=missing) + ' ' + '; '.join(bits) + '.')
+    if opt['balanced']:
+        out.append(t('al.cut_abroad', n=cut['abroad'], listed=listed, cur=cut['main']))
+        if cut['short']:
+            out.append(t('al.cut_short', max=opt['balanced'],
+                         sectors=', '.join(f'{s} ({n})' for s, n in cut['short'].items())))
+        return ' '.join(out)
     out.append(t('al.cut_home', n=cut['home'], listed=listed, cur=currency))
     if cut['home'] < cut['wanted']:
         out.append(t('al.cut_home_short', n=cut['wanted'], cur=currency))

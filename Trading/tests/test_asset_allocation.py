@@ -184,6 +184,52 @@ def test_best_stock_first_and_weak_parts_out():
     assert why['weak_part'] >= 3 and 'T11' not in ok.index
 
 
+def _balanced(size=2, **columns):
+    df = ac.rate(_stocks())
+    df[list(ac.PARTS)] = 50.0
+    df['score'] = np.arange(90.0, 78.0, -1)
+    df['currency'], df['industry'] = 'USD', [f'I{k}' for k in range(12)]
+    df['sector'] = ['A'] * 6 + ['B'] * 6
+    for c, v in columns.items():
+        df[c] = v
+    return ac.pick_stocks(df, {**ac.DEFAULTS, 'min_home': 100, 'count': 5, 'per_sector': 1, 'balanced': size})
+
+
+def test_balanced_list_has_the_same_number_per_sector():
+    ok, _, cut = _balanced()
+    assert list(ok.index) == ['T0', 'T1', 'T6', 'T7']           # the other limits do not count
+    assert cut['sector'] == 8 and not cut['short'] and (cut['main'], cut['abroad']) == ('USD', 0)
+    ok, _, cut = _balanced(currency=['USD'] * 4 + ['GBp', 'EUR'] + ['USD'] * 6)
+    assert list(ok.index) == ['T0', 'T4', 'T6', 'T7'] and cut['abroad'] == 1
+    assert len(_balanced(3)[0]) == 6
+
+
+def test_balanced_list_repeats_an_industry_only_when_it_must():
+    assert list(_balanced(industry=['X', 'X', 'Y'] + ['X'] * 9)[0].index) == ['T0', 'T2', 'T6', 'T7']
+    assert list(_balanced(industry='')[0].index) == ['T0', 'T1', 'T6', 'T7']
+
+
+def test_balanced_list_names_short_sectors_and_counts_a_company_once():
+    names = [f'Muster {x}' for x in 'ABCDEF'] + ['Muster A', 'Muster G'] + [f'Muster {x}' for x in 'HIJK']
+    ok, why, cut = _balanced(name=names, sector=['A'] * 6 + ['B', 'B'] + ['C'] * 4, market_cap=[20] * 8 + [1] * 4)
+    assert list(ok.index) == ['T0', 'T1', 'T7'] and cut['short'] == {'B': 1, 'C': 0}
+    assert cut['double'] == 1 and why['size'] == 4
+
+
+def test_debt_is_no_reason_for_utilities_in_a_balanced_list():
+    df = ac.rate(_stocks())
+    df['flags'] = 'leverage'
+    df.loc['T1', 'flags'] = 'leverage,losses'
+    df.loc['T0', 'sector'] = df.loc['T1', 'sector'] = 'Utilities'
+    opt = {**ac.DEFAULTS, 'balanced': 2}
+    assert ac.reasons(df, opt)[['T0', 'T1', 'T2']].tolist() == ['', 'flags', 'flags']
+    assert ac.reasons(df, ac.DEFAULTS)['T0'] == 'flags'
+
+
+def test_balanced_setting():
+    assert [ac.clean({'balanced': v})['balanced'] for v in (0, 2, 3, 1, 'x', None, [2])] == [0, 2, 3, 0, 0, 0, 0]
+
+
 @pytest.mark.parametrize('column, value, reason', [
     ('market_cap', 1.0, 'size'), ('market_cap', np.nan, 'size'), ('dividendYield', 25.0, 'implausible'),
     ('dividendYield', 1.0, 'yield'), ('dividendYield', np.nan, 'yield'), ('payoutRatio', 1.4, 'payout'),
@@ -371,6 +417,19 @@ def test_page_candidates(db):
     line = next(c.value for c in at.caption if 'EUR' in c.value and '3' in c.value)
     assert not re.search(r'[{}]|al\.cut', line)          # list, reasons and share in one line
     assert at.dataframe[1].value['name'].tolist() == ['Muster Euro Government Bond UCITS ETF']
+
+
+def test_page_balanced_switch(db):
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_string(
+        'import tradinglib.asset_allocation_page as p\n'
+        'p._rated.clear(); p._funds.clear(); p._positions.clear()\n'
+        f'p._candidates("alex", {str(db)!r}, "EUR")\n', default_timeout=60).run()
+    assert at.radio[0].value == 0 and len(at.dataframe[0].value) == 3
+    at.radio[0].set_value(2)
+    _click(at, 'al.apply')
+    assert not at.exception and ac.settings('alex')['balanced'] == 2
+    assert len(at.dataframe[0].value) == 2 and not any('al.' in c.value for c in at.caption)
 
 
 def test_page_without_any_data(tmp_path, monkeypatch):

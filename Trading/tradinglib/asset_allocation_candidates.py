@@ -16,6 +16,11 @@ The list is cut twice: ``per_sector`` and ``count``. ``min_home`` reserves a sha
 stocks quoted in the user's own currency, because a worldwide ranking is dominated by the
 many US members. The score itself is not touched by it.
 
+``balanced`` (2 or 3) replaces these three limits by the same number of stocks from every
+sector. Measured 2016-2026 with random baskets spread evenly over eleven sectors: 22 stocks
+moved by 15.5 % a year, 33 by 15.1 %, 50 by 14.9 %; below two per sector everything hangs on
+one company, above three the gain is small and some sectors run out of candidates.
+
 ``price_state`` adds how far the price has run or fallen. It warns and never filters: a stock
 that has doubled or dropped by 40 % lost another 30 % within a year 1.5 to 2 times as often as
 the average one, but did not earn less on average (measured 2015-2025, today's members only).
@@ -44,13 +49,15 @@ logger = logging.getLogger(__name__)
 CONFIG_KEY = 'asset_allocation_candidates'
 DEFAULT_INDICES = ('^GDAXI', '^MDAXI', '^STOXX50E', '^FCHI', '^SSMI', '^FTSE', '^SPX')
 DEFAULTS = {'indices': list(DEFAULT_INDICES), 'min_cap': 5.0, 'min_yield': 2.0,
-            'max_payout': 80.0, 'per_sector': 3, 'count': 20, 'min_home': 50}
+            'max_payout': 80.0, 'per_sector': 3, 'count': 20, 'min_home': 50, 'balanced': 0}
 LIMITS = {'min_cap': (0, 500), 'min_yield': (0, 10), 'max_payout': (20, 150),
           'per_sector': (1, 20), 'count': (5, 60), 'min_home': (0, 100)}
+BALANCED = (0, 2, 3)             # stocks per sector; 0 = list by points
 PARTS = ('valuation', 'profit', 'dividend')
 MIN_PART = 33.0                  # none of the three parts below this
 MAX_YIELD = 12.0                 # above: special payment, collapsed price or wrong figure
 REAL_ESTATE = 'Real Estate'      # pays out of cash flow; profit after depreciation says little
+INDEBTED = ('Utilities', REAL_ESTATE)   # high debt is normal there and says nothing about one company
 BAD_FLAGS = ('leverage', 'interest', 'cash_burn', 'losses')
 TURNOVER_BARS = 60
 HOT = 100.0                      # percent in 12 months: 'run hot'
@@ -97,6 +104,8 @@ def clean(values: dict | None) -> dict:
         except (KeyError, TypeError, ValueError):
             continue
         out[key] = int(v) if isinstance(DEFAULTS[key], int) else v
+    if values.get('balanced') in BALANCED:
+        out['balanced'] = int(values['balanced'])
     return out
 
 
@@ -167,10 +176,16 @@ def rate(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def reasons(df: pd.DataFrame, opt: dict) -> pd.Series:
-    """Why a rated stock is not listed ('' = candidate); the first reason counts."""
+    """Why a rated stock is not listed ('' = candidate); the first reason counts.
+
+    A balanced list ignores the debt flag in the sectors ``INDEBTED``: with it hardly any
+    utility or property company would be left.
+    """
     dy, payout = df['dividendYield'], df['payoutRatio'] * 100
     estate = df['sector'] == REAL_ESTATE
     flags = df['flags'].fillna('')
+    if opt.get('balanced'):
+        flags = flags.mask(df['sector'].isin(INDEBTED), flags.str.replace('leverage', ''))
     checks = [
         ('size', ~(df['market_cap'] >= opt['min_cap'])),
         ('implausible', dy > MAX_YIELD),
@@ -209,9 +224,13 @@ def pick_stocks(rated: pd.DataFrame, opt: dict, currency: str = 'EUR') -> tuple[
     every filter and are still not listed: ``sector`` (its places are taken), ``length``
     (list full) and ``double`` (another listing of the same company is in), plus ``home``
     (listed stocks in *currency*) and ``wanted`` (how many ``min_home`` asks for).
+
+    With ``balanced`` the list is made by :func:`_pick_balanced` and ordered by sector.
     """
     if rated.empty:
         return rated, pd.Series(dtype=int), {}
+    if opt.get('balanced'):
+        return _pick_balanced(rated, opt)
     why = reasons(rated, opt)
     ok = rated[why == ''].sort_values('score', ascending=False)
     home, company = is_home(ok['currency'], currency), ok['name'].map(_company)
@@ -231,10 +250,50 @@ def pick_stocks(rated: pd.DataFrame, opt: dict, currency: str = 'EUR') -> tuple[
     for tk in ok.index.difference(taken):
         full = places.get(ok.at[tk, 'sector'], 0) >= opt['per_sector']
         cut['double' if company[tk] in names else 'sector' if full else 'length'] += 1
+    return _listed(ok, taken), why[why != ''].value_counts(), cut
+
+
+def _listed(ok: pd.DataFrame, taken: list) -> pd.DataFrame:
     ok = ok[ok.index.isin(taken)].copy()
     # a yield far above its own average usually means that the price has dropped
     ok['yield_jump'] = ok['dividendYield'] > 1.5 * ok['fiveYearAvgDividendYield']
-    return ok, why[why != ''].value_counts(), cut
+    return ok
+
+
+def _pick_balanced(rated: pd.DataFrame, opt: dict) -> tuple[pd.DataFrame, pd.Series, dict]:
+    """The same number of stocks from every sector, as far as there are candidates.
+
+    Within a sector the first place goes to the best stock outside the most frequent trading
+    currency, the others to the best that are left. Each stock comes from another industry;
+    an industry repeats only when the sector offers nothing else. ``short`` in the third value
+    names the sectors with too few stocks, ``abroad`` counts those outside the ``main`` currency.
+    """
+    from tradinglib.utils import DataUtils
+    size = opt['balanced']
+    why = reasons(rated, opt)
+    passed = rated[(why == '') & rated['sector'].fillna('').ne('')].sort_values('score', ascending=False)
+    ok = passed[~passed['name'].map(_company).duplicated()]
+    major = rated['currency'].map(lambda c: DataUtils.normalize_currency(c)[0])
+    main = major.mode().iloc[0]
+    taken, short = [], {}
+    for sector in sorted(x for x in rated['sector'].dropna().unique() if x):
+        group, got, used = ok[ok['sector'] == sector], [], set()
+        abroad = group.index[major[group.index] != main]
+        for tickers, limit, repeat in ((abroad, 1, False), (group.index, size, False), (group.index, size, True)):
+            for tk in tickers:
+                if len(got) >= limit:
+                    break
+                industry = group.at[tk, 'industry'] or tk       # unknown: an industry of its own
+                if tk not in got and (repeat or industry not in used):
+                    got.append(tk)
+                    used.add(industry)
+        taken += got
+        if len(got) < size:
+            short[sector] = len(got)
+    cut = {'sector': len(ok) - len(taken), 'length': 0, 'double': len(passed) - len(ok), 'short': short,
+           'abroad': int((major[taken] != main).sum()), 'main': main}
+    out = _listed(ok, taken).sort_values(['sector', 'score'], ascending=[True, False])
+    return out, why[why != ''].value_counts(), cut
 
 
 def _state(ticker: str, db_path: str) -> dict:
