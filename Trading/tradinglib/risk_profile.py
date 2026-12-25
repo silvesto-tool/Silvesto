@@ -162,7 +162,13 @@ DEFAULTS = {
     'profile': DEFAULT_PROFILE,
     'custom': {},          # {field: value} overrides on top of the preset
     'sizing': False,       # size positions by the profile's target volatility
+    'weighting': 'equal',  # portfolio rule of the stock part, see WEIGHTINGS
 }
+
+# How the stock part of the asset allocation is weighted (stock_styles.weigh):
+# equally, by share of all dividends (evolutionary portfolio theory) or by inverse
+# volatility. Read by the candidates of the allocation page; nothing else uses it.
+WEIGHTINGS = ('equal', 'evo', 'invvol')
 
 # The stored ``vola`` column is the standard deviation of daily returns in
 # PERCENT over this many bars (asset_perf2: ``daily_returns.std() * sqrt(21)``).
@@ -188,7 +194,7 @@ def _config(username: str):
 
 def settings(username: str) -> dict:
     """The user's stored choice, filled up with the defaults."""
-    out = {'profile': DEFAULTS['profile'], 'custom': {}}
+    out = {'profile': DEFAULTS['profile'], 'custom': {}, 'weighting': DEFAULTS['weighting']}
     try:
         stored = _config(username).get_value(CONFIG_KEY, None)
     except Exception:
@@ -202,17 +208,26 @@ def settings(username: str) -> dict:
         if isinstance(custom, dict):
             out['custom'] = {k: v for k, v in custom.items() if k in EDITABLE_FIELDS}
         out['sizing'] = bool(stored.get('sizing', False))
+        if stored.get('weighting') in WEIGHTINGS:
+            out['weighting'] = stored['weighting']
     return out
 
 
 def save_settings(username: str, values: dict) -> None:
-    """Persist the chosen preset and any overrides for this user."""
+    """Persist the chosen preset and any overrides for this user.
+
+    ``weighting`` is kept as stored when *values* leaves it out (the profile form
+    does not carry it)."""
     name = values.get('profile')
+    weighting = values.get('weighting')
+    if weighting not in WEIGHTINGS:
+        weighting = settings(username).get('weighting', DEFAULTS['weighting'])
     payload = {
         'profile': name if name in PROFILES else DEFAULT_PROFILE,
         'custom': {k: v for k, v in (values.get('custom') or {}).items()
                    if k in EDITABLE_FIELDS},
         'sizing': bool(values.get('sizing', False)),
+        'weighting': weighting,
     }
     try:
         _config(username).set_value(CONFIG_KEY, payload)

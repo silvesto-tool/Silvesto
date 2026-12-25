@@ -16,10 +16,22 @@ The list is cut twice: ``per_sector`` and ``count``. ``min_home`` reserves a sha
 stocks quoted in the user's own currency, because a worldwide ranking is dominated by the
 many US members. The score itself is not touched by it.
 
+``region_mix`` with ``regions`` (:mod:`currency_mix`) puts a share on USD, EUR and the rest of
+the world instead: the places of the list and the weights follow these shares, ``min_home``
+is then not used.
+
+``keep_depot`` keeps the stocks of the depot: they take their places in the list (sector, region,
+company) and the rule only fills the places left; nothing is sold (see ``stock_styles.buy_plan``).
+
 ``balanced`` (2 or 3) replaces these three limits by the same number of stocks from every
 sector. Measured 2016-2026 with random baskets spread evenly over eleven sectors: 22 stocks
 moved by 15.5 % a year, 33 by 15.1 %, 50 by 14.9 %; below two per sector everything hangs on
 one company, above three the gain is small and some sectors run out of candidates.
+
+``style`` picks the rule of the stock list: ``quality`` is the ranking above, the others come
+from :mod:`stock_styles` (cash flow, momentum, trend, ...) and need prices only, so they can be
+replayed. ``amount`` splits a sum over the three parts and the listed stocks; ``profile_cut``
+leaves out stocks whose ATR is above the limit of the user's risk profile.
 
 ``price_state`` adds how far the price has run or fallen. It warns and never filters: a stock
 that has doubled or dropped by 40 % lost another 30 % within a year 1.5 to 2 times as often as
@@ -49,9 +61,12 @@ logger = logging.getLogger(__name__)
 CONFIG_KEY = 'asset_allocation_candidates'
 DEFAULT_INDICES = ('^GDAXI', '^MDAXI', '^STOXX50E', '^FCHI', '^SSMI', '^FTSE', '^SPX')
 DEFAULTS = {'indices': list(DEFAULT_INDICES), 'min_cap': 5.0, 'min_yield': 2.0,
-            'max_payout': 80.0, 'per_sector': 3, 'count': 20, 'min_home': 50, 'balanced': 0}
+            'max_payout': 80.0, 'per_sector': 3, 'count': 20, 'min_home': 50, 'balanced': 0,
+            'style': 'quality', 'amount': 0.0, 'profile_cut': True,
+            'region_mix': False, 'regions': None, 'keep_depot': False}
 LIMITS = {'min_cap': (0, 500), 'min_yield': (0, 10), 'max_payout': (20, 150),
           'per_sector': (1, 20), 'count': (5, 60), 'min_home': (0, 100)}
+AMOUNT_MAX = 100_000_000
 BALANCED = (0, 2, 3)             # stocks per sector; 0 = list by points
 PARTS = ('valuation', 'profit', 'dividend')
 MIN_PART = 33.0                  # none of the three parts below this
@@ -106,6 +121,43 @@ def clean(values: dict | None) -> dict:
         out[key] = int(v) if isinstance(DEFAULTS[key], int) else v
     if values.get('balanced') in BALANCED:
         out['balanced'] = int(values['balanced'])
+    from tradinglib.stock_styles import STYLES
+    if values.get('style') in STYLES:
+        out['style'] = values['style']
+    try:
+        out['amount'] = min(max(float(values['amount']), 0.0), float(AMOUNT_MAX))
+    except (KeyError, TypeError, ValueError):
+        pass
+    if 'profile_cut' in values:
+        out['profile_cut'] = bool(values['profile_cut'])
+    import tradinglib.currency_mix as cm
+    out['regions'] = cm.clean(values.get('regions')) or dict(cm.DEFAULT_SHARES)
+    out['region_mix'] = bool(values.get('region_mix', False))
+    out['keep_depot'] = bool(values.get('keep_depot', False))
+    return out
+
+
+def shares(opt: dict) -> dict | None:
+    """The currency shares of *opt* when the split is switched on, else None."""
+    return opt['regions'] if opt.get('region_mix') and opt.get('regions') else None
+
+
+def idle_fields(opt: dict) -> dict:
+    """Settings that do nothing with *opt*, mapped to the reason (``style``, ``balanced``,
+    ``regions``). Dividend and payout limits only filter the quality list; length, sector
+    limit and home share only shape the list by points; the home share also gives way to
+    the currency split."""
+    out = {}
+    if opt.get('style', 'quality') != 'quality':
+        for key in ('min_yield', 'max_payout', 'per_sector', 'count', 'min_home'):
+            out[key] = 'style'
+        return out
+    if opt.get('balanced'):
+        for key in ('per_sector', 'count', 'min_home'):
+            out[key] = 'balanced'
+        return out
+    if shares(opt):
+        out['min_home'] = 'regions'
     return out
 
 
@@ -216,7 +268,32 @@ def is_home(currencies: pd.Series, currency: str) -> pd.Series:
     return currencies.map(lambda c: DataUtils.normalize_currency(c)[0] == currency).astype(bool)
 
 
-def pick_stocks(rated: pd.DataFrame, opt: dict, currency: str = 'EUR') -> tuple[pd.DataFrame, pd.Series, dict]:
+def held_meta(tickers, db_path: str = 'database') -> pd.DataFrame:
+    """``name``, ``sector``, ``industry``, ``currency`` of held stocks from the master data
+    (index = ticker, every ticker of *tickers*; unknown fields empty)."""
+    tickers = list(dict.fromkeys(tickers))
+    df = sc._chunked('asset_info.db', db_path,
+                     'SELECT ticker, COALESCE(longName, shortName) AS name, sector, industry, currency '
+                     'FROM asset_info WHERE ticker IN ({ph})', sorted(tickers)) if tickers else pd.DataFrame()
+    cols = ['name', 'sector', 'industry', 'currency']
+    df = (df.drop_duplicates('ticker').set_index('ticker') if not df.empty
+          else pd.DataFrame(columns=cols, index=pd.Index([], name='ticker')))
+    return df.reindex(tickers)[cols].fillna('')
+
+
+def _held_frame(held: pd.DataFrame | None, ok: pd.DataFrame) -> pd.DataFrame:
+    """Held stocks with the columns the list needs; figures of *ok* win."""
+    cols = ['name', 'sector', 'industry', 'currency']
+    if held is None or held.empty:
+        return pd.DataFrame(columns=cols)
+    out = held.reindex(columns=cols).fillna('').copy()
+    known = out.index.intersection(ok.index)
+    out.loc[known, cols] = ok.loc[known, cols].fillna('').to_numpy()
+    return out
+
+
+def pick_stocks(rated: pd.DataFrame, opt: dict, currency: str = 'EUR',
+                held: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.Series, dict]:
     """(candidates best first, left-out stocks per reason, what cut the list).
 
     First the best stocks in *currency* fill the share ``min_home``, then the best of all
@@ -225,18 +302,49 @@ def pick_stocks(rated: pd.DataFrame, opt: dict, currency: str = 'EUR') -> tuple[
     (list full) and ``double`` (another listing of the same company is in), plus ``home``
     (listed stocks in *currency*) and ``wanted`` (how many ``min_home`` asks for).
 
-    With ``balanced`` the list is made by :func:`_pick_balanced` and ordered by sector.
+    With ``balanced`` the list is made by :func:`_pick_balanced` and ordered by sector. With
+    currency shares (:func:`shares`) each region first fills its places, ``min_home`` is unused.
+
+    *held* (``held_meta``: stocks kept from the depot) take their places first; they count
+    against ``count``, the sector limit, the company and their currency region. Only the new
+    stocks are returned.
     """
     if rated.empty:
         return rated, pd.Series(dtype=int), {}
     if opt.get('balanced'):
-        return _pick_balanced(rated, opt)
+        return _pick_balanced(rated, opt, held)
     why = reasons(rated, opt)
     ok = rated[why == ''].sort_values('score', ascending=False)
+    keep = _held_frame(held, rated)
+    ok = ok.drop(index=ok.index.intersection(keep.index))
     home, company = is_home(ok['currency'], currency), ok['name'].map(_company)
+    kept_company = keep['name'].map(_company)
     wanted = int(np.ceil(opt['count'] * opt['min_home'] / 100))
-    taken, names, places = [], set(), {}
-    for tickers, limit in ((ok.index[home], wanted), (ok.index, opt['count'])):
+    held_home = int(is_home(keep['currency'], currency).sum()) if len(keep) else 0
+    stages = [(ok.index[home], max(wanted - held_home, 0)), (ok.index, None)]   # (tickers, places of this stage)
+    mix = shares(opt)
+    if mix:
+        import tradinglib.currency_mix as cm
+        region = cm.region_of(ok['currency'])
+        q = cm.quotas(opt['count'], mix)
+        for r in cm.region_of(keep['currency']):
+            q[r] = max(q[r] - 1, 0)
+        scarce = sorted((r for r in cm.REGIONS if q[r]), key=lambda r: (region == r).sum() / q[r])
+        stages = [(ok.index[region == r], q[r]) for r in scarce]   # the scarcest region chooses first
+        stages.append((ok.index[region.map(lambda r: mix.get(r, 0) > 0).astype(bool)], None))
+        wanted = 0
+    taken, names, places = [], set(kept_company), {}
+    for sec in keep['sector']:
+        places[sec] = places.get(sec, 0) + 1
+    start = len(keep)
+    for tickers, size in stages:
+        free = max(opt['count'] - start, 0)
+        if size is None:
+            limit = free
+        elif mix:
+            limit = len(taken) + size           # a region may need places the depot took elsewhere
+        else:
+            limit = min(len(taken) + size, free)
         for tk in tickers:
             if len(taken) >= limit:
                 break
@@ -260,26 +368,54 @@ def _listed(ok: pd.DataFrame, taken: list) -> pd.DataFrame:
     return ok
 
 
-def _pick_balanced(rated: pd.DataFrame, opt: dict) -> tuple[pd.DataFrame, pd.Series, dict]:
+def _pick_balanced(rated: pd.DataFrame, opt: dict,
+                   held: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.Series, dict]:
     """The same number of stocks from every sector, as far as there are candidates.
 
     Within a sector the first place goes to the best stock outside the most frequent trading
     currency, the others to the best that are left. Each stock comes from another industry;
     an industry repeats only when the sector offers nothing else. ``short`` in the third value
     names the sectors with too few stocks, ``abroad`` counts those outside the ``main`` currency.
+
+    With currency shares (:func:`shares`) the places (``balanced`` x sectors) are split over
+    the regions first; inside a region the sectors take turns, best sector first.
+
+    *held* stocks fill their sector places (and region places) first; only new ones are returned.
     """
     from tradinglib.utils import DataUtils
     size = opt['balanced']
     why = reasons(rated, opt)
     passed = rated[(why == '') & rated['sector'].fillna('').ne('')].sort_values('score', ascending=False)
     ok = passed[~passed['name'].map(_company).duplicated()]
+    keep = _held_frame(held, rated)
+    kept_company = set(keep['name'].map(_company))
+    ok = ok[~ok.index.isin(keep.index) & ~ok['name'].map(_company).isin(kept_company)]
     major = rated['currency'].map(lambda c: DataUtils.normalize_currency(c)[0])
     main = major.mode().iloc[0]
     taken, short = [], {}
-    for sector in sorted(x for x in rated['sector'].dropna().unique() if x):
-        group, got, used = ok[ok['sector'] == sector], [], set()
+    mix = shares(opt)
+    if mix:
+        import tradinglib.currency_mix as cm
+        sectors = sorted(x for x in rated['sector'].dropna().unique() if x)
+        both = pd.concat([keep[['name', 'sector', 'industry', 'currency']],
+                          ok[['name', 'sector', 'industry', 'currency']]])
+        taken = cm.pick([list(ok.index)], cm.region_of(both['currency']), both['sector'],
+                        both['name'].map(_company), size * len(sectors), mix, size,
+                        both['industry'].fillna(''), taken=list(keep.index))
+        got = pd.concat([ok.loc[taken, 'sector'], keep['sector']]).value_counts()
+        short = {s: int(got.get(s, 0)) for s in sectors if got.get(s, 0) < size}
+        sectors = []
+    else:
+        sectors = sorted(x for x in rated['sector'].dropna().unique() if x)
+    for sector in sectors:
+        group = ok[ok['sector'] == sector]
+        mine = keep[keep['sector'] == sector]
+        got, used = list(mine.index), {i or tk for tk, i in mine['industry'].items()}
         abroad = group.index[major[group.index] != main]
-        for tickers, limit, repeat in ((abroad, 1, False), (group.index, size, False), (group.index, size, True)):
+        mine_abroad = int((keep.loc[mine.index, 'currency'].map(lambda c: DataUtils.normalize_currency(c)[0])
+                           != main).sum()) if len(mine) else 0
+        for tickers, limit, repeat in ((abroad, 0 if mine_abroad else min(len(got) + 1, size), False),
+                                       (group.index, size, False), (group.index, size, True)):
             for tk in tickers:
                 if len(got) >= limit:
                     break
@@ -287,7 +423,7 @@ def _pick_balanced(rated: pd.DataFrame, opt: dict) -> tuple[pd.DataFrame, pd.Ser
                 if tk not in got and (repeat or industry not in used):
                     got.append(tk)
                     used.add(industry)
-        taken += got
+        taken += [tk for tk in got if tk not in mine.index]
         if len(got) < size:
             short[sector] = len(got)
     cut = {'sector': len(ok) - len(taken), 'length': 0, 'double': len(passed) - len(ok), 'short': short,

@@ -41,11 +41,14 @@ def test_settings_are_always_usable():
     assert al.clean(None) == al.DEFAULTS
     good = al.clean({'mode': 'variable', 'stocks': 60, 'bonds': 30, 'commodities': 10, 'band': 8, 'shift': 5})
     assert (good['mode'], good['stocks'], good['band'], good['shift']) == ('variable', 60, 8, 5)
-    for bad in ({'stocks': 60, 'bonds': 60, 'commodities': 10}, {'stocks': 90, 'bonds': 10, 'commodities': 0},
+    for bad in ({'stocks': 60, 'bonds': 60, 'commodities': 10}, {'stocks': 95, 'bonds': 5, 'commodities': 0},
                 {'stocks': 'x', 'bonds': 40, 'commodities': 10}, {'mode': 'wild'}, {'band': 'x'}):
         assert al.clean(bad) == al.DEFAULTS
     assert al.problem({'stocks': 60, 'bonds': 60, 'commodities': 10}) == 'sum'
-    assert al.problem({'stocks': 90, 'bonds': 10, 'commodities': 0}) == 'max'
+    assert al.problem({'stocks': 95, 'bonds': 5, 'commodities': 0}) == 'max'
+    assert al.problem({'stocks': 90, 'bonds': 0, 'commodities': 10}) == ''      # stocks plus gold only
+    gold = al.clean({'mode': 'variable', 'stocks': 90, 'bonds': 0, 'commodities': 10})
+    assert al.target(gold, True) == {'stocks': 80, 'bonds': 10, 'commodities': 10}
     assert al.problem(al.DEFAULTS) == ''
 
 
@@ -55,7 +58,7 @@ def test_target_moves_only_when_variable_and_alert():
     assert al.target(opt, False)['stocks'] == 50 and al.target(opt, None)['stocks'] == 50
     assert al.target(al.DEFAULTS, True)['stocks'] == 50
     full = al.clean({'mode': 'variable', 'stocks': 20, 'bonds': 75, 'commodities': 5, 'shift': 20})
-    assert al.target(full, True) == {'stocks': 15, 'bonds': 80, 'commodities': 5}
+    assert al.target(full, True) == {'stocks': 5, 'bonds': 90, 'commodities': 5}       # capped at MAX_CLASS
 
 
 # ------------------------------------------------------------------ barometer
@@ -425,8 +428,8 @@ def test_page_balanced_switch(db):
         'import tradinglib.asset_allocation_page as p\n'
         'p._rated.clear(); p._funds.clear(); p._positions.clear()\n'
         f'p._candidates("alex", {str(db)!r}, "EUR")\n', default_timeout=60).run()
-    assert at.radio[0].value == 0 and len(at.dataframe[0].value) == 3
-    at.radio[0].set_value(2)
+    assert at.radio[0].value == 'quality' and at.radio[1].value == 0 and len(at.dataframe[0].value) == 3
+    at.radio[1].set_value(2)
     _click(at, 'al.apply')
     assert not at.exception and ac.settings('alex')['balanced'] == 2
     assert len(at.dataframe[0].value) == 2 and not any('al.' in c.value for c in at.caption)
@@ -487,6 +490,12 @@ def test_texts_and_wiring():
     keys |= {f'al.why_{w}' for w in ('size', 'implausible', 'yield', 'payout', 'flags', 'incomplete', 'weak_part')}
     keys |= {f'al.cut_{k}' for k in ('sector', 'length', 'double')}
     keys |= {f'al.mat_note_{r}' for r in mat.REGION.values()}
+    from tradinglib import stock_styles as ss
+    keys |= {f'al.style_{s}' for s in ss.STYLES} | {f'al.bt_{r}' for r in ss.REBALANCE}
+    keys |= {f'al.reb_{a}' for a in ss.REB_ORDER}
+    from tradinglib import currency_mix as cm
+    keys |= {f'al.region_{r}' for r in cm.REGIONS} | {f'al.region_name_{r}' for r in cm.REGIONS}
+    keys |= {f'al.idle_{r}' for r in ('style', 'balanced', 'regions')}
     for lang in ('de', 'en'):
         d = json.loads((ROOT / 'locales' / f'{lang}.json').read_text(encoding='utf-8'))
         assert not keys - set(d), (lang, keys - set(d))

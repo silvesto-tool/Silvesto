@@ -19,12 +19,17 @@ import streamlit as st
 import tradinglib.asset_allocation as al
 import tradinglib.asset_allocation_candidates as ac
 import tradinglib.bond_maturity as mat
+import tradinglib.currency_mix as cm
+import tradinglib.stock_styles as ss
 from tradinglib.i18n import t
 
 logger = logging.getLogger(__name__)
 
 _BLUE, _RED, _INK = '#2a78d6', '#e34948', '#7a7a78'
 _GRID = 'rgba(128,128,128,0.15)'
+_GREEN = '#2e9e5b'
+_DIV_KEY = '_al_with_dividends'       # once a backtest ran, the panel with dividends is used
+_BT_KEY = '_al_backtest'
 
 
 @st.cache_data(ttl=600, show_spinner=False)
@@ -37,6 +42,11 @@ def _positions(username: str, db_path: str, currency: str) -> pd.DataFrame:
     return al.positions(username, db_path, currency)
 
 
+@st.cache_data(ttl=600, show_spinner=False)
+def _held_meta(tickers: tuple, db_path: str, day: str) -> pd.DataFrame:
+    return ac.held_meta(list(tickers), db_path)
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def _rated(indices: tuple, db_path: str, currency: str, day: str) -> pd.DataFrame:
     df = ac.load_stocks(indices, db_path, currency)
@@ -46,6 +56,19 @@ def _rated(indices: tuple, db_path: str, currency: str, day: str) -> pd.DataFram
 @st.cache_data(ttl=3600, show_spinner=False)
 def _prices(tickers: tuple, db_path: str, day: str) -> pd.DataFrame:
     return ac.price_state(tickers, db_path)
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def _dividends(tickers: tuple, day: str) -> dict:
+    import tradinglib.depot_evolution as de
+    return de.load_dividends(tickers, workers=8)
+
+
+@st.cache_resource(ttl=43200, max_entries=2, show_spinner=False)
+def _panel(tickers: tuple, currencies: tuple, db_path: str, currency: str, day: str, with_div: bool) -> dict:
+    """Price (and dividend) history of the universe; shared, not copied (several 100 MB)."""
+    div = _dividends(tickers, day) if with_div else None
+    return ss.load_panel(list(tickers), dict(currencies), db_path, currency, dividends=div)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -81,6 +104,7 @@ def render(username: str = '', db_path: str = 'database', currency: str = 'EUR',
     table = _table(db_path, dt.date.today().isoformat(), _stamp())
     tab_split, tab_risk, tab_cand = st.tabs(
         [t('al.tab_split'), t('al.tab_risk'), t('al.tab_candidates')], key='al_tabs', on_change='rerun')
+    want = {c: 0.0 for c in al.CLASSES}
     with tab_split:
         want = _split(table, username, db_path, currency)
         if want['bonds'] > 0:
@@ -89,7 +113,7 @@ def render(username: str = '', db_path: str = 'database', currency: str = 'EUR',
         _risk(table, db_path, is_admin)
     with tab_cand:
         if tab_cand.open:                # reads the prices of several hundred funds
-            _candidates(username, db_path, currency)
+            _candidates(username, db_path, currency, want)
 
 
 # ---------------------------------------------------------------------------
@@ -310,48 +334,172 @@ def _viewer_url(ticker: str) -> str:
     return f'/asset?symbol={quote(str(ticker))}&details=true'
 
 
-def _candidates(username: str, db_path: str, currency: str) -> None:
+def _candidates(username: str, db_path: str, currency: str, want: dict | None = None) -> None:
     import tradinglib.sector_compare as sc
+    from tradinglib import risk_profile as rp
     st.caption(t('al.cand_intro'))
     opt = ac.settings(username)
     options = sc.indices(db_path)
     if not options:
         st.info(t('al.no_stocks'))
         return
+    profile = rp.resolve(username=username)
+    weighting = rp.settings(username)['weighting']
     with st.form('al_cand_form'):
         new = {'indices': st.multiselect(t('al.indices'), options, [i for i in opt['indices'] if i in options])}
+        new['style'] = st.radio(t('al.style'), ss.STYLES, ss.STYLES.index(opt['style']), horizontal=True,
+                                format_func=lambda s: t(f'al.style_{s}'), help=t('al.style_help'))
         new['balanced'] = st.radio(t('al.balance'), ac.BALANCED, ac.BALANCED.index(opt['balanced']), horizontal=True,
                                    format_func=lambda n: t('al.balance_on', n=n) if n else t('al.balance_off'),
                                    help=t('al.balance_help'))
         keys = ('min_cap', 'min_yield', 'max_payout', 'per_sector', 'count', 'min_home')
+        idle = ac.idle_fields(opt)          # from the saved settings: a form is read on submit only
         for c, key in zip(st.columns(len(keys)), keys):
             lo, hi = ac.LIMITS[key]
             kind = type(ac.DEFAULTS[key])
+            hint = t(f'al.opt_{key}_help', cur=currency)
+            if key in idle:
+                hint += '\n\n' + t(f'al.idle_{idle[key]}')
             new[key] = c.number_input(t(f'al.opt_{key}', cur=currency), kind(lo), kind(hi), kind(opt[key]),
-                                      help=t(f'al.opt_{key}_help', cur=currency))
+                                      help=hint, disabled=key in idle)
+        c1, c2 = st.columns([1, 2])
+        new['amount'] = c1.number_input(t('al.amount', cur=currency), 0.0, float(ac.AMOUNT_MAX),
+                                        float(opt['amount']), step=1000.0, format='%.0f',
+                                        help=t('al.amount_help', cur=currency))
+        new['profile_cut'] = c2.checkbox(t('al.profile_cut', name=t(f"risk.name_{profile['name']}")),
+                                         value=opt['profile_cut'], help=t('al.profile_cut_help'))
+        new['keep_depot'] = c2.checkbox(t('al.keep_depot'), value=opt['keep_depot'], help=t('al.keep_depot_help'))
+        cols = st.columns([2, 1, 1, 1])
+        new['region_mix'] = cols[0].checkbox(t('al.region_mix'), value=opt['region_mix'],
+                                             help=t('al.region_mix_help'))
+        regions = {r: c.number_input(t(f'al.region_{r}'), 0, 100, int(opt['regions'][r]), step=5,
+                                     help=t('al.region_world_help') if r == 'world' else None)
+                   for c, r in zip(cols[1:], cm.REGIONS)}
+        if idle:
+            st.caption(t('al.idle_note'))
         if st.form_submit_button(t('al.apply'), type='primary'):
+            new['regions'] = cm.clean(regions)
+            if new['regions'] is None:
+                st.warning(t('al.region_sum', sum=sum(regions.values())))
+                new['regions'] = opt['regions']
             ac.save_settings(username, new)
             opt = ac.clean(new)
+    style, per = opt['style'], opt['balanced'] or 3
+    mix = ac.shares(opt)
+    max_atr = profile.get('max_atr_pct') if opt['profile_cut'] else None
+    st.caption(t('al.rule_line', weighting=t(f'risk.rule_{weighting}'), profile=t(f"risk.name_{profile['name']}"),
+                 cut=t('al.cut_atr', atr=_num(max_atr * 100)) if max_atr else t('al.cut_none')))
     day = dt.date.today().isoformat()
-    held = set(_positions(username, db_path, currency)['ticker'])
+    pos = _positions(username, db_path, currency)
+    held = set(pos['ticker'])
+    now = pd.Series(dtype=float)
+    if opt['keep_depot'] and len(pos):
+        stocks = pos[(pos['cls'] == 'stocks') & (pos['value'] > 0)]
+        now = stocks.groupby('ticker')['value'].sum()
+    keep_meta = _held_meta(tuple(now.index), db_path, day) if len(now) else None
+    want = want or al.target(al.settings(username), None)
+    amount = {c: opt['amount'] * want.get(c, 0.0) / 100 for c in al.CLASSES}
+    if opt['amount'] > 0:
+        st.markdown(t('al.amount_split', total=_num(opt['amount'], 0), cur=currency,
+                      **{c: _num(v, 0) for c, v in amount.items()},
+                      **{f'{c}_pct': _num(want.get(c, 0.0), 0) for c in al.CLASSES}))
 
     st.subheader(t('al.cls_stocks'))
     with st.spinner(t('al.loading')):
         rated = _rated(tuple(opt['indices']), db_path, currency, day)
-        found, why, cut = ac.pick_stocks(rated, opt, currency)
-    if found.empty:
-        st.info(t('al.no_stocks') if rated.empty else t('al.none_left'))
+    universe = (rated[(rated['market_cap'] >= opt['min_cap']) & rated['sector'].fillna('').ne('')]
+                if not rated.empty else rated)
+    sig = pd.DataFrame()
+    need_div = (style in ss.NEEDS_DIVIDENDS or (weighting == 'evo' and style != 'quality')
+                or bool(st.session_state.get(_DIV_KEY)))
+    if len(universe) and (style != 'quality' or opt['amount'] > 0 or max_atr is not None):
+        with st.spinner(t('al.loading_history_div' if need_div else 'al.loading_history')):
+            panel = _panel(tuple(universe.index), tuple(universe['currency'].fillna(currency).items()),
+                           db_path, currency, day, need_div)
+        if panel:
+            sig = ss.signals(panel, panel['close'].index[-1])
+
+    if style == 'quality':
+        found, why, cut = ac.pick_stocks(rated, opt, currency, keep_meta)
+        dropped = 0
+        if max_atr is not None and len(found) and len(sig):
+            keep = ss.allowed(sig.reindex(found.index), max_atr)
+            dropped = int((~keep).sum())
+            found = found[keep.to_numpy()]
+        listed = len(found)
+        if len(now):
+            found = _with_held(found, rated, keep_meta)
+        if found.empty:
+            st.info(t('al.no_stocks') if rated.empty else t('al.none_left'))
+        else:
+            with st.spinner(t('al.loading')):
+                found = found.join(_prices(tuple(found.index), db_path, day))
+            for c in ('hot', 'fallen', 'yield_jump'):
+                found[c] = found[c].astype('boolean').fillna(False).astype(bool)
+            region = cm.region_of(found['currency']) if mix else None
+            weights = _book(found.index, sig, weighting, 1.0, found, region, mix)['weight']
+            if len(now):
+                book = _keep_book(now, weights, amount['stocks'], sig, opt['amount'] > 0, region)
+                book, skipped = _drop_unfunded(book)
+                found = found.loc[found.index.isin(book.index)]
+            else:
+                book = (_book(found.index, sig, weighting, amount['stocks'], found, region, mix)
+                        if opt['amount'] > 0 else None)
+            _stock_table(found, held, currency, book, region)
+            _book_caption(book if opt['amount'] > 0 else None, currency)
+            if len(now):
+                _keep_caption(book, found['name'], amount['stocks'], opt['amount'] > 0, currency, skipped)
+            if mix:
+                after = book['after'] / book['after'].sum() if len(now) and book['after'].sum() > 0 else weights
+                _region_caption(after, region, mix, opt['count'] if not opt['balanced'] else None)
+            if not len(now):
+                _rebalance(username, db_path, currency, weights, found['name'])
+        if len(why):
+            st.caption(t('al.left_out', n=len(rated)) + ' '
+                       + ', '.join(f"{t(f'al.why_{k}')} {n}" for k, n in why.items()))
+        if listed:
+            st.caption(_cut_text(cut, listed, opt, currency))
+        if dropped:
+            st.caption(t('al.cut_profile', n=dropped))
+    elif sig.empty:
+        st.info(t('al.no_stocks'))
     else:
-        with st.spinner(t('al.loading')):
-            found = found.join(_prices(tuple(found.index), db_path, day))
-        _stock_table(found, held, currency)
-    if len(why):
-        st.caption(t('al.left_out', n=len(rated)) + ' '
-                   + ', '.join(f"{t(f'al.why_{k}')} {n}" for k, n in why.items()))
-    if len(found):
-        st.caption(_cut_text(cut, len(found), opt, currency))
+        meta = universe
+        if len(now):
+            outside = keep_meta.loc[~keep_meta.index.isin(universe.index)]
+            meta = pd.concat([universe, outside]) if len(outside) else universe
+        names = ss.select(sig, style, meta, per, max_atr, mix, taken=list(now.index))
+        names += [tk for tk in now.index if tk not in names]
+        if not names:
+            st.info(t('al.none_left'))
+        else:
+            region = cm.region_of(meta['currency'].reindex(names)) if mix else None
+            if len(now):
+                weights = _book(names, sig, weighting, 1.0, region=region, shares=mix)['weight']
+                book = _keep_book(now, weights, amount['stocks'], sig, opt['amount'] > 0, region)
+                book, skipped = _drop_unfunded(book)
+                names = [tk for tk in names if tk in book.index]
+            else:
+                book = _book(names, sig, weighting, amount['stocks'], region=region, shares=mix)
+            _style_table(meta.loc[names], sig.reindex(names), book, held, currency, style, region)
+            _book_caption(book if opt['amount'] > 0 else None, currency)
+            if len(now):
+                _keep_caption(book, meta['name'], amount['stocks'], opt['amount'] > 0, currency, skipped)
+            if mix:
+                after = (book['after'] / book['after'].sum() if len(now) and book['after'].sum() > 0
+                         else book['weight'])
+                _region_caption(after, region, mix, None)
+            if not len(now):
+                _rebalance(username, db_path, currency, book['weight'], universe['name'])
+            st.caption(t('al.style_note', n=len(names), per=per, sectors=meta.loc[names, 'sector'].nunique(),
+                         universe=len(sig), day=sig.attrs['day'].strftime('%d.%m.%Y')))
+    if len(universe):
+        _backtest(universe, opt, weighting, max_atr, per, amount['stocks'], db_path, currency, day, mix)
+
     for cls in ('bonds', 'commodities'):
         st.subheader(t(f'al.cls_{cls}'))
+        if opt['amount'] > 0:
+            st.caption(t('al.fund_budget', amount=_num(amount[cls], 0), cur=currency))
         with st.spinner(t('al.loading')):
             funds = _funds(cls, db_path, currency, day)
         if funds.empty:
@@ -359,6 +507,249 @@ def _candidates(username: str, db_path: str, currency: str) -> None:
         else:
             _fund_table(funds, held, currency, cls)
     st.caption(t('al.cand_note'))
+
+
+def _book(names, sig: pd.DataFrame, weighting: str, amount: float,
+          found: pd.DataFrame | None = None, region: pd.Series | None = None,
+          shares: dict | None = None) -> pd.DataFrame:
+    """Weight, amount and whole shares per stock. A quality list weighs 'evo' by today's
+    dividends (market value x yield); its stocks need not have a dividend history. With
+    *region* and *shares* each trading-currency region holds its share."""
+    names = list(names)
+    s = (sig.reindex(names) if len(sig)
+         else pd.DataFrame(np.nan, index=names, columns=['price', 'vol', 'evo']))
+    if found is not None and weighting == 'evo':
+        s = s.copy()
+        s['evo'] = (found['market_cap'] * found['dividendYield']).reindex(names)
+    if s['vol'].isna().any():                     # a kept stock outside the panel: an average volatility
+        s = s.copy()
+        s['vol'] = s['vol'].fillna(s['vol'].median())
+    return ss.order(amount, ss.weigh(names, s, weighting, region=region, shares=shares), s['price'])
+
+
+def _with_held(found: pd.DataFrame, rated: pd.DataFrame, meta: pd.DataFrame) -> pd.DataFrame:
+    """The new stocks of the list plus the kept ones (figures from *rated* where known)."""
+    keep = [tk for tk in meta.index if tk not in found.index]
+    known = rated.reindex([tk for tk in keep if tk in rated.index])
+    if len(known):
+        known = ac._listed(known, list(known.index))
+    other = meta.loc[[tk for tk in keep if tk not in rated.index]]
+    return pd.concat([f for f in (found, known, other) if len(f)])
+
+
+def _keep_book(now: pd.Series, weights: pd.Series, goal: float, sig: pd.DataFrame, has_amount: bool,
+               region: pd.Series | None = None) -> pd.DataFrame:
+    """Buy-only plan: the money up to *goal* (stock part of the amount) goes to stocks below their weight."""
+    money = max(goal - float(now.sum()), 0.0) if has_amount else 0.0
+    price = sig['price'] if len(sig) else None
+    return ss.buy_plan(now, weights, money, price, region)
+
+
+def _drop_unfunded(book: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+    """Without the new stocks that get no money (their region is already full), when there is money."""
+    if book['buy'].sum() <= 0:
+        return book, 0
+    skip = book.index[book['action'] == 'none']
+    return book.drop(index=skip), len(skip)
+
+
+def _keep_caption(book: pd.DataFrame, names: pd.Series, goal: float, has_amount: bool, currency: str,
+                  skipped: int = 0) -> None:
+    held = book[book['now'] > 0]
+    args = dict(n=len(held), held=_num(held['now'].sum(), 0), cur=currency, goal=_num(goal, 0))
+    if not has_amount:
+        text = t('al.keep_no_amount', **args)
+    elif goal <= held['now'].sum():
+        text = t('al.keep_full', **args)
+    else:
+        text = t('al.keep_line', **args, money=_num(goal - held['now'].sum(), 0),
+                 new=int((book['action'] == 'new').sum()), top=int((book['action'] == 'top_up').sum()))
+    over = held[held['now'] > held['target'] + 0.5].copy()
+    if len(over):
+        over['ex'] = over['now'] - over['target']
+        top = over.sort_values('ex', ascending=False).index[:5]
+        label = names[~names.index.duplicated()].reindex(top).fillna('')
+        text += ' ' + t('al.keep_over', n=len(over),
+                        names=', '.join(f'{label[tk] or tk} ({_num(over.at[tk, "now"], 0)} → '
+                                        f'{_num(over.at[tk, "target"], 0)})' for tk in top))
+    if skipped:
+        text += ' ' + t('al.keep_skipped', n=skipped)
+    st.caption(text)
+
+
+def _region_caption(weights: pd.Series, region: pd.Series, shares: dict, count: int | None) -> None:
+    """Target against the list: stocks and weight per currency region, and short regions."""
+    got = cm.summary(weights, region)
+    parts = [t('al.region_part', region=t(f'al.region_name_{r}'), target=shares[r], n=int(got.at[r, 'n']),
+               weight=_num(got.at[r, 'weight'], 0)) for r in cm.REGIONS if shares[r] or got.at[r, 'n']]
+    text = t('al.region_line', parts='; '.join(parts))
+    places = cm.quotas(count if count else len(weights), shares)
+    short = [t('al.region_short_one', region=t(f'al.region_name_{r}'), n=int(got.at[r, 'n']), want=places[r])
+             for r in cm.REGIONS if shares[r] and 0 < got.at[r, 'n'] < places[r]]
+    gone = [t(f'al.region_name_{r}') for r in cm.REGIONS if shares[r] and not got.at[r, 'n']]
+    if short:
+        text += ' ' + t('al.region_short', regions=', '.join(short))
+    if gone:
+        text += ' ' + t('al.region_none', regions=', '.join(gone))
+    st.caption(text)
+
+
+def _book_caption(book: pd.DataFrame | None, currency: str) -> None:
+    if book is None or book.empty:
+        return
+    wants = book['buy'] > 0.5 if 'buy' in book else pd.Series(True, index=book.index)
+    dear = book.index[(book['shares'] <= 0) & book['price'].notna() & wants]
+    blind = book.index[book['price'].isna() & wants]
+    text = t('al.book_note', invested=_num(book['value'].sum(), 0), rest=_num(book.attrs['rest'], 0),
+             cur=currency, cap=_num(ss.CAP * 100, 0))
+    if len(dear):
+        text += ' ' + t('al.book_dear', names=', '.join(dear))
+    if len(blind):
+        text += ' ' + t('al.book_blind', names=', '.join(blind))
+    st.caption(text)
+
+
+def _rebalance(username: str, db_path: str, currency: str, target: pd.Series, names: pd.Series) -> None:
+    """From the stocks in the depot to the proposed list: what to buy and sell (5/25 rule)."""
+    pos = _positions(username, db_path, currency)
+    pos = pos[pos['cls'] == 'stocks'] if len(pos) else pos
+    if pos.empty or target.empty:
+        return
+    now = pos.groupby('ticker')['value'].sum()
+    plan = ss.rebalance_plan(now, target)
+    with st.expander(t('al.reb_head', n=int((plan['action'] != 'hold').sum())), expanded=False):
+        st.caption(t('al.reb_intro', total=_num(now.sum(), 0), cur=currency, abs=_num(ss.REB_ABS * 100, 0),
+                     rel=_num(ss.REB_REL * 100, 0)))
+        kept = now.reindex(target[target > 0].index).sum() / now.sum()
+        if kept < 0.5:
+            st.warning(t('al.reb_rebuild', share=_num(kept * 100, 0)))
+        label = pos.drop_duplicates('ticker').set_index('ticker')['name'].combine_first(names)
+        show = plan.sort_values(['action', 'diff'], key=lambda s: s.map(ss.REB_ORDER) if s.name == 'action' else s)
+        st.dataframe(pd.DataFrame({
+            'ticker': [_viewer_url(x) for x in show.index], 'name': label.reindex(show.index).to_numpy(),
+            'now': show['now'].to_numpy(), 'target': show['target'].to_numpy(), 'diff': show['diff'].to_numpy(),
+            'action': [t(f'al.reb_{a}') for a in show['action']]}), hide_index=True, width='stretch',
+            column_config={'ticker': _link(), 'name': t('al.col_name'),
+                           'now': st.column_config.NumberColumn(t('al.reb_now', cur=currency), format='%.0f'),
+                           'target': st.column_config.NumberColumn(t('al.reb_target', cur=currency), format='%.0f'),
+                           'diff': st.column_config.NumberColumn(t('al.reb_diff', cur=currency), format='%+.0f'),
+                           'action': t('al.reb_action')})
+        moved = plan.loc[plan['action'] != 'hold', 'diff']
+        st.caption(t('al.reb_note', buy=_num(moved[moved > 0].sum(), 0), sell=_num(-moved[moved < 0].sum(), 0),
+                     cur=currency))
+
+
+def _style_table(meta: pd.DataFrame, sig: pd.DataFrame, book: pd.DataFrame, held: set, currency: str,
+                 style: str, region: pd.Series | None = None) -> None:
+    show = pd.DataFrame({
+        'ticker': [_viewer_url(x) for x in meta.index], 'name': meta['name'], 'sector': meta['sector'],
+        'evo': sig['evo'] * 100, 'dy': sig['yield'] * 100, 'mom': sig['mom'] * 100,
+        'high': sig['from_high'] * 100, 'vol': sig['vol'] * 100, 'atr': sig['atr'] * 100,
+        'weight': book['weight'].reindex(meta.index) * 100,
+        'target': book['target'].reindex(meta.index), 'shares': book['shares'].reindex(meta.index),
+        'note': [t('al.held') if tk in held else '' for tk in meta.index]})
+    if 'buy' in book:
+        show.insert(show.columns.get_loc('target'), 'now', book['now'].reindex(meta.index))
+        show.insert(show.columns.get_loc('shares'), 'buy', book['buy'].reindex(meta.index))
+    elif not book['target'].sum():
+        show = show.drop(columns=['target', 'shares'])
+    if region is not None:
+        show.insert(3, 'region', [t(f'al.region_name_{r}') for r in region.reindex(meta.index)])
+    if style not in ('cashflow', 'mix') or show['evo'].isna().all():
+        show = show.drop(columns='evo')
+    num = st.column_config.NumberColumn
+    st.dataframe(show, hide_index=True, width='stretch', column_config={
+        'ticker': _link(), 'name': t('al.col_name'), 'sector': t('al.col_sector'),
+        'region': t('al.col_region'),
+        'evo': num(t('al.col_evo'), format='%.2f', help=t('al.col_evo_help')),
+        'dy': num(t('al.col_yield'), format='%.1f', help=t('al.col_ttm_help')),
+        'mom': num(t('al.col_mom'), format='%.0f', help=t('al.col_mom_help')),
+        'high': num(t('al.col_high'), format='%.0f', help=t('al.col_high_help')),
+        'vol': num(t('al.col_vol'), format='%.0f', help=t('al.col_vol_help')),
+        'atr': num(t('al.col_atr'), format='%.1f', help=t('al.col_atr_help')),
+        'weight': num(t('al.col_weight'), format='%.1f'),
+        **_plan_columns(book, currency), 'note': t('al.col_note')})
+
+
+def _backtest(universe: pd.DataFrame, opt: dict, weighting: str, max_atr, per: int, amount: float,
+              db_path: str, currency: str, day: str, mix: dict | None = None) -> None:
+    """Every replayable rule over 5 or 10 years, point in time, against all stocks equally weighted."""
+    st.markdown(f"**{t('al.bt_head')}**")
+    with st.form('al_bt_form'):
+        c1, c2 = st.columns(2)
+        years = c1.radio(t('al.bt_years'), ss.YEARS, index=len(ss.YEARS) - 1, horizontal=True,
+                         format_func=lambda y: t('al.bt_years_n', n=y))
+        reb = c2.radio(t('al.bt_rebalance'), tuple(ss.REBALANCE), horizontal=True,
+                       format_func=lambda r: t(f'al.bt_{r}'))
+        run = st.form_submit_button(t('al.bt_run'), help=t('al.bt_run_help'))
+    key = (tuple(universe.index), weighting, per, max_atr, years, reb, day,
+           tuple(sorted(mix.items())) if mix else None)
+    store = st.session_state.setdefault(_BT_KEY, {})
+    if run and key not in store:
+        st.session_state[_DIV_KEY] = True
+        with st.spinner(t('al.loading_history_div')):
+            panel = _panel(tuple(universe.index), tuple(universe['currency'].fillna(currency).items()),
+                           db_path, currency, day, True)
+        with st.spinner(t('al.bt_running')):
+            store.clear()
+            store[key] = ss.compare(panel, universe, weighting, per, years, reb, max_atr, mix)
+    if key not in store:
+        st.caption(t('al.bt_intro'))
+        return
+    table, curves = store[key]
+    style = opt['style']
+
+    def label(r):
+        if r == ss.BENCH:
+            return t('al.bt_bench')
+        if r == ss.BENCH_MIX:
+            return t('al.bt_bench_mix')
+        return t('al.bt_evo_market') if r == ss.EVO_MARKET else t(f'al.style_{r}')
+
+    if style == 'quality':
+        st.info(t('al.bt_quality'))
+    scale = amount if amount > 0 else 100.0
+    fig = go.Figure()
+    for r, colour, width in ((ss.BENCH, _INK, 1.5), (ss.BENCH_MIX, _INK, 1.5), (ss.EVO_MARKET, _GREEN, 1.5),
+                             (style, _BLUE, 2.5)):
+        c = curves.get(r)
+        if c is None or len(c) < 2:
+            continue
+        dash = 'dot' if r == ss.BENCH_MIX else None
+        fig.add_trace(go.Scatter(x=c.index, y=c * scale, name=label(r),
+                                 line=dict(color=colour, width=width, dash=dash),
+                                 hovertemplate='%{x|%d.%m.%Y}: %{y:,.0f}<extra>' + label(r) + '</extra>'))
+    fig.update_layout(height=340, margin=dict(l=10, r=10, t=10, b=10), legend=dict(orientation='h', y=1.08),
+                      yaxis=dict(title=t('al.bt_value', cur=currency) if amount > 0 else t('al.bt_index'),
+                                 gridcolor=_GRID), xaxis=dict(gridcolor=_GRID))
+    st.plotly_chart(fig, width='stretch', key='al_bt_chart')
+    if amount > 0 and style in curves and len(curves[style]) > 1:
+        st.markdown(t('al.bt_amount', amount=_num(amount, 0), cur=currency, years=years,
+                      end=_num(amount * curves[style].iloc[-1], 0)))
+    rows = list(table.index)
+    ahead = table['ahead'] if 'ahead' in table else pd.Series(np.nan, index=rows)
+    count = table['years'] if 'years' in table else pd.Series(np.nan, index=rows)
+    st.dataframe(pd.DataFrame({
+        'rule': [label(r) + ('  ◀' if r == style else '') for r in rows],
+        'pa': table['pa'].to_numpy(), 'vol': table['vol'].to_numpy(), 'dd': table['dd'].to_numpy(),
+        'best': table['best'].to_numpy(), 'worst': table['worst'].to_numpy(),
+        'ahead': [f'{int(a)}/{int(n)}' if pd.notna(a) else '–' for a, n in zip(ahead, count)],
+        'turnover': table['turnover'].to_numpy()}), hide_index=True, width='stretch', column_config={
+        'rule': t('al.bt_rule'), 'pa': st.column_config.NumberColumn(t('al.bt_pa'), format='%.1f'), 'vol': st.column_config.NumberColumn(t('al.bt_vol'), format='%.1f'),
+        'dd': st.column_config.NumberColumn(t('al.bt_dd'), format='%.1f'), 'best': st.column_config.NumberColumn(t('al.bt_best'), format='%.1f'),
+        'worst': st.column_config.NumberColumn(t('al.bt_worst'), format='%.1f'),
+        'ahead': st.column_config.TextColumn(t('al.bt_ahead'), help=t('al.bt_ahead_help')),
+        'turnover': st.column_config.NumberColumn(t('al.bt_turnover'), format='%.0f',
+                                                  help=t('al.bt_turnover_help'))})
+    if style in curves and len(curves[style]) > 1 and ss.BENCH in curves:
+        a, b = ss.yearly(curves[style]), ss.yearly(curves[ss.BENCH]).reindex(ss.yearly(curves[style]).index)
+        years_tab = pd.DataFrame({t(f'al.style_{style}'): a, t('al.bt_bench'): b, t('al.bt_diff'): a - b}).T
+        years_tab.columns = [str(c) for c in years_tab.columns]
+        st.dataframe(years_tab.round(1), width='stretch')
+    st.caption(t('al.bt_note', weighting=t(f'risk.rule_{weighting}'), per=per, cost=_num(ss.COST * 100),
+                 rebalance=t(f'al.bt_{reb}')))
+    if mix:
+        st.caption(t('al.bt_mix_note', **{r: mix[r] for r in cm.REGIONS}))
 
 
 def _cut_text(cut: dict, listed: int, opt: dict, currency: str) -> str:
@@ -369,6 +760,11 @@ def _cut_text(cut: dict, listed: int, opt: dict, currency: str) -> str:
         bits = [t(f'al.cut_{k}', n=cut[k], max=opt['balanced'] or opt['per_sector'], count=opt['count'])
                 for k in ('sector', 'length', 'double') if cut[k]]
         out.append(t('al.cut_missing', n=missing) + ' ' + '; '.join(bits) + '.')
+    if ac.shares(opt):
+        if opt['balanced'] and cut['short']:
+            out.append(t('al.cut_short', max=opt['balanced'],
+                         sectors=', '.join(f'{s} ({n})' for s, n in cut['short'].items())))
+        return ' '.join(out)
     if opt['balanced']:
         out.append(t('al.cut_abroad', n=cut['abroad'], listed=listed, cur=cut['main']))
         if cut['short']:
@@ -385,7 +781,19 @@ def _link() -> st.column_config.LinkColumn:
     return st.column_config.LinkColumn(t('al.col_ticker'), display_text=r'symbol=([^&]+)')
 
 
-def _stock_table(df: pd.DataFrame, held: set, currency: str) -> None:
+def _plan_columns(book: pd.DataFrame | None, currency: str) -> dict:
+    num = st.column_config.NumberColumn
+    keep = book is not None and 'buy' in book
+    out = {'target': num(t('al.col_target_amount', cur=currency), format='%.0f'),
+           'shares': num(t('al.col_buy_shares' if keep else 'al.col_shares'), format='%.0f')}
+    if keep:
+        out['now'] = num(t('al.col_now', cur=currency), format='%.0f')
+        out['buy'] = num(t('al.col_buy', cur=currency), format='%.0f')
+    return out
+
+
+def _stock_table(df: pd.DataFrame, held: set, currency: str, book: pd.DataFrame | None = None,
+                 region: pd.Series | None = None) -> None:
     score = {k: st.column_config.ProgressColumn(t(f'al.part_{k}'), min_value=0, max_value=100, format='%.0f',
                                                 help=t(f'al.part_{k}_help')) for k in ac.PARTS + ('score',)}
     show = pd.DataFrame({
@@ -397,8 +805,21 @@ def _stock_table(df: pd.DataFrame, held: set, currency: str) -> None:
         'note': [', '.join([t('al.held')] * (tk in held)
                            + [t(f'al.{k}') for k in ('hot', 'fallen', 'yield_jump') if df.at[tk, k]])
                  for tk in df.index]})
+    if region is not None:
+        show.insert(3, 'region', [t(f'al.region_name_{r}') for r in region.reindex(df.index)])
+    if book is not None:
+        show['weight'] = book['weight'].reindex(df.index).to_numpy() * 100
+        if 'buy' in book:
+            show['now'] = book['now'].reindex(df.index).to_numpy()
+        show['target'] = book['target'].reindex(df.index).to_numpy()
+        if 'buy' in book:
+            show['buy'] = book['buy'].reindex(df.index).to_numpy()
+        show['shares'] = book['shares'].reindex(df.index).to_numpy()
     st.dataframe(show, hide_index=True, width='stretch', column_config={
+        'weight': st.column_config.NumberColumn(t('al.col_weight'), format='%.1f'),
+        **_plan_columns(book, currency),
         'ticker': _link(), 'name': t('al.col_name'), 'sector': t('al.col_sector'), **score,
+        'region': t('al.col_region'),
         'pe': st.column_config.NumberColumn(t('al.col_pe'), format='%.1f'),
         'roe': st.column_config.NumberColumn(t('al.col_roe'), format='%.0f'),
         'dy': st.column_config.NumberColumn(t('al.col_yield'), format='%.1f'),

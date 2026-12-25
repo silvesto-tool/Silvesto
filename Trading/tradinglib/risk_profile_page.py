@@ -53,6 +53,7 @@ class RiskProfilePage:
         self._promise(profile)
         self._preview(profile)
         self._sizing(profile, self._snapshot())
+        self._rule(profile, self._snapshot())
         self._expression(profile)
         self._method()
 
@@ -248,6 +249,64 @@ class RiskProfilePage:
                          share=int(round(clamped.mean() * 100)),
                          typical=f"{typical:.2f}",
                          target=f"{profile['target_position_vol']:.2f}"))
+
+    # ── Portfolio rule ───────────────────────────────────────────────────────
+    def _rule(self, profile: dict, frame: pd.DataFrame):
+        """How the stock part of the asset allocation is weighted.
+
+        The evolutionary rule (weight = share of all dividends) is one of three; the
+        choice is read by the candidates of the allocation page."""
+        st.subheader(t('risk.rule_header'))
+        st.caption(t('risk.rule_intro'))
+        stored = rp.settings(self.username)
+        with st.form('_risk_rule_form'):
+            rule = st.radio(t('risk.rule'), rp.WEIGHTINGS, index=rp.WEIGHTINGS.index(stored['weighting']),
+                            horizontal=True, format_func=lambda w: t(f'risk.rule_{w}'),
+                            help=t('risk.rule_help'))
+            if st.form_submit_button(t('risk.rule_save')):
+                rp.save_settings(self.username, {**stored, 'weighting': rule})
+                st.success(t('risk.rule_saved', rule=t(f'risk.rule_{rule}')))
+                stored['weighting'] = rule
+        st.markdown(t(f"risk.rule_desc_{stored['weighting']}"))
+        with st.expander(t('risk.evo_preview'), expanded=stored['weighting'] == 'evo'):
+            self._evo_preview(profile, frame)
+
+    def _evo_preview(self, profile: dict, frame: pd.DataFrame):
+        """Today's weights of the evolutionary rule among the stocks that fit the profile."""
+        from tradinglib import stock_styles as ss
+        if frame.empty:
+            st.info(t('risk.no_data'))
+            return
+        fits = frame[rp.apply(frame, profile)]
+        key = ('_risk_evo_payout', len(frame))
+        payout = st.session_state.get(key)
+        if not isinstance(payout, pd.Series):
+            with st.spinner(t('risk.loading')):
+                payout = ss.payout_today(frame['ticker'].tolist(), self.db_path)
+            st.session_state[key] = payout
+        paid = payout.reindex(fits['ticker']).dropna()
+        if paid.empty:
+            st.info(t('risk.nothing_fits'))
+            return
+        share = (paid / paid.sum()).sort_values(ascending=False)
+        names = fits.set_index('ticker')
+        top = share.head(_SHORTLIST)
+        c1, c2 = st.columns(2)
+        c1.metric(t('risk.evo_payers'), f"{len(share):,}".replace(',', '.'),
+                  help=t('risk.evo_payers_help', n=len(fits)))
+        c2.metric(t('risk.evo_top10'), f"{share.head(10).sum() * 100:.0f} %")
+        st.dataframe(pd.DataFrame({
+            t('risk.col_ticker'): top.index,
+            t('risk.col_name'): names['longName'].reindex(top.index).to_numpy() if 'longName' in names else '',
+            t('risk.col_sector'): names['sector'].reindex(top.index).to_numpy() if 'sector' in names else '',
+            t('risk.evo_col_share'): top.to_numpy() * 100,
+            t('risk.evo_col_paid'): paid.reindex(top.index).to_numpy() / 1e6,
+            t('risk.col_link'): [_viewer_url(s) for s in top.index],
+        }), hide_index=True, width='stretch', column_config={
+            t('risk.evo_col_share'): st.column_config.NumberColumn(format='%.2f'),
+            t('risk.evo_col_paid'): st.column_config.NumberColumn(format='%.0f'),
+            t('risk.col_link'): st.column_config.LinkColumn(display_text=t('risk.col_link_text'))})
+        st.caption(t('risk.evo_note'))
 
     # ── Take-away ────────────────────────────────────────────────────────────
     def _expression(self, profile: dict):

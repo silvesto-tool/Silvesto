@@ -49,7 +49,7 @@ OTHER = 'other'                  # crypto, currencies: shown, but not part of th
 CONFIG_KEY = 'asset_allocation'
 DEFAULTS = {'mode': 'fixed', 'stocks': 50, 'bonds': 40, 'commodities': 10, 'band': 5, 'shift': 10}
 MODES = ('fixed', 'variable')
-MAX_CLASS = 80                   # no class above this share, whatever is entered
+MAX_CLASS = 90                   # no class above this share (90/0/10 = stocks plus gold only)
 ALERT_AT = 3                     # warnings that trigger the shift
 MIN_SIGNALS = 4                  # fewer readable signs: no verdict, the fixed target counts
 
