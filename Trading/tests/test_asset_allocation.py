@@ -489,6 +489,7 @@ def test_texts_and_wiring():
     keys |= {f'al.kind_{k}' for v in ac.SAFE_KINDS.values() for k in v}
     keys |= {f'al.why_{w}' for w in ('size', 'implausible', 'yield', 'payout', 'flags', 'incomplete', 'weak_part')}
     keys |= {f'al.cut_{k}' for k in ('sector', 'length', 'double')}
+    keys |= {f'al.cut_only_{k}' for k in ('sector', 'length', 'double')}
     keys |= {f'al.mat_note_{r}' for r in mat.REGION.values()}
     from tradinglib import stock_styles as ss
     keys |= {f'al.style_{s}' for s in ss.STYLES} | {f'al.bt_{r}' for r in ss.REBALANCE}
@@ -507,3 +508,16 @@ def test_texts_and_wiring():
     assert app_edition.active_route({'asset_allocation': 'true'}) == 'asset_allocation'
     for f in ('asset_allocation_page.html', 'asset_allocation_page_en.html'):
         assert (ROOT / 'HELP' / f).exists()
+
+
+def test_cut_text_names_one_reason_in_one_sentence():
+    import tradinglib.asset_allocation_page as aap
+    from tradinglib.i18n import t
+    opt = {**ac.DEFAULTS, 'balanced': 5, 'count': 20}
+    cut = {'sector': 63, 'length': 0, 'double': 0, 'home': 0, 'wanted': 0, 'abroad': 0, 'main': 'EUR', 'short': {}}
+    text = aap._cut_text(cut, 20, opt, "EUR")
+    assert t('al.cut_only_sector', n=63, max=5, count=20) in text
+    assert t('al.cut_sector', n=63, max=5, count=20) not in text
+    cut.update(length=4, double=2)
+    text = aap._cut_text(cut, 20, opt, "EUR")
+    assert t('al.cut_missing', n=69) in text and t('al.cut_sector', n=63, max=5, count=20) in text

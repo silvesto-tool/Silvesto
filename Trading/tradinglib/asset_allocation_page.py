@@ -102,8 +102,9 @@ def render(username: str = '', db_path: str = 'database', currency: str = 'EUR',
     st.title(t('al.title'))
     st.caption(t('al.subtitle'))
     table = _table(db_path, dt.date.today().isoformat(), _stamp())
-    tab_split, tab_risk, tab_cand = st.tabs(
-        [t('al.tab_split'), t('al.tab_risk'), t('al.tab_candidates')], key='al_tabs', on_change='rerun')
+    tab_split, tab_risk, tab_cand, tab_tranche = st.tabs(
+        [t('al.tab_split'), t('al.tab_risk'), t('al.tab_candidates'), t('tr.tab')],
+        key='al_tabs', on_change='rerun')
     want = {c: 0.0 for c in al.CLASSES}
     with tab_split:
         want = _split(table, username, db_path, currency)
@@ -114,6 +115,10 @@ def render(username: str = '', db_path: str = 'database', currency: str = 'EUR',
     with tab_cand:
         if tab_cand.open:                # reads the prices of several hundred funds
             _candidates(username, db_path, currency, want)
+    with tab_tranche:
+        if tab_tranche.open:
+            import tradinglib.tranche_page as tpg
+            tpg.render(username, db_path, currency, want, float(ac.settings(username)['amount']))
 
 
 # ---------------------------------------------------------------------------
@@ -414,30 +419,13 @@ def _candidates(username: str, db_path: str, currency: str, want: dict | None = 
                       **{f'{c}_pct': _num(want.get(c, 0.0), 0) for c in al.CLASSES}))
 
     st.subheader(t('al.cls_stocks'))
-    with st.spinner(t('al.loading')):
-        rated = _rated(tuple(opt['indices']), db_path, currency, day)
-    universe = (rated[(rated['market_cap'] >= opt['min_cap']) & rated['sector'].fillna('').ne('')]
-                if not rated.empty else rated)
+    rated, universe = _universe(opt, db_path, currency, day)
     sig = pd.DataFrame()
-    need_div = (style in ss.NEEDS_DIVIDENDS or (weighting == 'evo' and style != 'quality')
-                or bool(st.session_state.get(_DIV_KEY)))
     if len(universe) and (style != 'quality' or opt['amount'] > 0 or max_atr is not None):
-        with st.spinner(t('al.loading_history_div' if need_div else 'al.loading_history')):
-            panel = _panel(tuple(universe.index), tuple(universe['currency'].fillna(currency).items()),
-                           db_path, currency, day, need_div)
-        if panel:
-            sig = ss.signals(panel, panel['close'].index[-1])
+        sig = _signals_now(universe, style, weighting, db_path, currency, day)
 
     if style == 'quality':
-        found, why, cut = ac.pick_stocks(rated, opt, currency, keep_meta)
-        dropped = 0
-        if max_atr is not None and len(found) and len(sig):
-            keep = ss.allowed(sig.reindex(found.index), max_atr)
-            dropped = int((~keep).sum())
-            found = found[keep.to_numpy()]
-        listed = len(found)
-        if len(now):
-            found = _with_held(found, rated, keep_meta)
+        found, why, cut, dropped, listed = _pick_quality(rated, opt, currency, keep_meta, sig, max_atr, now)
         if found.empty:
             st.info(t('al.no_stocks') if rated.empty else t('al.none_left'))
         else:
@@ -477,12 +465,7 @@ def _candidates(username: str, db_path: str, currency: str, want: dict | None = 
     elif sig.empty:
         st.info(t('al.no_stocks'))
     else:
-        meta = universe
-        if len(now):
-            outside = keep_meta.loc[~keep_meta.index.isin(universe.index)]
-            meta = pd.concat([universe, outside]) if len(outside) else universe
-        names = ss.select(sig, style, meta, per, max_atr, mix, taken=list(now.index))
-        names += [tk for tk in now.index if tk not in names]
+        names, meta = _pick_style(sig, style, universe, keep_meta, now, per, max_atr, mix)
         if not names:
             st.info(t('al.none_left'))
         else:
@@ -525,6 +508,107 @@ def _candidates(username: str, db_path: str, currency: str, want: dict | None = 
         else:
             _fund_table(funds, held, currency, cls)
     st.caption(t('al.cand_note'))
+
+
+def _universe(opt: dict, db_path: str, currency: str, day: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(rated stocks of the chosen indices, the part above the smallest market value with a sector)."""
+    with st.spinner(t('al.loading')):
+        rated = _rated(tuple(opt['indices']), db_path, currency, day)
+    universe = (rated[(rated['market_cap'] >= opt['min_cap']) & rated['sector'].fillna('').ne('')]
+                if not rated.empty else rated)
+    return rated, universe
+
+
+def _signals_now(universe: pd.DataFrame, style: str, weighting: str, db_path: str, currency: str,
+                 day: str) -> pd.DataFrame:
+    """Price figures of the universe as of the last day of the panel (empty without prices)."""
+    need_div = (style in ss.NEEDS_DIVIDENDS or (weighting == 'evo' and style != 'quality')
+                or bool(st.session_state.get(_DIV_KEY)))
+    with st.spinner(t('al.loading_history_div' if need_div else 'al.loading_history')):
+        panel = _panel(tuple(universe.index), tuple(universe['currency'].fillna(currency).items()),
+                       db_path, currency, day, need_div)
+    return ss.signals(panel, panel['close'].index[-1]) if panel else pd.DataFrame()
+
+
+def _pick_quality(rated: pd.DataFrame, opt: dict, currency: str, keep_meta, sig: pd.DataFrame, max_atr,
+                  now: pd.Series) -> tuple:
+    """(list, reasons left out, cut, number cut by the profile, number listed) of the quality rule;
+    the kept stocks of the depot join the list."""
+    found, why, cut = ac.pick_stocks(rated, opt, currency, keep_meta)
+    dropped = 0
+    if max_atr is not None and len(found) and len(sig):
+        keep = ss.allowed(sig.reindex(found.index), max_atr)
+        dropped = int((~keep).sum())
+        found = found[keep.to_numpy()]
+    listed = len(found)
+    if len(now):
+        found = _with_held(found, rated, keep_meta)
+    return found, why, cut, dropped, listed
+
+
+def _pick_style(sig: pd.DataFrame, style: str, universe: pd.DataFrame, keep_meta, now: pd.Series, per: int,
+                max_atr, mix) -> tuple[list, pd.DataFrame]:
+    """(names, master data) of a price rule; kept stocks fill their sector places first."""
+    meta = universe
+    if len(now):
+        outside = keep_meta.loc[~keep_meta.index.isin(universe.index)]
+        meta = pd.concat([universe, outside]) if len(outside) else universe
+    names = ss.select(sig, style, meta, per, max_atr, mix, taken=list(now.index))
+    names += [tk for tk in now.index if tk not in names]
+    return names, meta
+
+
+def stock_targets(username: str, db_path: str, currency: str, base: float) -> dict:
+    """Target list of the stock part for a purchase plan of another tab (tranches): the same
+    rule, weighting, profile cut, currency shares and smallest position as the candidates tab.
+
+    *base*: value the stock part will reach (sets the smallest weight). With 'keep depot' the
+    held stocks take their places first and count as held; without it only held stocks that
+    are on the list count. Returns ``weights`` (sum 1), ``price`` (every stock of the universe),
+    ``region`` (None without
+    currency shares), ``names`` (ticker -> name), ``now`` (held value per stock in *currency*),
+    ``min_buy`` and ``day``; ``weights`` is empty when nothing is left."""
+    from tradinglib import risk_profile as rp
+    opt = ac.settings(username)
+    profile = rp.resolve(username=username)
+    weighting = rp.settings(username)['weighting']
+    style, per, mix = opt['style'], opt['balanced'] or 3, ac.shares(opt)
+    max_atr = profile.get('max_atr_pct') if opt['profile_cut'] else None
+    day = dt.date.today().isoformat()
+    pos = _positions(username, db_path, currency)
+    stocks = pos[(pos['cls'] == 'stocks') & (pos['value'] > 0)] if len(pos) else pos
+    held = stocks.groupby('ticker')['value'].sum() if len(stocks) else pd.Series(dtype=float)
+    now = held if opt['keep_depot'] else pd.Series(dtype=float)
+    keep_meta = _held_meta(tuple(now.index), db_path, day) if len(now) else None
+    min_w = ac.min_weight({**opt, 'amount': max(opt['amount'], 1.0)}, max(base, float(now.sum()), 1.0))
+    out = {'weights': pd.Series(dtype=float), 'price': pd.Series(dtype=float), 'region': None,
+           'names': {}, 'now': now, 'min_buy': float(opt['min_position']), 'day': day}
+    rated, universe = _universe(opt, db_path, currency, day)
+    if universe.empty:
+        return out
+    sig = _signals_now(universe, style, weighting, db_path, currency, day)
+    if style == 'quality':
+        found = _pick_quality(rated, opt, currency, keep_meta, sig, max_atr, now)[0]
+        if found.empty:
+            return out
+        names, meta = list(found.index), found
+        region = cm.region_of(found['currency']) if mix else None
+        first = _book(names, sig, weighting, 1.0, found, region, mix, min_w)
+    else:
+        if sig.empty:
+            return out
+        names, meta = _pick_style(sig, style, universe, keep_meta, now, per, max_atr, mix)
+        if not names:
+            return out
+        region = cm.region_of(meta['currency'].reindex(names)) if mix else None
+        first = _book(names, sig, weighting, 1.0, region=region, shares=mix, min_weight=min_w)
+    w = first['weight'][first['weight'] > 0]
+    if not opt['keep_depot']:
+        out['now'] = held.reindex(held.index.intersection(w.index))
+    out.update(weights=w, price=sig['price'] if len(sig) else pd.Series(np.nan, index=w.index),
+               region=region.reindex(w.index) if region is not None else None,
+               names=meta['name'].reindex(w.index).fillna('').to_dict())
+    return out
 
 
 def _book(names, sig: pd.DataFrame, weighting: str, amount: float,
@@ -823,9 +907,13 @@ def _cut_text(cut: dict, listed: int, opt: dict, currency: str) -> str:
     missing = cut['sector'] + cut['length'] + cut['double']
     out = [t('al.cut_passed', n=listed + missing, listed=listed)]
     if missing:
-        bits = [t(f'al.cut_{k}', n=cut[k], max=opt['balanced'] or opt['per_sector'], count=opt['count'])
-                for k in ('sector', 'length', 'double') if cut[k]]
-        out.append(t('al.cut_missing', n=missing) + ' ' + '; '.join(bits) + '.')
+        args = {'max': opt['balanced'] or opt['per_sector'], 'count': opt['count']}
+        reasons = [k for k in ('sector', 'length', 'double') if cut[k]]
+        if len(reasons) == 1:
+            out.append(t(f'al.cut_only_{reasons[0]}', n=missing, **args))
+        else:
+            bits = [t(f'al.cut_{k}', n=cut[k], **args) for k in reasons]
+            out.append(t('al.cut_missing', n=missing) + ' ' + '; '.join(bits) + '.')
     if ac.shares(opt):
         if opt['balanced'] and cut['short']:
             out.append(t('al.cut_short', max=opt['balanced'],
