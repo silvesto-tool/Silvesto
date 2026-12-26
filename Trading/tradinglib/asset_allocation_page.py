@@ -362,10 +362,17 @@ def _candidates(username: str, db_path: str, currency: str, want: dict | None = 
                 hint += '\n\n' + t(f'al.idle_{idle[key]}')
             new[key] = c.number_input(t(f'al.opt_{key}', cur=currency), kind(lo), kind(hi), kind(opt[key]),
                                       help=hint, disabled=key in idle)
-        c1, c2 = st.columns([1, 2])
+        c1, c3, c2 = st.columns([1, 1, 2])
         new['amount'] = c1.number_input(t('al.amount', cur=currency), 0.0, float(ac.AMOUNT_MAX),
                                         float(opt['amount']), step=1000.0, format='%.0f',
                                         help=t('al.amount_help', cur=currency))
+        lo, hi = ac.LIMITS['min_position']
+        hint = t('al.opt_min_position_help', cur=currency)
+        if 'min_position' in idle:
+            hint += '\n\n' + t(f"al.idle_{idle['min_position']}")
+        new['min_position'] = c3.number_input(t('al.opt_min_position', cur=currency), float(lo), float(hi),
+                                              float(opt['min_position']), step=100.0, format='%.0f',
+                                              help=hint, disabled='min_position' in idle)
         new['profile_cut'] = c2.checkbox(t('al.profile_cut', name=t(f"risk.name_{profile['name']}")),
                                          value=opt['profile_cut'], help=t('al.profile_cut_help'))
         new['keep_depot'] = c2.checkbox(t('al.keep_depot'), value=opt['keep_depot'], help=t('al.keep_depot_help'))
@@ -399,6 +406,8 @@ def _candidates(username: str, db_path: str, currency: str, want: dict | None = 
     keep_meta = _held_meta(tuple(now.index), db_path, day) if len(now) else None
     want = want or al.target(al.settings(username), None)
     amount = {c: opt['amount'] * want.get(c, 0.0) / 100 for c in al.CLASSES}
+    min_w = ac.min_weight(opt, max(amount['stocks'], float(now.sum())))
+    min_buy = float(opt['min_position']) if min_w > 0 else 0.0
     if opt['amount'] > 0:
         st.markdown(t('al.amount_split', total=_num(opt['amount'], 0), cur=currency,
                       **{c: _num(v, 0) for c, v in amount.items()},
@@ -437,21 +446,25 @@ def _candidates(username: str, db_path: str, currency: str, want: dict | None = 
             for c in ('hot', 'fallen', 'yield_jump'):
                 found[c] = found[c].astype('boolean').fillna(False).astype(bool)
             region = cm.region_of(found['currency']) if mix else None
-            weights = _book(found.index, sig, weighting, 1.0, found, region, mix)['weight']
+            first = _book(found.index, sig, weighting, 1.0, found, region, mix, min_w)
+            weights = first['weight']
             if len(now):
-                book = _keep_book(now, weights, amount['stocks'], sig, opt['amount'] > 0, region)
-                book, skipped = _drop_unfunded(book)
-                found = found.loc[found.index.isin(book.index)]
+                book = _keep_book(now, weights, amount['stocks'], sig, opt['amount'] > 0, region, min_buy)
             else:
-                book = (_book(found.index, sig, weighting, amount['stocks'], found, region, mix)
+                book = (_book(found.index, sig, weighting, amount['stocks'], found, region, mix, min_w)
                         if opt['amount'] > 0 else None)
+            out = _without_money(found.index, weights, book, first.attrs['small'], weighting)
+            book = book.drop(index=out.index.intersection(book.index)) if book is not None else None
+            gone, found = found.loc[out.index], found.drop(index=out.index)
             _stock_table(found, held, currency, book, region)
             _book_caption(book if opt['amount'] > 0 else None, currency)
+            _top_up_caption(book, opt['min_position'], currency)
             if len(now):
-                _keep_caption(book, found['name'], amount['stocks'], opt['amount'] > 0, currency, skipped)
+                _keep_caption(book, found['name'], amount['stocks'], opt['amount'] > 0, currency)
             if mix:
                 after = book['after'] / book['after'].sum() if len(now) and book['after'].sum() > 0 else weights
                 _region_caption(after, region, mix, opt['count'] if not opt['balanced'] else None)
+            _out_table(gone, out, gone['dividendYield'], region, opt, currency)
             if not len(now):
                 _rebalance(username, db_path, currency, weights, found['name'])
         if len(why):
@@ -475,20 +488,25 @@ def _candidates(username: str, db_path: str, currency: str, want: dict | None = 
         else:
             region = cm.region_of(meta['currency'].reindex(names)) if mix else None
             if len(now):
-                weights = _book(names, sig, weighting, 1.0, region=region, shares=mix)['weight']
-                book = _keep_book(now, weights, amount['stocks'], sig, opt['amount'] > 0, region)
-                book, skipped = _drop_unfunded(book)
-                names = [tk for tk in names if tk in book.index]
+                first = _book(names, sig, weighting, 1.0, region=region, shares=mix, min_weight=min_w)
+                book = _keep_book(now, first['weight'], amount['stocks'], sig, opt['amount'] > 0, region, min_buy)
             else:
-                book = _book(names, sig, weighting, amount['stocks'], region=region, shares=mix)
+                first = book = _book(names, sig, weighting, amount['stocks'], region=region, shares=mix,
+                                     min_weight=min_w)
+            out = _without_money(names, first['weight'], book, first.attrs['small'], weighting)
+            book = book.drop(index=out.index.intersection(book.index))
+            gone = meta.loc[list(out.index)]
+            names = [tk for tk in names if tk not in out.index]
             _style_table(meta.loc[names], sig.reindex(names), book, held, currency, style, region)
             _book_caption(book if opt['amount'] > 0 else None, currency)
+            _top_up_caption(book, opt['min_position'], currency)
             if len(now):
-                _keep_caption(book, meta['name'], amount['stocks'], opt['amount'] > 0, currency, skipped)
+                _keep_caption(book, meta['name'], amount['stocks'], opt['amount'] > 0, currency)
             if mix:
                 after = (book['after'] / book['after'].sum() if len(now) and book['after'].sum() > 0
                          else book['weight'])
                 _region_caption(after, region, mix, None)
+            _out_table(gone, out, sig['yield'].reindex(gone.index) * 100, region, opt, currency)
             if not len(now):
                 _rebalance(username, db_path, currency, book['weight'], universe['name'])
             st.caption(t('al.style_note', n=len(names), per=per, sectors=meta.loc[names, 'sector'].nunique(),
@@ -511,10 +529,11 @@ def _candidates(username: str, db_path: str, currency: str, want: dict | None = 
 
 def _book(names, sig: pd.DataFrame, weighting: str, amount: float,
           found: pd.DataFrame | None = None, region: pd.Series | None = None,
-          shares: dict | None = None) -> pd.DataFrame:
+          shares: dict | None = None, min_weight: float = 0.0) -> pd.DataFrame:
     """Weight, amount and whole shares per stock. A quality list weighs 'evo' by today's
     dividends (market value x yield); its stocks need not have a dividend history. With
-    *region* and *shares* each trading-currency region holds its share."""
+    *region* and *shares* each trading-currency region holds its share. Stocks left out by
+    *min_weight* are in ``attrs['small']``."""
     names = list(names)
     s = (sig.reindex(names) if len(sig)
          else pd.DataFrame(np.nan, index=names, columns=['price', 'vol', 'evo']))
@@ -524,7 +543,10 @@ def _book(names, sig: pd.DataFrame, weighting: str, amount: float,
     if s['vol'].isna().any():                     # a kept stock outside the panel: an average volatility
         s = s.copy()
         s['vol'] = s['vol'].fillna(s['vol'].median())
-    return ss.order(amount, ss.weigh(names, s, weighting, region=region, shares=shares), s['price'])
+    w = ss.weigh(names, s, weighting, region=region, shares=shares, min_weight=min_weight)
+    out = ss.order(amount, w, s['price'])
+    out.attrs['small'] = [tk for tk in names if tk not in w.index]
+    return out
 
 
 def _with_held(found: pd.DataFrame, rated: pd.DataFrame, meta: pd.DataFrame) -> pd.DataFrame:
@@ -538,23 +560,66 @@ def _with_held(found: pd.DataFrame, rated: pd.DataFrame, meta: pd.DataFrame) -> 
 
 
 def _keep_book(now: pd.Series, weights: pd.Series, goal: float, sig: pd.DataFrame, has_amount: bool,
-               region: pd.Series | None = None) -> pd.DataFrame:
+               region: pd.Series | None = None, min_buy: float = 0.0) -> pd.DataFrame:
     """Buy-only plan: the money up to *goal* (stock part of the amount) goes to stocks below their weight."""
     money = max(goal - float(now.sum()), 0.0) if has_amount else 0.0
     price = sig['price'] if len(sig) else None
-    return ss.buy_plan(now, weights, money, price, region)
+    return ss.buy_plan(now, weights, money, price, region, min_buy)
 
 
-def _drop_unfunded(book: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-    """Without the new stocks that get no money (their region is already full), when there is money."""
-    if book['buy'].sum() <= 0:
-        return book, 0
-    skip = book.index[book['action'] == 'none']
-    return book.drop(index=skip), len(skip)
+def _without_money(names, weights: pd.Series, book: pd.DataFrame | None, light: list,
+                   weighting: str) -> pd.Series:
+    """Reason per listed, not held stock that gets no money: ``small`` (below the smallest
+    position), ``nodiv``/``zero`` (the weighting gives it nothing -- 'evo' without dividends)
+    or ``region`` (keeping the depot: its region is already full). *weights* hold the positive
+    weights only, *light* the stocks the minimum weight took out."""
+    keep = book is not None and 'action' in book
+    held = book['now'] > 0 if keep else pd.Series(dtype=bool)
+    funded = keep and book['buy'].sum() > 0
+    out = {}
+    for tk in names:
+        if held.get(tk, False):
+            continue
+        if tk in light or (keep and tk in book.index and book.at[tk, 'action'] == 'small'):
+            out[tk] = 'small'
+        elif weights.get(tk, 0) <= 0:
+            out[tk] = 'nodiv' if weighting == 'evo' else 'zero'
+        elif funded and tk in book.index and book.at[tk, 'action'] == 'none':
+            out[tk] = 'region'
+    return pd.Series(out, dtype=object)
 
 
-def _keep_caption(book: pd.DataFrame, names: pd.Series, goal: float, has_amount: bool, currency: str,
-                  skipped: int = 0) -> None:
+def _top_up_caption(book: pd.DataFrame | None, minimum: float, currency: str) -> None:
+    """Note on the top-ups of held stocks the smallest position dropped."""
+    if book is None or 'now' not in book:
+        return
+    top = [tk for tk in book.attrs.get('small', []) if tk in book.index and book.at[tk, 'now'] > 0]
+    if top:
+        st.caption(t('al.min_top', n=len(top), min=_num(minimum, 0), cur=currency))
+
+
+def _out_table(gone: pd.DataFrame, why: pd.Series, dy: pd.Series, region: pd.Series | None,
+               opt: dict, currency: str) -> None:
+    """Second table: stocks the rule picked that get no money, with the reason."""
+    if gone.empty:
+        return
+    st.markdown(f"**{t('al.out_head', n=len(gone))}**")
+    st.caption(t('al.out_note'))
+    text = {'small': t('al.out_small', min=_num(opt['min_position'], 0), cur=currency),
+            'nodiv': t('al.out_nodiv'), 'zero': t('al.out_zero'), 'region': t('al.out_region')}
+    show = pd.DataFrame({'ticker': [_viewer_url(x) for x in gone.index], 'name': gone['name'].to_numpy(),
+                         'sector': gone['sector'].to_numpy(),
+                         'dy': pd.to_numeric(dy.reindex(gone.index), errors='coerce').to_numpy(),
+                         'why': [text[why[tk]] for tk in gone.index]})
+    if region is not None:
+        show.insert(3, 'region', [t(f'al.region_name_{r}') for r in region.reindex(gone.index)])
+    st.dataframe(show, hide_index=True, width='stretch', column_config={
+        'ticker': _link(), 'name': t('al.col_name'), 'sector': t('al.col_sector'), 'region': t('al.col_region'),
+        'dy': st.column_config.NumberColumn(t('al.col_yield'), format='%.1f'),
+        'why': t('al.col_why')})
+
+
+def _keep_caption(book: pd.DataFrame, names: pd.Series, goal: float, has_amount: bool, currency: str) -> None:
     held = book[book['now'] > 0]
     args = dict(n=len(held), held=_num(held['now'].sum(), 0), cur=currency, goal=_num(goal, 0))
     if not has_amount:
@@ -572,8 +637,6 @@ def _keep_caption(book: pd.DataFrame, names: pd.Series, goal: float, has_amount:
         text += ' ' + t('al.keep_over', n=len(over),
                         names=', '.join(f'{label[tk] or tk} ({_num(over.at[tk, "now"], 0)} → '
                                         f'{_num(over.at[tk, "target"], 0)})' for tk in top))
-    if skipped:
-        text += ' ' + t('al.keep_skipped', n=skipped)
     st.caption(text)
 
 
@@ -682,8 +745,9 @@ def _backtest(universe: pd.DataFrame, opt: dict, weighting: str, max_atr, per: i
         reb = c2.radio(t('al.bt_rebalance'), tuple(ss.REBALANCE), horizontal=True,
                        format_func=lambda r: t(f'al.bt_{r}'))
         run = st.form_submit_button(t('al.bt_run'), help=t('al.bt_run_help'))
+    min_w = ac.min_weight(opt, amount)
     key = (tuple(universe.index), weighting, per, max_atr, years, reb, day,
-           tuple(sorted(mix.items())) if mix else None)
+           tuple(sorted(mix.items())) if mix else None, min_w)
     store = st.session_state.setdefault(_BT_KEY, {})
     if run and key not in store:
         st.session_state[_DIV_KEY] = True
@@ -692,7 +756,7 @@ def _backtest(universe: pd.DataFrame, opt: dict, weighting: str, max_atr, per: i
                            db_path, currency, day, True)
         with st.spinner(t('al.bt_running')):
             store.clear()
-            store[key] = ss.compare(panel, universe, weighting, per, years, reb, max_atr, mix)
+            store[key] = ss.compare(panel, universe, weighting, per, years, reb, max_atr, mix, min_w)
     if key not in store:
         st.caption(t('al.bt_intro'))
         return
@@ -748,6 +812,8 @@ def _backtest(universe: pd.DataFrame, opt: dict, weighting: str, max_atr, per: i
         st.dataframe(years_tab.round(1), width='stretch')
     st.caption(t('al.bt_note', weighting=t(f'risk.rule_{weighting}'), per=per, cost=_num(ss.COST * 100),
                  rebalance=t(f'al.bt_{reb}')))
+    if min_w > 0:
+        st.caption(t('al.bt_min_note', min=_num(opt['min_position'], 0), cur=currency, pct=_num(min_w * 100)))
     if mix:
         st.caption(t('al.bt_mix_note', **{r: mix[r] for r in cm.REGIONS}))
 

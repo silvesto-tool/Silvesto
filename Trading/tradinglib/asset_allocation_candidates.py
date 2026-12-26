@@ -30,7 +30,8 @@ one company, above three the gain is small and some sectors run out of candidate
 
 ``style`` picks the rule of the stock list: ``quality`` is the ranking above, the others come
 from :mod:`stock_styles` (cash flow, momentum, trend, ...) and need prices only, so they can be
-replayed. ``amount`` splits a sum over the three parts and the listed stocks; ``profile_cut``
+replayed. ``amount`` splits a sum over the three parts and the listed stocks; no stock gets
+less than ``min_position`` of it (smaller ones are left out, see ``min_weight``); ``profile_cut``
 leaves out stocks whose ATR is above the limit of the user's risk profile.
 
 ``price_state`` adds how far the price has run or fallen. It warns and never filters: a stock
@@ -63,9 +64,10 @@ DEFAULT_INDICES = ('^GDAXI', '^MDAXI', '^STOXX50E', '^FCHI', '^SSMI', '^FTSE', '
 DEFAULTS = {'indices': list(DEFAULT_INDICES), 'min_cap': 5.0, 'min_yield': 2.0,
             'max_payout': 80.0, 'per_sector': 3, 'count': 20, 'min_home': 50, 'balanced': 0,
             'style': 'quality', 'amount': 0.0, 'profile_cut': True,
-            'region_mix': False, 'regions': None, 'keep_depot': False}
+            'region_mix': False, 'regions': None, 'keep_depot': False, 'min_position': 500.0}
 LIMITS = {'min_cap': (0, 500), 'min_yield': (0, 10), 'max_payout': (20, 150),
-          'per_sector': (1, 20), 'count': (5, 60), 'min_home': (0, 100)}
+          'per_sector': (1, 20), 'count': (5, 60), 'min_home': (0, 100),
+          'min_position': (0, 1_000_000)}
 AMOUNT_MAX = 100_000_000
 BALANCED = (0, 2, 3)             # stocks per sector; 0 = list by points
 PARTS = ('valuation', 'profit', 'dividend')
@@ -143,11 +145,11 @@ def shares(opt: dict) -> dict | None:
 
 
 def idle_fields(opt: dict) -> dict:
-    """Settings that do nothing with *opt*, mapped to the reason (``style``, ``balanced``,
-    ``regions``). Dividend and payout limits only filter the quality list; length, sector
-    limit and home share only shape the list by points; the home share also gives way to
-    the currency split."""
-    out = {}
+    """Settings that do nothing with *opt*, mapped to the reason (``amount``, ``style``,
+    ``balanced``, ``regions``). The smallest position needs an amount; dividend and payout
+    limits only filter the quality list; length, sector limit and home share only shape the
+    list by points; the home share also gives way to the currency split."""
+    out = {} if opt.get('amount', 0) > 0 else {'min_position': 'amount'}
     if opt.get('style', 'quality') != 'quality':
         for key in ('min_yield', 'max_payout', 'per_sector', 'count', 'min_home'):
             out[key] = 'style'
@@ -159,6 +161,14 @@ def idle_fields(opt: dict) -> dict:
     if shares(opt):
         out['min_home'] = 'regions'
     return out
+
+
+def min_weight(opt: dict, base: float) -> float:
+    """Smallest weight of one stock: ``min_position`` against *base* (the money of the stock
+    part); 0 without an amount or without a minimum."""
+    if opt.get('amount', 0) <= 0 or opt.get('min_position', 0) <= 0 or base <= 0:
+        return 0.0
+    return float(opt['min_position']) / float(base)
 
 
 def settings(username: str) -> dict:

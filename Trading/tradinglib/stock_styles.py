@@ -321,13 +321,30 @@ def select(sig: pd.DataFrame, style: str, meta: pd.DataFrame, per_sector: int,
 
 
 def weigh(names, sig: pd.DataFrame, rule: str = 'equal', cap: float = CAP,
-          region: pd.Series | None = None, shares: dict | None = None) -> pd.Series:
+          region: pd.Series | None = None, shares: dict | None = None,
+          min_weight: float = 0.0) -> pd.Series:
     """Weights (sum 1) of *names*: equal, by share of dividends or by inverse volatility.
 
     ``evo`` gives a stock without dividends nothing as long as one of them pays. With
-    *region* and *shares* every trading-currency region gets exactly its share."""
-    from tradinglib.depot_weighting import cap_weights
+    *region* and *shares* every trading-currency region gets exactly its share.
+
+    With *min_weight* a stock that would get less is left out (it is missing from the
+    result) and the others are weighed again; the smallest one goes first, one at a time,
+    because every removal lifts the rest."""
     names = list(names)
+    w = _weights(names, sig, rule, cap, region, shares)
+    while min_weight > 0 and len(w) > 1:
+        small = w[(w > 0) & (w < min_weight - 1e-12)]
+        if small.empty:
+            break
+        names.remove(small.idxmin())
+        w = _weights(names, sig, rule, cap, region, shares)
+    return w
+
+
+def _weights(names: list, sig: pd.DataFrame, rule: str, cap: float,
+             region: pd.Series | None, shares: dict | None) -> pd.Series:
+    from tradinglib.depot_weighting import cap_weights
     if not names:
         return pd.Series(dtype=float)
     w = pd.Series(1.0, index=names)
@@ -380,7 +397,8 @@ def rebalance_days(index: pd.DatetimeIndex, years: int, rebalance: str = 'quarte
 
 def backtest(panel: dict, meta: pd.DataFrame, style: str, weight: str = 'equal', per_sector: int = 3,
              years: int = 10, rebalance: str = 'quarterly', max_atr: float | None = None,
-             cost: float = COST, end=None, shares: dict | None = None) -> tuple[pd.Series, float]:
+             cost: float = COST, end=None, shares: dict | None = None,
+             min_weight: float = 0.0) -> tuple[pd.Series, float]:
     """(value of 1 over time, turnover per year) of a rule replayed point in time.
 
     *style* can also be ``BENCH`` (every stock, equal), ``BENCH_MIX`` (every stock, equal
@@ -408,7 +426,7 @@ def backtest(panel: dict, meta: pd.DataFrame, style: str, weight: str = 'equal',
             w = w / w.sum() if w.sum() > 0 else w
         else:
             w = weigh(select(sig, style, meta, per_sector, max_atr, shares), sig, weight,
-                      region=region, shares=shares)
+                      region=region, shares=shares, min_weight=min_weight)
         if w.empty:
             parts.append(pd.Series(value, index=ret.loc[d:nxt].index[1:]))
             continue
@@ -461,10 +479,11 @@ def yearly(curve: pd.Series) -> pd.Series:
 
 def compare(panel: dict, meta: pd.DataFrame, weight: str = 'equal', per_sector: int = 3, years: int = 10,
             rebalance: str = 'quarterly', max_atr: float | None = None,
-            shares: dict | None = None) -> tuple[pd.DataFrame, dict]:
+            shares: dict | None = None, min_weight: float = 0.0) -> tuple[pd.DataFrame, dict]:
     """(stats per rule plus the references, curves); rules without dividends are left out
     when the panel has none. With *shares* the rules split by trading currency, and
-    ``BENCH_MIX`` shows what the split alone did to all stocks."""
+    ``BENCH_MIX`` shows what the split alone did to all stocks. *min_weight* (smallest
+    position, as a share of the stock part) applies to the rules, not to the references."""
     rows = [BENCH] + ([BENCH_MIX] if shares else []) + [EVO_MARKET] + list(REPLAYABLE)
     if not panel.get('has_dividends'):
         rows = [r for r in rows if r not in NEEDS_DIVIDENDS + (EVO_MARKET,)]
@@ -473,7 +492,8 @@ def compare(panel: dict, meta: pd.DataFrame, weight: str = 'equal', per_sector: 
     for r in rows:
         curves[r], turns[r] = backtest(panel, meta, r, weight, per_sector, years, rebalance,
                                        None if r in refs else max_atr,
-                                       shares=None if r in (BENCH, EVO_MARKET) else shares)
+                                       shares=None if r in (BENCH, EVO_MARKET) else shares,
+                                       min_weight=0.0 if r in refs else min_weight)
     bench = curves.get(BENCH)
     table = pd.DataFrame({r: {**stats(c, None if r == BENCH else bench), 'turnover': turns[r] * 100}
                           for r, c in curves.items() if len(c) > 1}).T
@@ -519,7 +539,7 @@ REB_ORDER = {'sell_all': 0, 'sell': 1, 'buy': 2, 'new': 3, 'hold': 4}
 
 
 def buy_plan(now: pd.Series, weights: pd.Series, new_money: float, price: pd.Series | None = None,
-             group: pd.Series | None = None) -> pd.DataFrame:
+             group: pd.Series | None = None, min_buy: float = 0.0) -> pd.DataFrame:
     """Invest *new_money* without selling anything: what to buy per stock.
 
     *now*: value per held stock; *weights*: target weights (sum 1) over held and new stocks.
@@ -532,8 +552,14 @@ def buy_plan(now: pd.Series, weights: pd.Series, new_money: float, price: pd.Ser
     share, then inside a group to its stocks below their target: a region the depot already
     overfills gets nothing, even for a new stock of its own.
 
+    With *min_buy* no purchase is smaller: the smallest one below it is dropped and its money
+    goes to the other purchases of its group in proportion to their size (they end a little
+    above their target), one at a time; money of a group with no purchase left stays unspent.
+
     Columns ``now``, ``weight``, ``target``, ``buy``, ``price``, ``shares``, ``value`` (bought),
-    ``after`` and ``action`` (``new``, ``top_up``, ``keep``, ``none`` = listed, no money); ``attrs['rest']`` = money not spent."""
+    ``after`` and ``action`` (``new``, ``top_up``, ``keep``, ``none`` = listed, no money, ``small`` = new,
+    but its purchase would stay below *min_buy*); ``attrs['rest']`` = money not spent,
+    ``attrs['small']`` = stocks whose purchase was dropped by *min_buy*."""
     idx = now.index.union(weights.index)
     cur = now.reindex(idx).fillna(0.0).clip(lower=0).astype(float)
     w = weights.reindex(idx).fillna(0.0).clip(lower=0).astype(float)
@@ -549,6 +575,9 @@ def buy_plan(now: pd.Series, weights: pd.Series, new_money: float, price: pd.Ser
             g_money = g_gap * (money / g_gap.sum())
             inner = gap.groupby(g).transform('sum')
             buy = (gap / inner.where(inner > 0) * g.map(g_money)).fillna(0.0)
+    small = []
+    if min_buy > 0:
+        buy, small = _min_buys(buy, float(min_buy), group)
     p = price.reindex(idx) if price is not None else pd.Series(np.nan, index=idx)
     shares = np.floor(buy / p).where(p > 0)
     value = (shares * p).fillna(0.0)
@@ -556,10 +585,30 @@ def buy_plan(now: pd.Series, weights: pd.Series, new_money: float, price: pd.Ser
     action[(cur <= 0) & (buy <= 0)] = 'none'
     action[(cur > 0) & (buy > 0)] = 'top_up'
     action[(cur <= 0) & (buy > 0)] = 'new'
+    action[action.index.isin(small) & (cur <= 0)] = 'small'
     out = pd.DataFrame({'now': cur, 'weight': w, 'target': target, 'buy': buy, 'price': p, 'shares': shares,
                         'value': value, 'after': cur + value, 'action': action})
     out.attrs['rest'] = float(money - value.sum())
+    out.attrs['small'] = list(small)
     return out
+
+
+def _min_buys(buy: pd.Series, min_buy: float, group: pd.Series | None) -> tuple[pd.Series, list]:
+    """*buy* without purchases below *min_buy*; the dropped tickers in order."""
+    buy = buy.astype(float).copy()
+    g = group.reindex(buy.index).fillna('') if group is not None else pd.Series('', index=buy.index)
+    dropped = []
+    for _ in range(len(buy)):
+        low = buy[(buy > 1e-9) & (buy < min_buy - 1e-9)]
+        if low.empty:
+            break
+        tk = low.idxmin()
+        freed, buy[tk] = float(buy[tk]), 0.0
+        dropped.append(tk)
+        mates = buy.where((g == g[tk]) & (buy > 0), 0.0)
+        if mates.sum() > 0:
+            buy += mates * (freed / float(mates.sum()))
+    return buy, dropped
 
 
 def rebalance_plan(now: pd.Series, target: pd.Series, total: float | None = None) -> pd.DataFrame:

@@ -495,7 +495,7 @@ def test_texts_and_wiring():
     keys |= {f'al.reb_{a}' for a in ss.REB_ORDER}
     from tradinglib import currency_mix as cm
     keys |= {f'al.region_{r}' for r in cm.REGIONS} | {f'al.region_name_{r}' for r in cm.REGIONS}
-    keys |= {f'al.idle_{r}' for r in ('style', 'balanced', 'regions')}
+    keys |= {f'al.idle_{r}' for r in ('style', 'balanced', 'regions', 'amount')}
     for lang in ('de', 'en'):
         d = json.loads((ROOT / 'locales' / f'{lang}.json').read_text(encoding='utf-8'))
         assert not keys - set(d), (lang, keys - set(d))
