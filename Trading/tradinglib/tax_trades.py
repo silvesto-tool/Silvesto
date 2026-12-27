@@ -343,7 +343,7 @@ def backtest_summary(df: pd.DataFrame, tax_setup, capital: float | None = None,
 
 def fund_tickers(tickers, db_path: str = 'database') -> set:
     """Tickers whose ``asset_info.quoteType`` is ETF or fund (read-only; empty on error)."""
-    tickers = [str(x) for x in set(tickers or ()) if x]
+    tickers = [str(x) for x in set(list(tickers) if tickers is not None else []) if x]
     if not tickers:
         return set()
     try:

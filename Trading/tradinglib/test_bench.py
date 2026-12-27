@@ -202,8 +202,8 @@ def score(rows: list[dict]) -> tuple[int, int]:
 ICONS = {'pass': '✅', 'warn': '⚠️', 'fail': '❌', 'na': '–'}
 
 
-def render(container, rows: list[dict], t) -> None:
-    """Verdict list as a small table (*t* = i18n function)."""
+def render(container, rows: list[dict], t, currency: str = '') -> None:
+    """Verdict list as a small table (*t* = i18n function, *currency* for money values)."""
     passed, checked = score(rows)
     container.markdown(f"**{t('bench.title')}** — {t('bench.score', passed=passed, checked=checked)}")
     out = []
@@ -218,7 +218,7 @@ def render(container, rows: list[dict], t) -> None:
         elif r['key'] == 'random':
             shown = f"{v:.0f}"
         elif r['key'] == 'tax':
-            shown = f"{v:+,.0f}"
+            shown = f"{v:+,.0f} {currency}".strip()
         else:
             shown = f"{v:+.1f} pp"
         out.append({t('bench.col_check'): t(f'bench.check_{r["key"]}'),

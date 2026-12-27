@@ -207,3 +207,29 @@ def test_setup_of_reads_simulator_settings(monkeypatch):
     assert s['brackets'][0] == (10000.0, 0.20)
     vals.pop('wd_settings')
     assert tx.setup_of('someone')['regime'] == 'de'
+
+
+def test_fund_tickers_accepts_arrays():
+    # the callers pass df['ticker'].unique() -- a numpy array, whose truth value is ambiguous
+    arr = pd.Series(['AAA', 'BBB', 'AAA']).unique()
+    assert tx.fund_tickers(arr, db_path='no_such_dir') == set()
+    assert tx.fund_tickers(None) == set()
+
+
+def test_render_after_tax_shows_block_with_several_tickers():
+    from streamlit.testing.v1 import AppTest
+
+    def app():
+        import pandas as pd
+        from tradinglib import backtest_widgets as bw
+        df = pd.DataFrame({'ticker': ['AAA', 'BBB', 'CCC'], 'gain': [500.0, -200.0, 300.0],
+                           'buyDate': ['2025-01-02', '2025-02-03', '2025-03-04'],
+                           'sellDate': ['2025-04-01', '2025-05-02', None],
+                           'sellVolume': [1.0, 1.0, None]})
+        bw.render_after_tax(df, system_currency='EUR', budget=10000.0)
+
+    at = AppTest.from_function(app, default_timeout=60)
+    at.run()
+    assert not at.exception
+    assert any('🧾' in m.value for m in at.markdown)
+    assert len(at.metric) == 4

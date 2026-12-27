@@ -72,3 +72,24 @@ def test_bench_texts_exist_in_both_languages():
     for lang in ('de', 'en'):
         loc = json.loads((ROOT / 'locales' / f'{lang}.json').read_text(encoding='utf-8'))
         assert not sorted(k for k in keys if k not in loc), lang
+
+
+def test_render_shows_currency_for_tax_edge():
+    class _Box:
+        def __init__(self):
+            self.frames = []
+
+        def markdown(self, *_a, **_k):
+            pass
+
+        def caption(self, *_a, **_k):
+            pass
+
+        def dataframe(self, df, **_k):
+            self.frames.append(df)
+
+    box = _Box()
+    rows = tb.verdicts({'tax_edge': -1234.0})
+    tb.render(box, rows, lambda k, **kw: k, currency='EUR')
+    shown = box.frames[0]['bench.col_result'].tolist()
+    assert '-1,234 EUR' in shown
