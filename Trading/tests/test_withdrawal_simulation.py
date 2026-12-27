@@ -635,3 +635,16 @@ def test_every_crisis_has_a_label_in_both_languages():
         data = json.load(open(f'locales/{lang}.json', encoding='utf-8'))
         for key in list(ws.CRISIS_ORDER) + ['custom']:
             assert f'wd.crisis.{key}' in data
+
+
+def test_household_switches_change_capital_tax():
+    """Joint assessment in Spain puts the couple on one scale: more tax than splitting."""
+    R = np.full((240, 1), 0.01)
+    base = dict(capital=1_000_000.0, weights=np.array([1.0]), spending=6_000.0, tax='es',
+                n_sims=50, fixed_years=10, initial_gain_share=0.5, care_enabled=False,
+                persons=[ws.Person(age=65), ws.Person(age=63, sex='f')])
+    split = ws.summarize(ws.simulate(ws.SimConfig(**base, tax_shared=True, tax_joint=False), R))
+    joint = ws.summarize(ws.simulate(ws.SimConfig(**base, tax_shared=True, tax_joint=True), R))
+    owner = ws.summarize(ws.simulate(ws.SimConfig(**base, tax_shared=False, tax_joint=False), R))
+    assert joint['bequest_real_p50'] < split['bequest_real_p50']
+    assert owner['bequest_real_p50'] == pytest.approx(joint['bequest_real_p50'], rel=1e-9)

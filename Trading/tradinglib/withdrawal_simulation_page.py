@@ -248,7 +248,7 @@ _SETTINGS_KEY = 'wd_settings'
 # session keys that are not settings: results, buttons, table editors, choices that depend on data
 _NOT_SETTINGS = ('results', 'rules_cmp', 'sust', 'loaded', 'shadow', 'saved_snapshot', 'pending_spend',
                  'banks_ed', 'banks_init', 'banks_saved', 'depot_init', 'depot_saved', 'cls_init_',
-                 'classes_saved', 'tax_brackets_saved',
+                 'classes_saved', 'tax_brackets_saved', 'tax_shared', 'tax_joint', 'tax_hh_saved',
                  'exp_ed', 'exp_saved', 'exp_init',
                  'pending_run', 'use_sust_', 'applied_sust', 'depot_ed', 'banks_ed', 'cls_ed_', 'tax_br_',
                  'chart_sc', 'restored', 'run', 'banks_save', 'tax_save', 'rules_run', 'sust_run',
@@ -817,7 +817,23 @@ def render_withdrawal_simulation(username: str = '') -> None:
         preset = {'brackets': saved_tax['brackets'], 'allowance': saved_tax['allowance'],
                   'fund_exemption': saved_tax['fund_exemption']}
     saved_br = _saved_once('tax_brackets', lambda: _cfg_get(username, _BRACKETS_KEY, {}) or {})
+    from tradinglib import tax_trades as _tx
+    saved_hh = _saved_once('tax_hh', lambda: _cfg_get(username, _tx.HOUSEHOLD_KEY, {}) or {})
     with st.expander(_t('wd.tax_expander', regime=tax_opts[tax]), expanded=False):
+        couple = len(persons) > 1
+        h1, h2 = st.columns(2)
+        tax_shared = h1.toggle(_t('wd.tax_shared'), value=bool(saved_hh.get('shared', True)),
+                               key=_KEY + 'tax_shared', disabled=not couple, help=_t('wd.tax_shared_help'))
+        tax_joint = h2.toggle(_t('wd.tax_joint'), value=bool(saved_hh.get('joint', False)),
+                              key=_KEY + 'tax_joint', disabled=not couple, help=_t('wd.tax_joint_help'))
+        _autosave('tax_hh', username, _tx.HOUSEHOLD_KEY, {'shared': bool(tax_shared), 'joint': bool(tax_joint)})
+        if not couple:
+            tax_shared, tax_joint = True, False
+        tax_units, tax_allow_n = ws.tax_units(len(persons), tax_shared, tax_joint)
+        owners = len(persons) if tax_shared else 1
+        st.caption(_t('wd.tax_hh_note.' + _tx.household_key(
+            _tx.setup(tax, len(persons), tax_shared, tax_joint))))
+
         def _br_base():
             rows = saved_br.get(tax)
             if rows:
@@ -872,7 +888,7 @@ def render_withdrawal_simulation(username: str = '') -> None:
                                      index=reg_keys.index(swt.get('region', 'avg')) if swt.get('region', 'avg')
                                      in reg_keys else 0, key=_KEY + 'wt_region',
                                      disabled=not (wt_on and wt_cap), help=_t('wd.wt_region_help'))
-            n_p = max(len(persons), 1)
+            n_p = max(owners, 1)
             per_now = (total + wt_other) / n_p
             now_tax = 0.0
             if wt_on:
@@ -882,7 +898,7 @@ def render_withdrawal_simulation(username: str = '') -> None:
                                                   wt_region)
                 now_tax = float(now_pp) * n_p
             w2.metric(_t('wd.wt_now'), _eur(now_tax, sym),
-                      help=_t('wd.wt_now_help', per=_eur(per_now, sym), n=len(persons)))
+                      help=_t('wd.wt_now_help', per=_eur(per_now, sym), n=n_p))
             st.caption(_t('wd.wt_caption'))
             wt_kw = {'wealth_tax': wt_on, 'wt_exemption': wt_ex, 'wt_bonus': wt_bonus,
                      'wt_solidarity': wt_sol, 'wt_other': wt_other, 'wt_cap60': wt_cap,
@@ -938,7 +954,7 @@ def render_withdrawal_simulation(username: str = '') -> None:
         div = meta['divYield'].reindex(assets) if with_div else None
         if div is not None:
             # dividends are taxed every year: net at a typical marginal rate (30k income per person)
-            r_div = float(ws.marginal_rate(30_000.0, tax_brackets))
+            r_div = float(ws.marginal_rate(30_000.0 * len(persons) / tax_units, tax_brackets))
             ex = pd.Series([fund_ex if classes.get(t) == 'etf' else 0.0 for t in assets], index=assets)
             div = div * (1.0 - r_div * (1.0 - ex))
         M, stats = ws.build_return_matrix(ret[assets], proxy, years, div, cap if use_cap else None, haircut)
@@ -960,7 +976,7 @@ def render_withdrawal_simulation(username: str = '') -> None:
 
         # start of each scenario: today's split as it is, or switched to the target (taxed)
         tax_rate = 0.0
-        allowance = tax_allow * len(persons)
+        allowance = tax_allow * tax_allow_n
         tf_s = pd.Series(tf, index=M.columns)
         held = depot_weights.reindex(M.columns).fillna(0.0)
         starts = {}
@@ -971,7 +987,7 @@ def render_withdrawal_simulation(username: str = '') -> None:
                 continue
             target_vals = weights[sc] * total * (1.0 - cash_quota)
             sw = ws.switch_cost(held, target_vals, gain_share, tax_rate, allowance, tf_s,
-                                brackets=tax_brackets, persons=len(persons))
+                                brackets=tax_brackets, persons=tax_units)
             risky_after = float(target_vals.sum())
             starts[sc] = {'capital': total - sw['tax'], 'quota': cash_quota, 'tax': sw['tax'],
                           'sold': sw['sold'],
@@ -993,6 +1009,7 @@ def render_withdrawal_simulation(username: str = '') -> None:
                 survivor_factor=survivor, widow_share=widow, inflation=inflation,
                 inflation_mode=infl_mode, inflation_vol=infl_vol, pension_real=pension_real,
                 care_real=care_real, ter=ter, tax=tax, tax_brackets=tax_brackets, tax_allowance=tax_allow,
+                tax_shared=tax_shared, tax_joint=tax_joint,
                 **wt_kw,
                 initial_gain_share=st0['gain'], asset_classes=[str(c) for c in cls_m.values],
                 one_off_expenses=one_off,

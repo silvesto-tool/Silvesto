@@ -126,6 +126,96 @@ def test_page_renders(tmp_path, monkeypatch):
     at = AppTest.from_file(str(script), default_timeout=60).run()
     assert not at.exception, at.exception
     assert len(at.metric) == 4
-    assert len(at.dataframe) == 3          # by holding, by drawdown, all lots
-    assert set(at.dataframe[0].value['ticker']) == {'AAA.DE', 'BBB.MC'}
+    # by reason, reason editor, by holding, by drawdown, all lots
+    assert len(at.dataframe) == 5
+    assert set(at.dataframe[2].value['ticker']) == {'AAA.DE', 'BBB.MC'}
+    assert list(at.dataframe[0].value['source']) == ['Noch nicht eingetragen']
     assert any('52-Wochen-Hoch' in c.value for c in at.caption)
+
+
+# --------------------------------------------------------------- buy reasons
+
+def _lots():
+    return pd.DataFrame({
+        'ticker': ['AAA.DE', 'BBB', 'CCC.MC', 'DDD.L'], 'name': list('ABCD'),
+        'buy_date': pd.to_datetime(['2026-03-10', '2026-03-10', '2026-04-01', '2026-05-04']),
+        'buy_key': ['k1', 'k2', 'k3', 'k4'], 'isin': ['XX0000000001', '', '', ''],
+        'sell_date': pd.NaT, 'shares': 1.0, 'buy_price': 1.0, 'sell_price': np.nan})
+
+
+def test_buy_key_prefers_broker_reference():
+    df = pd.DataFrame([('2026-01-05 10:00', 'buy', 'AAA.DE', 'Alpha', 10, 100.0, 'R-1', 'XX0000000001'),
+                       ('2026-01-06 10:00', 'buy', 'AAA.DE', 'Alpha', 10, 100.0, None, '')],
+                      columns=['timestamp', 'action', 'ticker', 'longName', 'shares', 'price',
+                               'ext_id', 'isin'])
+    lots = br.fifo_lots(df)
+    assert list(lots['buy_key']) == ['ext:R-1', 'ts:2026-01-06 10:00:00|AAA.DE']
+    assert list(lots['isin']) == ['XX0000000001', '']
+
+
+def test_suggest_signal_by_isin_then_ticker_tip_and_plan():
+    signals = pd.DataFrame({
+        # ISIN match although listed under another ticker, 2 days before the buy
+        'ticker': ['AAA', 'BBB', 'BBB'], 'isin': ['XX0000000001', '', ''],
+        'date': ['2026-03-08', '2026-02-01', '2026-03-10'],
+        'strategy': ['Trend', 'Old', 'Dip'], 'ret': [0.12, 0.5, -0.03],
+        'status': ['sold', 'sold', 'open']})
+    tips = pd.DataFrame({'ticker': ['CCC.MC'], 'date': ['2026-03-28']})
+    sug = br.suggest(_lots(), signals, tips, plan_days=['2026-05-04'])
+    assert list(sug['suggested']) == ['signal', 'signal', 'tip', 'plan']
+    assert list(sug['strategy'][:2]) == ['Trend', 'Dip']        # BBB: the signal in the window
+    assert sug['sys_ret'].iloc[0] == pytest.approx(0.12)
+    # a signal after the buy or older than the window is not a reason
+    late = signals.assign(date=['2026-03-11', '2026-02-01', '2026-02-20'])
+    assert list(br.suggest(_lots(), late)['suggested'][:2]) == ['', '']
+
+
+def test_reasons_roundtrip_and_reset(tmp_path):
+    db = str(tmp_path / 'trades.db')
+    assert br.load_reasons(db) == {}
+    assert br.save_reasons(db, {'k1': {'source': 'own', 'note': 'chart'},
+                                'k2': {'source': 'tip'}}) == 2
+    assert br.load_reasons(db) == {'k1': {'source': 'own', 'note': 'chart'},
+                                   'k2': {'source': 'tip', 'note': ''}}
+    br.save_reasons(db, {'k1': {'source': '', 'note': ''}})       # back to the suggestion
+    assert set(br.load_reasons(db)) == {'k2'}
+    with pytest.raises(ValueError):
+        br.save_reasons(db, {'k3': {'source': 'gut feeling'}})
+
+
+def test_with_reasons_by_source_and_adherence():
+    res = _lots().assign(invested=[100.0, 300.0, 100.0, 100.0], own=[0.10, 0.02, -0.05, 0.04],
+                         index=[0.03, 0.03, 0.01, 0.0])
+    res['diff'] = res['own'] - res['index']
+    sug = pd.DataFrame({'buy_key': ['k1', 'k2', 'k3', 'k4'], 'suggested': ['signal', 'signal', '', ''],
+                        'strategy': ['T', 'D', '', ''], 'sys_ret': [0.20, 0.0, np.nan, np.nan],
+                        'sys_status': ['sold', 'open', '', '']})
+    out = br.with_reasons(res, {'k2': {'source': 'own', 'note': 'n'}, 'k4': {'source': 'plan'}}, sug)
+    assert list(out['source']) == ['signal', 'own', '', 'plan']   # stored beats suggested
+    assert list(out['auto']) == [True, False, False, False]
+    src = br.by_source(out)
+    assert list(src['source']) == ['signal', 'plan', 'own', '']    # order of SOURCES, unknown last
+    assert src.set_index('source').loc['own', 'diff'] == pytest.approx(-0.01)
+    adh = br.adherence(out)
+    assert adh['n'] == 1 and adh['gap'] == pytest.approx(-0.10) and adh['better'] == 0
+
+
+def test_load_signals_and_tips(tmp_path, monkeypatch):
+    import sqlite3
+    monkeypatch.setenv('TradingDB', str(tmp_path))
+    con = sqlite3.connect(tmp_path / 'trades2026.db')
+    pd.DataFrame({'ticker': ['AAA', 'BBB'], 'isin': ['XX0000000001', None],
+                  'buyDate': ['2026-03-08 00:00:00', '2026-04-01'], 'Strategy': ['Trend', 'Dip'],
+                  'buyPrice': [10.0, 20.0], 'sellPrice': [12.0, 19.0],
+                  'sellVolume': [5.0, 0.0]}).to_sql('trades', con, index=False)
+    con.close()
+    con = sqlite3.connect(tmp_path / 'banner_notes.db')
+    con.execute('CREATE TABLE banner_notes (ticker TEXT, text TEXT, buyDate TEXT)')
+    con.execute("INSERT INTO banner_notes VALUES ('CCC', 'x', '2026-03-01')")
+    con.commit()
+    con.close()
+    sig = br.load_signals('database', [2025, 2026])
+    assert list(sig['ticker']) == ['AAA', 'BBB']
+    assert list(sig['status']) == ['sold', 'open'] and list(sig['isin']) == ['XX0000000001', '']
+    assert sig['ret'].iloc[0] == pytest.approx(0.2)
+    assert list(br.load_tips('database')['ticker']) == ['CCC']

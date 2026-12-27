@@ -21,6 +21,95 @@ def _run(trades_path: str, db_path: str, day: str) -> pd.DataFrame:
     return br.run(trades_path, db_path, today=day)
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def _suggest(trades_path: str, db_path: str, day: str, username: str) -> pd.DataFrame:
+    """Suggested buy source per lot: strategy signals, trading tips, recorded tranches."""
+    lots = br.fifo_lots(br.load_trades(trades_path))
+    if lots.empty:
+        return pd.DataFrame()
+    years = range(lots['buy_date'].min().year, pd.Timestamp(day).year + 1)
+    return br.suggest(lots, br.load_signals(db_path, years), br.load_tips(db_path),
+                      br.plan_days(username))
+
+
+def _source_label(src: str) -> str:
+    return t(f'br.src_{src}') if src else t('br.src_unknown')
+
+
+def _reasons_section(res: pd.DataFrame, path: str, system_currency: str) -> None:
+    """Results per buy source, the gap to the strategy trade, and the editor."""
+    num = st.column_config.NumberColumn
+    st.markdown(f"#### {t('br.by_source')}")
+    st.caption(t('br.by_source_caption'))
+    src = br.by_source(res)
+    if not src.empty:
+        st.dataframe(pd.DataFrame({
+            'source': [_source_label(x) for x in src['source']], 'n': src['n'],
+            'invested': src['invested'], 'own': src['own'] * 100, 'index': src['index'] * 100,
+            'diff': src['diff'] * 100, 'ahead': src['ahead'] * 100}),
+            hide_index=True, use_container_width=True, column_config={
+                'source': st.column_config.TextColumn(t('br.col_source')),
+                'n': num(t('br.col_n'), format='%d'),
+                'invested': num(t('br.col_invested'), format='%.0f'),
+                'own': num(t('br.col_own'), format='%+.1f %%'),
+                'index': num(t('br.col_index'), format='%+.1f %%'),
+                'diff': num(t('br.col_diff'), format='%+.1f pp'),
+                'ahead': num(t('br.col_ahead'), format='%.0f %%')})
+        unknown = int((res['source'] == '').sum())
+        if unknown:
+            st.caption(t('br.unknown_hint', n=unknown))
+    adh = br.adherence(res)
+    if adh:
+        st.markdown(f"#### {t('br.adherence')}")
+        c = st.columns(3)
+        c[0].metric(t('br.adh_own'), _pct(adh['own']))
+        c[1].metric(t('br.adh_system'), _pct(adh['system']), help=t('br.adh_system_help'))
+        c[2].metric(t('br.adh_gap'), f"{adh['gap'] * 100:+.1f} pp",
+                    help=t('br.adh_gap_help', money=f"{adh['gap_money']:+,.0f} {system_currency}"))
+        st.caption(t('br.adh_caption', n=adh['n'], better=adh['better']))
+
+    with st.expander(t('br.edit'), expanded=bool((res['source'] == '').any())):
+        st.caption(t('br.edit_caption'))
+        lots = res.drop_duplicates('buy_key').sort_values('buy_date', ascending=False)
+        opts = [''] + list(br.SOURCES)
+        frame = pd.DataFrame({
+            'key': lots['buy_key'], 'buy': lots['buy_date'].dt.date, 'name': lots['name'],
+            'source': lots['source'], 'auto': lots['auto'], 'strategy': lots['strategy'],
+            'note': lots['note']}).reset_index(drop=True)
+        with st.form('br_reasons'):
+            edited = st.data_editor(
+                frame, hide_index=True, use_container_width=True, key='br_reason_editor',
+                disabled=['key', 'buy', 'name', 'auto', 'strategy'],
+                column_order=['buy', 'name', 'source', 'auto', 'strategy', 'note'],
+                column_config={
+                    'buy': st.column_config.DateColumn(t('br.col_buy')),
+                    'name': st.column_config.TextColumn(t('br.col_name')),
+                    'source': st.column_config.SelectboxColumn(
+                        t('br.col_source'), options=opts, format_func=_source_label),
+                    'auto': st.column_config.CheckboxColumn(t('br.col_auto'),
+                                                            help=t('br.col_auto_help')),
+                    'strategy': st.column_config.TextColumn(t('br.col_strategy')),
+                    'note': st.column_config.TextColumn(t('br.col_note'), max_chars=200)})
+            if st.form_submit_button(t('br.save')):
+                changes = {}
+                for old, new in zip(frame.itertuples(index=False), edited.itertuples(index=False)):
+                    src_changed = (new.source or '') != (old.source or '') or (old.auto and new.source)
+                    if src_changed or (new.note or '') != (old.note or ''):
+                        changes[old.key] = {'source': new.source or '', 'note': new.note or ''}
+                try:
+                    n = br.save_reasons(path, changes)
+                except Exception as exc:
+                    logger.warning('buy review: saving reasons failed', exc_info=True)
+                    st.error(t('br.save_error', err=exc))
+                else:
+                    # fresh editor on the saved values; the message survives the rerun
+                    st.session_state.pop('br_reason_editor', None)
+                    st.session_state['_br_saved'] = n
+                    st.rerun()
+        if '_br_saved' in st.session_state:
+            st.success(t('br.saved', n=st.session_state.pop('_br_saved')))
+
+
 def _pct(x) -> str:
     return '' if x is None or pd.isna(x) else f'{x * 100:+.1f} %'
 
@@ -58,8 +147,14 @@ def render(username: str = '', db_path: str = 'database', system_currency: str =
     try:
         from tradinglib import depot
         path = depot.db_file(username, db_path=db_path)
+        day = pd.Timestamp.today().strftime('%Y-%m-%d')
         with st.spinner(t('br.loading')):
-            res = _run(path, db_path, pd.Timestamp.today().strftime('%Y-%m-%d'))
+            res = _run(path, db_path, day)
+            # Signals and tips belong to the admins' strategies: no suggestions in a
+            # user's own sample depot.
+            sug = None if depot.uses_own_db(username) else _suggest(path, db_path, day, username)
+        if not res.empty:
+            res = br.with_reasons(res, br.load_reasons(path), sug)
     except Exception as exc:
         logger.warning('buy review failed', exc_info=True)
         st.error(t('br.error', err=exc))
@@ -80,6 +175,8 @@ def render(username: str = '', db_path: str = 'database', system_currency: str =
                  median=f"{s['median_diff'] * 100:+.1f}"))
     if s['missing']:
         st.caption(t('br.missing', n=s['missing']))
+
+    _reasons_section(res, path, system_currency)
 
     pos = br.by_position(res)
     st.markdown(f"#### {t('br.by_position')}")

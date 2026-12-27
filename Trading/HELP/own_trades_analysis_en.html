@@ -128,6 +128,14 @@ in the wrong currency.</div>
 <div class="info">The panel is purely <b>informational</b> — it flags a breached stop but
 sells nothing.</div>
 
+<h2>Portfolio review: total wealth and crises</h2>
+<p>In the <b>Portfolio review</b> tab (own depot) the whole wealth sits right below the key figures: depot plus fixed and overnight deposits from the bank table of the withdrawal simulator. The fluctuation of the whole is the depot's fluctuation × depot share – cash does not fluctuate.</p>
+<ul>
+<li><b>Crises replayed:</b> today's positions (bond funds included) through the financial crisis 2008/09, the Covid crash 2020 and the rate turn 2022, with exchange rates. The table shows the depot's deepest drawdown, the loss in euros and what it means for the whole wealth. If prices from the period exist for less than 60 % of the depot, the row stays empty.</li>
+<li><b>Clusters:</b> largest foreign currency and largest sector in the depot.</li>
+</ul>
+<p>This is a look back with today's positions: stocks that were weaker then and are no longer held are missing. Deposits only if entered in the withdrawal simulator.</p>
+
 <h2>Portfolio review: bond allocation</h2>
 <p>The <b>Portfolio review</b> tab has a section below the concentration tables that answers one question: <b>how much
 government bonds would the depot need to stay within the chosen risk?</b> It is calculated with how stocks and bonds move
@@ -228,6 +236,7 @@ included.</div>
 <li><b>Benchmark index:</b> the index the stock is listed in today (DAX before MDAX before SDAX before TecDAX …), otherwise the home market by exchange suffix (.DE → DAX, .MC → IBEX, .L → FTSE, no suffix → S&amp;P 500).</li>
 <li><b>At the top:</b> return of the buys and of the indices (weighted by purchase amount), the gap in percentage points and how many lots are ahead of their index.</li>
 <li><b>By holding:</b> bars with the gap to the index, several buys of one stock combined.</li>
+<li><b>Buy reason:</b> for each lot you can record where the idea came from – strategy signal, trading tip, tranche plan, briefing, own idea, other – plus a note. Suggested automatically: a signal from the Multi Strategies runs up to 7 days before the buy (by ISIN, else ticker), a trading tip on the same stock or a day from the tranche plan. What you enter beats the suggestion; it is stored in the depot database (table <code>buy_reasons</code>). The table "By buy reason" shows return and gap to the index per source. <b>Rule adherence:</b> for buys after a signal it also shows what the strategy itself did with the trade (sale per strategy or today's state) – the gap shows whether your own deviation (selling earlier, holding longer) paid off.</li>
 <li><b>Buying after a fall:</b> lots grouped by how far the stock was below its 52-week high at the buy. This checks whether "buy what fell hard" worked for your own buys. With few lots it is a look back, not evidence.</li>
 </ul>
 <p><b>Not included:</b> dividends (DAX, MDAX and SDAX are performance indices with dividends – so for German stocks the comparison is slightly too strict), fees, taxes, exchange rates of held stocks in a foreign currency. All data is read only.</p>

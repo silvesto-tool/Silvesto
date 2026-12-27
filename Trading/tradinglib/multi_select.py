@@ -5,6 +5,16 @@ import streamlit as st
 import uuid
 from tradinglib.indicator import indicator
 
+def _measured_label(option: str):
+    """(label, help) for an indicator checkbox: a marker and the measurement note when the
+    indicator was measured without edge (tradinglib.measured); the key stays the option."""
+    from tradinglib import measured
+    note = measured.indicator_note(option.split(' - ')[0])
+    if not note:
+        return (option,)
+    return (f'{option} {measured.MARK}', note)
+
+
 class MultiCheckboxSelector:
 
     # Bar budget: more candles than this overloads the frontend (Plotly) and makes
@@ -292,7 +302,9 @@ class MultiCheckboxSelector:
                     c1, c2, c3 = st.columns([0.60, 0.15, 0.25])
                 else:
                     (c1, c3), c2 = st.columns([0.70, 0.30]), None
-                shown[unique_key] = bool(c1.checkbox(option, key=unique_key))
+                label = _measured_label(option)
+                shown[unique_key] = bool(c1.checkbox(label[0], key=unique_key,
+                                                     help=label[1] if len(label) > 1 else None))
                 if c2 is not None:
                     c2.form_submit_button("⚙", key=f"cfg_{unique_key}", help=f"Configure {short_name}",
                                           on_click=self._open_cfg_cb, args=(list_id, short_name))

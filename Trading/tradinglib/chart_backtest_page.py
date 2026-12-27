@@ -285,6 +285,10 @@ def render(chart, sys_conf=None, is_admin: bool = False, strategy_finder: bool =
         c5.write('')
         submitted = c5.form_submit_button(t('cbt.calc'), type='primary', use_container_width=True)
 
+    from tradinglib import measured
+    for note in measured.formula_notes(buy, sell):
+        st.warning(note)
+
     b1, b2, b3 = st.columns(3)
     b1.button(t('cbt.load_chart'), on_click=_load_chart_formula,
               args=(buy_key, sell_key, chart_buy, chart_sell), use_container_width=True)

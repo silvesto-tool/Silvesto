@@ -203,6 +203,26 @@ def tax_regime(name: str) -> dict:
             'fund_exemption': r['fund_exemption']}
 
 
+def tax_units(n_alive, shared: bool = True, joint: bool = False):
+    """How a household's capital income is taxed: (scale units, number of allowances).
+
+    *shared*: the portfolio belongs to the persons in equal parts; otherwise to one person.
+    *joint*: joint assessment (Zusammenveranlagung / tributación conjunta) -- one scale for
+    the whole household. Separate assessment of a shared portfolio splits the income over
+    the living persons, each with the full scale; a portfolio of one person is taxed on that
+    person alone. Allowances (German saver's allowance): one per living person when the
+    portfolio is shared or the couple is assessed jointly, else one.
+    Works on scalars and arrays (living persons per path; 0 = household gone).
+    """
+    n = np.asarray(n_alive)
+    one = np.minimum(n, 1)
+    units = np.maximum(one if (joint or not shared) else n, 1)
+    allow = n if (joint or shared) else one
+    if units.ndim == 0:
+        return int(units), int(allow)
+    return units, allow
+
+
 def _bracket_arrays(brackets) -> tuple[np.ndarray, np.ndarray]:
     b = sorted(((float(u) if u is not None and np.isfinite(float(u)) else INF), float(r))
                for u, r in brackets) or [(INF, 0.0)]
@@ -592,7 +612,9 @@ class SimConfig:
                                         # (old: 'none' | 'kist8' | 'kist9')
     tax_brackets: Optional[list] = None  # overrides the preset: [(upper, rate), …]
     tax_allowance: Optional[float] = None  # overrides the preset: per person and year
-    # Spanish wealth tax (paid once a year from the portfolio, on wealth split over living persons)
+    tax_shared: bool = True             # portfolio owned by the persons in equal parts (else one owner)
+    tax_joint: bool = False             # joint assessment: one scale for the household
+    # Spanish wealth tax (paid once a year from the portfolio, on wealth split over the owners)
     wealth_tax: bool = False
     wt_exemption: float = WEALTH_TAX_EXEMPTION
     wt_scale: Optional[list] = None       # None = state scale
@@ -792,8 +814,8 @@ def simulate(cfg: SimConfig, R: np.ndarray) -> dict:
     ytd = np.zeros(n)                       # taxable capital income of this year (household)
 
     def rate_now():
-        per_person = ytd / np.maximum(alive.sum(1), 1)
-        return marginal_rate(per_person, brackets)
+        units, _ = tax_units(alive.sum(1), cfg.tax_shared, cfg.tax_joint)
+        return marginal_rate(ytd / units, brackets)
     tf = float(np.dot(w, np.asarray(cfg.partial_exemption, dtype=float))) if len(
         np.atleast_1d(cfg.partial_exemption)) == k else 0.0
 
@@ -877,10 +899,13 @@ def simulate(cfg: SimConfig, R: np.ndarray) -> dict:
                         ever_care[onset, j] = True
                 ended = was_alive & ~alive.any(1)
                 end_month[ended] = t
-            allowance = allowance_pp * alive.sum(1)
+            allowance = allowance_pp * tax_units(alive.sum(1), cfg.tax_shared, cfg.tax_joint)[1]
             ytd = np.zeros(n)
             if cfg.wealth_tax and t > 0:
+                # the wealth tax is always individual: split over the owners, not the assessment
                 n_live = alive.sum(1) if not cfg.fixed_years else np.full(n, P)
+                if not cfg.tax_shared:
+                    n_live = np.minimum(n_live, 1)
                 per = (H.sum(1) + cash + cfg.wt_other * price[:, t]) / np.maximum(n_live, 1)
                 wt = wealth_tax_es(per, cfg.wt_exemption, cfg.wt_scale, cfg.wt_bonus, cfg.wt_solidarity)
                 if cfg.wt_cap60:

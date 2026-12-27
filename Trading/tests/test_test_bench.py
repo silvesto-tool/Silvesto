@@ -1,0 +1,74 @@
+"""test_bench: deflated Sharpe, trial count from the run history, verdicts, texts."""
+import json
+import math
+import re
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from tradinglib import test_bench as tb
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_norm_ppf_matches_scipy():
+    from scipy.stats import norm
+    for p in (0.001, 0.02, 0.3, 0.5, 0.8, 0.99, 0.9999):
+        assert tb._norm_ppf(p) == pytest.approx(norm.ppf(p), abs=1e-7)
+
+
+def test_expected_max_sharpe_grows_with_trials():
+    v = 0.0004
+    assert tb.expected_max_sharpe(1, v) == 0
+    vals = [tb.expected_max_sharpe(n, v) for n in (2, 10, 100, 1000)]
+    assert vals == sorted(vals) and vals[0] > 0
+    # Bailey & López de Prado: about sqrt(2 ln N) standard deviations for large N
+    assert vals[-1] / math.sqrt(v) == pytest.approx(math.sqrt(2 * math.log(1000)), rel=0.15)
+
+
+def test_deflated_sharpe_falls_with_more_trials():
+    rng = np.random.default_rng(1)
+    eq = pd.Series(np.cumprod(1 + rng.normal(0.002, 0.01, 1000)))
+    s = tb.sharpe_stats(eq)
+    assert s['n'] == 999 and s['sr'] > 0
+    one = tb.deflated_sharpe(s['sr'], s['n'], 1, s['skew'], s['tail'])
+    many = tb.deflated_sharpe(s['sr'], s['n'], 500, s['skew'], s['tail'], sr_var=0.0009)
+    assert one > 0.95 and many < one
+    assert np.isnan(tb.deflated_sharpe(np.nan, 1000, 5))
+    assert np.isnan(tb.sharpe_stats(pd.Series([1.0, 1.0]))['sr'])
+
+
+def test_trials_count_distinct_settings(tmp_path):
+    from tradinglib import strategy_reports as sr
+    sr.upsert('u', 'A', 'sig-1', {'ret_vol': 1.2}, db_path=str(tmp_path))
+    sr.upsert('u', 'B', 'sig-2', {'ret_vol': 0.4}, db_path=str(tmp_path))
+    sr.upsert('u', 'B', 'sig-3', {'ret_vol': 0.9}, db_path=str(tmp_path))
+    sr.upsert('other', 'C', 'sig-9', {'ret_vol': 2.0}, db_path=str(tmp_path))
+    n, rv = tb.trials('u', str(tmp_path), session_sigs={'session-x'})
+    assert n == 4 and sorted(rv) == [0.4, 0.9, 1.2]
+    assert tb.sr_var_from(rv) == pytest.approx(np.var(np.array(rv) / math.sqrt(252), ddof=1))
+    assert tb.sr_var_from([1.0]) is None
+    assert tb.trials('nobody', str(tmp_path / 'missing')) == (1, [])
+
+
+def test_verdicts_thresholds_and_score():
+    rows = tb.verdicts({'vs_index': 2.0, 'years': 5, 'years_ahead': 2, 'test_edge': -1.0,
+                        'random_pct': 60.0, 'dsr': 0.97, 'trials': 12, 'tax_edge': 500.0})
+    st = {r['key']: r['status'] for r in rows}
+    assert st == {'index': 'pass', 'years': 'fail', 'test': 'fail', 'random': 'warn',
+                  'dsr': 'pass', 'tax': 'pass'}
+    assert tb.score(rows) == (3, 6)
+    few = {r['key']: r['status'] for r in tb.verdicts({'years': 2, 'years_ahead': 2})}
+    assert few['years'] == 'na' and few['random'] == 'na'       # too few years, not run
+    assert tb.score(tb.verdicts({})) == (0, 0)
+
+
+def test_bench_texts_exist_in_both_languages():
+    src = (ROOT / 'tradinglib' / 'test_bench.py').read_text(encoding='utf-8')
+    keys = set(re.findall(r"t\('(bench\.[a-z_]+)'", src))
+    keys |= {f'bench.{p}_{k}' for p in ('check', 'rule') for k in tb.CHECKS}
+    for lang in ('de', 'en'):
+        loc = json.loads((ROOT / 'locales' / f'{lang}.json').read_text(encoding='utf-8'))
+        assert not sorted(k for k in keys if k not in loc), lang

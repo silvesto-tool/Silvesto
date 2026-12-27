@@ -357,7 +357,7 @@ def render_strategy_analysis(df: pd.DataFrame, region=None, system_currency: str
 
 
 def compute_buy_hold_benchmark(df: pd.DataFrame, budgets: dict, price_lookup,
-                               eval_date=None) -> list:
+                               eval_date=None, tax_regime='de', fund_tickers=()) -> list:
     """Compare each strategy against a buy-and-hold blend of the indices it trades.
 
     df          : trades (buyDate, sellDate, buyValueEUR, gain, sellVolume, Strategy, stockIndex)
@@ -370,7 +370,12 @@ def compute_buy_hold_benchmark(df: pd.DataFrame, budgets: dict, price_lookup,
     The buy-and-hold leg invests each index's budget at the strategy's first buy
     and marks it to eval_date — i.e. 100 % exposure for the whole window, which is
     the honest yardstick for an exposure-minimising strategy.
+
+    After tax (``tax_trades``, *tax_regime*): the strategy pays tax every year on its
+    realised gains (loss pots, allowance, drag on later years), open positions as if
+    sold on eval_date; buy and hold pays once, at the end, as an equity ETF.
     """
+    from tradinglib import tax_trades as tx
     if eval_date is None:
         eval_date = pd.Timestamp.now().normalize()
     else:
@@ -424,9 +429,19 @@ def compute_buy_hold_benchmark(df: pd.DataFrame, budgets: dict, price_lookup,
                 bh_gain += inv * (c1 / c0 - 1.0)
                 bh_cov  += inv
 
+        taxed = tx.backtest_summary(g, tax_regime, budget, fund_tickers)
+        bh_net = tx.hold_after_tax(bh_gain, tax_regime)
+
         rows.append(dict(
             strategy=strat,
             budget=budget,
+            net_real=round(taxed['net_drag'], 2),
+            net_pot=round(taxed['net_liquidated'], 2),
+            tax_paid=round(taxed['tax'], 2),
+            bh_net=round(bh_net, 2),
+            net_pct=round(100 * taxed['net_liquidated'] / budget, 1) if budget else 0.0,
+            bh_net_pct=round(100 * bh_net / budget, 1) if budget else 0.0,
+            edge_net=round(taxed['net_liquidated'] - bh_net, 2),
             start=start,
             eval_date=eval_date,
             period_days=period_days,
@@ -455,8 +470,12 @@ def render_buy_hold_benchmark(df: pd.DataFrame, budgets: dict, price_lookup,
         region = st
     if df.empty or 'Strategy' not in df.columns or not budgets:
         return
+    from tradinglib import tax_trades as tx
+    tax_setup = tx.setup_of(st.session_state.get('username'))
     try:
-        rows = compute_buy_hold_benchmark(df, budgets, price_lookup, eval_date)
+        funds = tx.fund_tickers(df['ticker'].unique()) if 'ticker' in df.columns else set()
+        rows = compute_buy_hold_benchmark(df, budgets, price_lookup, eval_date,
+                                          tax_regime=tax_setup, fund_tickers=funds)
     except Exception:
         logger.exception("buy_hold_benchmark failed")
         return
@@ -480,9 +499,14 @@ def render_buy_hold_benchmark(df: pd.DataFrame, budgets: dict, price_lookup,
             t('banner.bh_col_edge_pot'):   f"{r['edge_pot']:+,.0f} {cur}",
             t('banner.bh_col_roc'):        f"{r['roc_pct']:+.0f} %",
             t('banner.bh_col_roc_pot'):    f"{r['roc_pot_pct']:+.0f} %",
+            t('tax.col_strat_net'):        f"{r['net_pot']:+,.0f} {cur} ({r['net_pct']:+.1f} %)",
+            t('tax.col_bh_net'):           f"{r['bh_net']:+,.0f} {cur} ({r['bh_net_pct']:+.1f} %)",
+            t('tax.col_edge_net'):         f"{r['edge_net']:+,.0f} {cur}",
         })
     region.dataframe(pd.DataFrame(table), hide_index=True, use_container_width=True)
     region.caption(t('banner.bh_legend'))
+    region.caption(t('tax.bh_caption', regime=tax_label(tax_setup),
+                     hold=t('tax.bh_hold_' + _tax_family(tax_setup))))
 
 
 # ── Handlungsbedarf offener Positionen ────────────────────────────────────────
@@ -743,6 +767,7 @@ def render_compact_analysis(df: pd.DataFrame, region=None, system_currency: str 
         dd_base=budget,
     )
     region.markdown("")
+    render_after_tax(df, region, system_currency, budget)
 
     closed = s_closed
     if 'gainPct' not in closed.columns:
@@ -784,6 +809,62 @@ def render_compact_analysis(df: pd.DataFrame, region=None, system_currency: str 
             st.dataframe(pd.DataFrame(_rows), hide_index=True, use_container_width=True)
         else:
             st.caption("—")
+
+
+def render_after_tax(df: pd.DataFrame, region=None, system_currency: str = '',
+                     budget: 'float | None' = None) -> dict:
+    """Realised result after capital-gains tax, per year, plus the open positions as if
+    sold today. Regime = the one saved in the withdrawal simulator (default Germany)."""
+    from tradinglib import tax_trades as tx
+    if region is None:
+        region = st
+    if df is None or df.empty or 'gain' not in df.columns:
+        return {}
+    tax_setup = tx.setup_of(st.session_state.get('username'))
+    try:
+        funds = tx.fund_tickers(df['ticker'].unique()) if 'ticker' in df.columns else set()
+        res = tx.backtest_summary(df, tax_setup, budget, funds)
+    except Exception:
+        logger.exception('after-tax summary failed')
+        return {}
+    if not res['gross'] and not res['open_gain']:
+        return res
+    cur = system_currency
+    region.markdown(f"**🧾 {t('tax.header')}**")
+    c = region.columns(4)
+    c[0].metric(t('tax.m_gross'), f"{res['gross']:+,.0f} {cur}")
+    c[1].metric(t('tax.m_tax'), f"{-res['tax']:,.0f} {cur}",
+                help=t('tax.m_tax_help', rate=f"{res['rate'] * 100:.0f}"))
+    c[2].metric(t('tax.m_net'), f"{res['net_drag']:+,.0f} {cur}", help=t('tax.m_net_help'))
+    c[3].metric(t('tax.m_liquidated'), f"{res['net_liquidated']:+,.0f} {cur}",
+                help=t('tax.m_liquidated_help', open=f"{res['open_gain']:+,.0f} {cur}",
+                       tax=f"{res['open_tax']:,.0f} {cur}"))
+    y = res['years']
+    if len(y) > 1:
+        region.dataframe(pd.DataFrame({
+            t('tax.col_year'): y['year'].astype(str), t('tax.col_gross'): y['gain'].round(0),
+            t('tax.col_tax'): (-y['tax']).round(0), t('tax.col_net'): y['net'].round(0),
+            t('tax.col_carry'): (y['carry_stock'] + y['carry_other']).round(0)}),
+            hide_index=True, use_container_width=True)
+    region.caption(t('tax.caption', regime=tax_label(tax_setup),
+                     rules=t('tax.rules_' + _tax_family(tax_setup))))
+    n_wash = int(y['wash_n'].sum()) if 'wash_n' in y else 0
+    if n_wash:
+        region.caption(t('tax.wash_note', n=n_wash,
+                         waiting=f"{-res.get('deferred_open', 0.0):,.0f} {cur}"))
+    return res
+
+
+def tax_label(tax_setup: dict) -> str:
+    """'Spanien (Sparskala 19–30 %), Paar, Zusammenveranlagung' -- regime and household."""
+    from tradinglib import tax_trades as tx
+    regime = t('tax.regime_' + tax_setup['regime'])
+    return f"{regime}, {t('tax.hh_' + tx.household_key(tax_setup))}"
+
+
+def _tax_family(tax_setup: dict) -> str:
+    r = tax_setup['regime']
+    return 'de' if r.startswith('de') else r
 
 
 # ── Total gain curve and open positions ─────────────────────────────────────

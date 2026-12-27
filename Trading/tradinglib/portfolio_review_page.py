@@ -94,6 +94,58 @@ def _metrics(rv: pr.Review, system_currency: str) -> None:
                 t('pr.m_actions_val', check=m['n_check'], note=m['n_note']), delta_color='off')
 
 
+def _total_risk(rv: pr.Review, positions: pd.DataFrame, prices: dict, username: str,
+                db_path: str, system_currency: str) -> None:
+    """Whole wealth: depot plus deposits, fluctuation, crisis replay in money, clusters."""
+    from tradinglib import depot_risk as dr
+    try:
+        dep, per = dr.all_position_returns(positions, prices, system_currency, db_path)
+        depot_value = float(rv.metrics.get('total') or 0)
+        ov = dr.overview(depot_value, dr.cash_total(username), rv.metrics.get('depot_vol'),
+                         dr.scenarios(dep, per, depot_value),
+                         dr.clusters(rv.currencies, rv.sectors, system_currency))
+    except Exception:
+        logger.warning('portfolio review: total risk failed', exc_info=True)
+        return
+    cur = system_currency
+    st.markdown(f"#### {t('dr.title')}")
+    c = st.columns(4)
+    c[0].metric(t('dr.m_wealth'), f"{ov['wealth']:,.0f} {cur}",
+                t('dr.m_wealth_split', depot=f"{ov['depot_share'] * 100:.0f}"), delta_color='off',
+                help=t('dr.m_wealth_help', depot=f"{ov['depot']:,.0f} {cur}",
+                       cash=f"{ov['cash']:,.0f} {cur}"))
+    vt = ov['vol_total']
+    c[1].metric(t('dr.m_vol'), f'{vt * 100:.1f} %' if np.isfinite(vt) else '–', help=t('dr.m_vol_help'))
+    w = ov['worst']
+    c[2].metric(t('dr.m_worst'), f"{w['loss']:,.0f} {cur}" if w else '–',
+                t(f"bm.sc.{w['scenario']}") if w else None, delta_color='off',
+                help=t('dr.m_worst_help'))
+    c[3].metric(t('dr.m_worst_wealth'),
+                f"{ov['worst_of_wealth'] * 100:.0f} %" if np.isfinite(ov['worst_of_wealth']) else '–',
+                help=t('dr.m_worst_wealth_help'))
+    rows = [{'s': t(f"bm.sc.{s['scenario']}"),
+             'dd': s['dd'] * 100 if np.isfinite(s['dd']) else None,
+             'loss': s['loss'] if np.isfinite(s['loss']) else None,
+             'cov': s['coverage'] * 100} for s in ov['scenarios']]
+    if rows:
+        num = st.column_config.NumberColumn
+        st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True, column_config={
+            's': st.column_config.TextColumn(t('dr.col_scenario')),
+            'dd': num(t('dr.col_dd'), format='%.0f %%'),
+            'loss': num(t('dr.col_loss', cur=cur), format='%,.0f'),
+            'cov': num(t('dr.col_cov'), format='%.0f %%', help=t('dr.col_cov_help'))})
+    bits = []
+    if ov['currency']:
+        bits.append(t('dr.cluster_currency', ccy=ov['currency'], pct=f"{ov['currency_pct']:.0f}"))
+    if ov['sector']:
+        bits.append(t('dr.cluster_sector', sector=ov['sector'], pct=f"{ov['sector_pct']:.0f}"))
+    if bits:
+        st.caption(t('dr.clusters', items='; '.join(bits)))
+    if not ov['cash']:
+        st.caption(t('dr.no_cash'))
+    st.caption(t('dr.caption'))
+
+
 def _findings(rv: pr.Review) -> None:
     st.markdown(f"#### {t('pr.findings_head')}")
     if not rv.findings:
@@ -387,6 +439,8 @@ def render(source: str, username: str = '', db_path: str = 'database',
     st.caption(t('pr.profile_line', profile=profile.get('label') or '–',
                  date=rv.metrics.get('price_date') or '–'))
     _metrics(rv, system_currency)
+    if source == 'own':
+        _total_risk(rv, positions, prices, username, db_path, system_currency)
     _findings(rv)
     if source == 'own':
         from tradinglib.ext_availability import ORDERS_AVAILABLE

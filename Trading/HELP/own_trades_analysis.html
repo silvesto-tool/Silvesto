@@ -130,6 +130,14 @@ in <b>USD</b>. Lässt sich für einen Titel kein Wechselkurs ermitteln, wird er
 <div class="info">Die Verwaltung ist rein <b>informativ</b> — sie markiert einen
 gerissenen Stop, verkauft aber nichts.</div>
 
+<h2>Depot-Bewertung: Gesamtvermögen und Krisen</h2>
+<p>Im Tab <b>Depot-Bewertung</b> (eigenes Depot) steht direkt unter den Kennzahlen das ganze Vermögen: Depot plus Fest- und Tagesgeld aus der Bank-Tabelle des Entnahme-Simulators. Die Schwankung des Ganzen ist die Depot-Schwankung × Depotanteil – Bargeld schwankt nicht.</p>
+<ul>
+<li><b>Krisen nachgespielt:</b> die heutigen Positionen (auch Anleihefonds) durch Finanzkrise 2008/09, Corona-Crash 2020 und Zinswende 2022, mit Wechselkursen. Die Tabelle zeigt den tiefsten Rückgang des Depots, den Verlust in Euro und, was das für das ganze Vermögen bedeutet. Liegen für weniger als 60 % des Depots Kurse aus dem Zeitraum vor, bleibt die Zeile leer.</li>
+<li><b>Klumpen:</b> größte Fremdwährung und größter Sektor im Depot.</li>
+</ul>
+<p>Das ist ein Rückblick mit heutigen Positionen: Titel, die damals schwächer waren und heute nicht mehr im Depot liegen, fehlen. Fest- und Tagesgeld nur, wenn es im Entnahme-Simulator eingetragen ist.</p>
+
 <h2>Depot-Bewertung: Anleihen-Beimischung</h2>
 <p>Im Tab <b>Depot-Bewertung</b> steht unter den Klumpen ein Abschnitt, der eine Frage beantwortet:
 <b>Wie viel Staatsanleihen bräuchte das Depot, damit es im gewählten Risiko bleibt?</b> Gerechnet wird mit dem
@@ -232,6 +240,7 @@ eingerechnet.</div>
 <li><b>Vergleichsindex:</b> der Index, in dem der Titel heute geführt wird (DAX vor MDAX vor SDAX vor TecDAX …), sonst der Heimatmarkt nach Börsenkürzel (.DE → DAX, .MC → IBEX, .L → FTSE, ohne Kürzel → S&amp;P 500).</li>
 <li><b>Oben</b> stehen die Rendite der Käufe und der Indizes (nach Kaufbetrag gewichtet), der Abstand in Prozentpunkten und wie viele Posten vor ihrem Index liegen.</li>
 <li><b>Je Titel:</b> Balken mit dem Abstand zum Index, mehrere Käufe eines Titels zusammengefasst.</li>
+<li><b>Kaufgrund:</b> je Kaufposten lässt sich eintragen, woher die Idee kam – Strategie-Signal, Trading-Tipp, Tranchenplan, Briefing, eigene Idee, Sonstiges – plus eine Notiz. Vorgeschlagen wird automatisch: ein Signal aus den Multi-Strategies-Läufen bis 7 Tage vor dem Kauf (über ISIN, sonst Ticker), ein Trading-Tipp zum selben Titel oder ein Tag aus dem Tranchenplan. Eingetragenes schlägt den Vorschlag; gespeichert wird in der Depot-Datenbank (Tabelle <code>buy_reasons</code>). Die Tabelle „Nach Kaufgrund“ zeigt Rendite und Abstand zum Index je Quelle. <b>Regeltreue:</b> für Käufe nach einem Signal steht daneben, was die Strategie selbst mit dem Trade gemacht hat (Verkauf laut Strategie bzw. heutiger Stand) – der Abstand zeigt, ob eigenes Abweichen (früher verkaufen, länger halten) etwas gebracht hat.</li>
 <li><b>Kauf nach einem Kursrutsch:</b> die Posten gruppiert danach, wie weit der Titel beim Kauf unter seinem 52-Wochen-Hoch stand. Damit lässt sich prüfen, ob „kaufen, was stark gefallen ist“ bei den eigenen Käufen funktioniert hat. Bei wenigen Posten ist das eine Rückschau, kein Beleg.</li>
 </ul>
 <p><b>Nicht enthalten:</b> Dividenden (DAX, MDAX und SDAX sind Performance-Indizes mit Dividenden – für deutsche Titel ist der Vergleich daher etwas zu streng), Gebühren, Steuern, Wechselkurse gehaltener Titel in Fremdwährung. Alle Daten werden nur gelesen.</p>

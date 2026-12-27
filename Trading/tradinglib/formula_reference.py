@@ -196,8 +196,9 @@ def _matches(column: str, group: str, query: str) -> bool:
 
 
 def _line(column: str) -> str:
+    from tradinglib import measured
     desc = describe(column)
-    mark = ' ⚠' if column in LOOKAHEAD else ''
+    mark = ' ⚠' if column in LOOKAHEAD else (f' {measured.MARK}' if column in measured.COLUMNS else '')
     return f'`{column}`{mark} — {desc}' if desc else f'`{column}`{mark}'
 
 
@@ -256,4 +257,7 @@ def render(container, columns, key: str = 'fref', buy_key: str | None = None,
             st.caption(_t('fref.no_match'))
         if any(c in LOOKAHEAD for _g, cols in groups for c in cols):
             st.caption(_t('fref.lookahead_note'))
+        from tradinglib import measured
+        if any(c in measured.COLUMNS for _g, cols in groups for c in cols):
+            st.caption(_t('meas.catalog_note'))
         st.markdown(_t('fref.syntax_md'))
