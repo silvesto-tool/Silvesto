@@ -407,6 +407,30 @@ def test_warning_names_only_the_classes_outside_the_band(db, monkeypatch):
     assert t('al.cls_commodities') not in text           # 0 % instead of 2 % is within the band
 
 
+def test_with_deposits_counts_as_bonds():
+    pos = pd.DataFrame([('T0', 'Muster A AG', 2000.0, 'stocks')], columns=['ticker', 'name', 'value', 'cls'])
+    assert al.with_deposits(pos, 0) is pos and al.with_deposits(pos, None) is pos
+    both = al.with_deposits(pos, 8000, 'Festgeld')
+    assert list(both['cls']) == ['stocks', 'bonds'] and both['value'].sum() == 10000
+    plan, due = al.plan(both, {'stocks': 50.0, 'bonds': 40.0, 'commodities': 10.0}, 5)
+    assert plan.loc['stocks', 'share'] == 20 and plan.loc['bonds', 'share'] == 80 and due
+    only = al.with_deposits(pos.iloc[:0], 500, 'Festgeld')
+    assert len(only) == 1 and only['cls'].iloc[0] == 'bonds'
+
+
+def test_page_counts_deposits(db, monkeypatch):
+    monkeypatch.setattr(al, 'positions', al.positions)
+    from tradinglib.i18n import t
+    from tradinglib.system_config import SystemConfig
+    SystemConfig(username='alex').set_value('wd_banks', [{'bank': 'Bank A', 'amount': 9000, 'rate': 2.0}])
+    at = _app(db, [('T0', 'Muster A AG', 1000.0, 'stocks')])
+    assert not at.exception
+    assert any(t('al.deposits_counted', amount='9.000', cur='EUR') == c.value
+               or t('al.deposits_counted', amount='9,000', cur='EUR') == c.value for c in at.caption)
+    shares = at.dataframe[0].value.iloc[:, 2].tolist()          # stocks 10 %, bonds 90 %
+    assert [re.sub(r'[^\d]', '', s)[:2] for s in shares[:2]] == ['10', '90']
+
+
 def test_page_candidates(db):
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_string(

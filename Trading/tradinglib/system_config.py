@@ -26,6 +26,7 @@ from tradinglib import i18n
 # user namespace so it applies to every user, not just the editing admin).
 # Only these are shown out of the box; everything else is admin opt-in.
 DEFAULT_SIDEBAR_ITEMS = {
+    'my_plan': True,
     'marketmap': True,
     'rotation': False,
     'market_overview': False,
@@ -62,11 +63,12 @@ DEFAULT_SIDEBAR_ITEMS = {
 SIDEBAR_MENU_GROUPS = [
     ('nav.group_market', ['marketmap', 'rotation', 'market_overview', 'correlation', 'fear_greed', 'global_rotation', 'edge_scores']),
     ('nav.group_assets', ['asset', 'asset_search', 'candidates', 'four_ps', 'sector_compare', 'summary', 'performance', 'compound']),
-    ('nav.group_portfolio', ['briefing', 'asset_allocation', 'risk_profile', 'strategy_finder', 'multi', 'trading', 'own_trades', 'withdrawal']),
+    ('nav.group_portfolio', ['my_plan', 'briefing', 'asset_allocation', 'risk_profile', 'strategy_finder', 'multi', 'trading', 'own_trades', 'withdrawal']),
     ('nav.group_admin', ['admin_ticker', 'admin_database', 'admin_credentials', 'admin_system', 'admin_scheduler', 'admin_pine']),
 ]
 
 SIDEBAR_ITEM_LABEL_KEYS = {
+    'my_plan': 'nav.my_plan',
     'marketmap': 'nav.market_map',
     'rotation': 'nav.sector_rotation',
     'market_overview': 'nav.market_overview',
@@ -306,9 +308,12 @@ class SystemConfig(tools.Db_tools):
         sr_select =[0.01,0.1,1,10,100,1000]
         # Entry page on a fresh load (mobile always overrides this with the Asset
         # Viewer). Keys mirror _START_PAGE_ROUTES in asset_analyzer.py.
-        start_pages = ['dashboard', 'asset', 'summary', 'performance',
+        start_pages = ['my_plan', 'dashboard', 'asset', 'summary', 'performance',
                        'own_trades', 'market_overview', 'marketmap', 'rotation', 'fear_greed', 'global_rotation', 'edge_scores', 'asset_search',
                        'candidates', 'risk_profile', 'four_ps', 'sector_compare', 'briefing', 'asset_allocation']
+        from tradinglib import app_edition as appedition
+        if appedition.IS_SCALABLE:          # no "My plan" page in that edition
+            start_pages.remove('my_plan')
 
         idx_b_select = self.get_idx_selected(b_select, 'logging',1)
         idx_rt_select = self.get_idx_selected(b_select, 'rt_prices',1)
@@ -869,6 +874,7 @@ class SystemConfig(tools.Db_tools):
 
             with tabs[1]:
                 self._render_help_pages([
+                    ("Mein Plan", "my_plan_page"),
                     ("Asset Details", "main_page"),
                     ("Asset-Suche", "asset_search_page"),
                     ("Kandidaten", "candidates_page"),

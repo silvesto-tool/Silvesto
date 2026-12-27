@@ -65,6 +65,7 @@ lgc.enable_logging(to_console=False, level='DEBUG')
 # to the query-param route dict the router in TradingApp.render() understands.
 # Keys double as the option list of the ⚙-config selectbox.
 _START_PAGE_ROUTES = {
+    'my_plan':         {'my_plan': 'true'},
     'dashboard':       {'dashboard': 'true'},
     'asset':           {'asset': 'true'},
     'summary':         {'summary': 'true'},
@@ -776,6 +777,8 @@ class TradingApp:
         pt = PAPER_TRADING_AVAILABLE
         adm = self.is_admin
 
+        # ── My plan: next to the dashboard, outside the groups (the guided path for new users)
+        add(sb.get('my_plan'), N('my_plan', {'my_plan': 'true'}, 'nav.my_plan', ''))
         # ── Markt
         add(sb.get('marketmap'), N('marketmap', {'marketmap': 'true'}, 'nav.market_map', nav.MARKET))
         add(any(sb.get(k) for k in ('rotation', 'correlation', 'fear_greed', 'global_rotation')),
@@ -992,7 +995,9 @@ class TradingApp:
         """
         if _is_mobile_client():
             return {'asset': 'true'}
-        start = str(self.sys_config.get_value('start_page', 'dashboard')).strip()
+        # New users land on "My plan" (the guided path); the Scalable edition has no such page.
+        default = 'dashboard' if appedition.IS_SCALABLE else 'my_plan'
+        start = str(self.sys_config.get_value('start_page', default)).strip()
         return dict(_START_PAGE_ROUTES.get(start, {'dashboard': 'true'}))
 
     def render(self):
@@ -1383,6 +1388,17 @@ class TradingApp:
                         except Exception as e:
                             self.logger.exception('briefing page failed')
                             st.error(t('error.load_briefing', error=e))
+                    elif parms.get('my_plan'):
+                        self.set_page_config(t('page.my_plan'))
+                        try:
+                            from tradinglib.my_plan_page import render as render_plan
+                            render_plan(
+                                username=self.username, db_path='database',
+                                currency=self.sys_config.get_value('system_currency', 'EUR') or 'EUR',
+                                is_admin=self.is_admin)
+                        except Exception as e:
+                            self.logger.exception('my plan page failed')
+                            st.error(t('error.load_my_plan', error=e))
                     elif parms.get('asset_allocation'):
                         self.set_page_config(t('page.asset_allocation'))
                         try:

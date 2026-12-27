@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Mein Plan – Hilfe</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fef7e0;border-left:4px solid #f9ab00;padding:7px 11px;margin:8px 0;font-size:.9em}
+h3{color:#174ea6;font-size:.97em;margin:11px 0 3px}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f1f3f4;padding:1px 4px;border-radius:3px}
+</style>
+</head>
+<h1>Mein Plan <small style="font-size:.6em;color:#888">my_plan_page.py · my_plan.py</small></h1>
+
+<p>Die Seite ist der rote Faden durch die App. Sie stellt fünf Fragen, die zusammen ein Vermögen
+durch eine Krise tragen, und schickt dich für jede auf genau eine Seite. Sie rechnet selbst nichts
+Neues, sondern liest, was du auf den anderen Seiten gespeichert hast.</p>
+
+<h2>Die fünf Fragen</h2>
+<table>
+<tr><th>Frage</th><th>Seite</th><th>Erledigt, wenn …</th><th>⚠️ zum Prüfen, wenn …</th></tr>
+<tr><td>1. Wo stehe ich?</td><td>Scalable Transaktionen, Festgeld im Entnahme-Simulator</td><td>Depot oder Festgeld haben einen Wert</td><td>–</td></tr>
+<tr><td>2. Wie viel Verlust halte ich aus?</td><td>Risikoprofil</td><td>ein Profil ist gespeichert</td><td>–</td></tr>
+<tr><td>3. Wie teile ich mein Geld auf?</td><td>Aufteilung</td><td>eine Zielaufteilung ist gespeichert (Festgeld zählt dabei zu den Anleihen)</td><td>eine Klasse liegt außerhalb des Bands, oder Aufteilung und Risikoprofil widersprechen sich (mehr als 10 Punkte Aktienanteil)</td></tr>
+<tr><td>4. Reicht es ein Leben lang?</td><td>Entnahme-Simulator</td><td>die Eingaben sind gespeichert</td><td>–</td></tr>
+<tr><td>5. Regelmäßig und in der Krise</td><td>Briefing</td><td>ein Briefing ist höchstens 8 Tage alt und die Aufteilung gespeichert</td><td>das letzte Briefing ist älter oder die Aufteilung fehlt</td></tr>
+</table>
+
+<h2>Warum diese Reihenfolge</h2>
+<p>Erst der Ausgangspunkt, dann das Risiko, das du tragen kannst, dann die Aufteilung, die zu
+diesem Risiko passt. Ob das Geld reicht, lässt sich erst mit Vermögen und Aufteilung sinnvoll
+rechnen. Die Routine am Ende hält den Plan am Leben.</p>
+
+<div class="info"><b>Die Regel für Krisen</b> ist das Band der Aufteilung: Weicht eine Klasse
+mehr als die eingestellten Punkte vom Ziel ab, wird zurückgeschichtet. Nach einem Einbruch heißt
+das, Aktien nachzukaufen statt zu verkaufen. Gemessen war das Umschichten nach Band besser als nach
+Kalender. Ganz ohne Umschichten blieb am meisten Endvermögen, dafür wächst der Aktienanteil und
+mit ihm der mögliche Krisenverlust. Eine Verschiebung nach Marktlage brachte keinen Vorteil.</div>
+
+<h2>Was die Seite nicht tut</h2>
+<ul>
+<li>Sie gibt keine Kauf- oder Verkaufsempfehlung.</li>
+<li>Schritt 4 zeigt kein Ergebnis: der Entnahme-Simulator speichert nur die Eingaben und rechnet bei jedem Aufruf neu.</li>
+<li>Der Status sagt, ob eine Frage beantwortet ist, nicht ob die Antwort gut ist.</li>
+</ul>
+
+<div class="warn">Nicht-Admins arbeiten auf einem Musterdepot. Schritt 1 ist dort mit Beispieldaten
+„erledigt“; für einen echten Plan zuerst die eigenen Käufe eintragen.</div>
+
+<h2>Startseite</h2>
+<p>Neue Nutzer landen auf dieser Seite. Wer eine andere Startseite will, stellt sie im ⚙-Dialog um;
+bestehende Einstellungen bleiben unverändert.</p>
+</body>
+</html>

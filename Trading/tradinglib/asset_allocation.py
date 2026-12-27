@@ -248,6 +248,24 @@ def plan(values: pd.DataFrame, want: dict[str, float], band: float) -> tuple[pd.
     return out, due
 
 
+def with_deposits(pos: pd.DataFrame, amount: float, name: str = '') -> pd.DataFrame:
+    """*pos* plus the fixed deposits and call money as one row of the bond class.
+
+    Deposits are the safe part of the wealth, like the money market funds that already
+    count as bonds; leaving them out would call a depot of a few stocks next to a large
+    deposit "too much in stocks". The amount comes from the withdrawal simulator
+    (``depot_risk.cash_total``).
+    """
+    try:
+        amount = float(amount or 0)
+    except (TypeError, ValueError):
+        amount = 0.0
+    if amount <= 0:
+        return pos
+    row = pd.DataFrame([{'ticker': '', 'name': name, 'value': amount, 'cls': 'bonds'}])
+    return pd.concat([pos, row], ignore_index=True) if not pos.empty else row
+
+
 def positions(username: str = '', db_path: str = 'database', currency: str = 'EUR') -> pd.DataFrame:
     """Own positions with ``ticker, name, value, cls`` (value in *currency*)."""
     from tradinglib import portfolio_map as pm

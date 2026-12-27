@@ -161,10 +161,14 @@ def _split(table: pd.DataFrame, username: str, db_path: str, currency: str) -> d
                          total=now['readable'], day=now['day'].strftime('%d.%m.%Y'), at=al.ALERT_AT))
     _profile_hint(opt, username)
 
-    pos = _positions(username, db_path, currency)
+    from tradinglib import depot_risk as dr
+    deposits = dr.cash_total(username)
+    pos = al.with_deposits(_positions(username, db_path, currency), deposits, t('al.deposits_name'))
     if pos.empty:
         st.info(t('al.no_positions'))
         return want
+    if deposits > 0:
+        st.caption(t('al.deposits_counted', amount=_num(deposits, 0), cur=currency))
     split = pos[pos['cls'] != al.OTHER]
     plan, due = al.plan(split, want, opt['band'])
     if due:

@@ -116,11 +116,19 @@ def deflated_sharpe(sr: float, n_obs: int, n_trials: int, skew: float = 0.0, tai
     return _norm_cdf((sr - sr0) * math.sqrt(n_obs - 1) / math.sqrt(denom))
 
 
-def trials(user: str, db_path: str = 'database', session_sigs=()) -> tuple[int, list]:
+def universe_key(label) -> frozenset:
+    """Indices of a universe label ('^GDAXI + ^MDAXI') as a set, so the order does not matter."""
+    return frozenset(p.strip() for p in str(label or '').split('+') if p.strip())
+
+
+def trials(user: str, db_path: str = 'database', session_sigs=(), universe=None) -> tuple[int, list]:
     """(number of distinct settings tried, their annual return/volatility values) from
     the run history of all saved strategies of *user*, plus *session_sigs* (hashes of
-    the runs of this session). Read-only; (len(session_sigs) or 1, []) without history."""
+    the runs of this session). With *universe* (label like '^GDAXI + ^MDAXI') only runs
+    on the same set of indices count -- the deflated Sharpe ratio is about trials on the
+    same data. Read-only; (len(session_sigs) or 1, []) without history."""
     sigs, ret_vols = set(session_sigs or ()), []
+    want = universe_key(universe) if universe else None
     try:
         import json
         import os
@@ -136,14 +144,17 @@ def trials(user: str, db_path: str = 'database', session_sigs=()) -> tuple[int, 
                 con.close()
             seen = set()
             for sig, payload in rows:
+                try:
+                    data = json.loads(payload)
+                except Exception:
+                    data = {}
+                if want is not None and universe_key(data.get('universe')) != want:
+                    continue
                 sigs.add(sig)
                 if sig in seen:
                     continue
                 seen.add(sig)
-                try:
-                    v = json.loads(payload).get('ret_vol')
-                except Exception:
-                    v = None
+                v = data.get('ret_vol')
                 if v is not None and np.isfinite(float(v)):
                     ret_vols.append(float(v))
     except Exception:
@@ -200,11 +211,33 @@ def score(rows: list[dict]) -> tuple[int, int]:
 
 
 ICONS = {'pass': '✅', 'warn': '⚠️', 'fail': '❌', 'na': '–'}
+OVERALL_ICONS = {'green': '🟢', 'yellow': '🟡', 'red': '🔴'}
+MIN_CHECKED_GREEN = 4
+
+
+def overall(rows: list[dict]) -> str:
+    """One verdict for the whole bench: 'red' when more checks fail than pass or the
+    multiple-testing check fails (then everything may be luck), 'green' when at least
+    MIN_CHECKED_GREEN checks ran and none failed or sits in the warning zone, else 'yellow'."""
+    status = {r['key']: r['status'] for r in rows}
+    passed, checked = score(rows)
+    failed = sum(r['status'] == 'fail' for r in rows)
+    if failed > passed or status.get('dsr') == 'fail':
+        return 'red'
+    if checked >= MIN_CHECKED_GREEN and not any(r['status'] in ('fail', 'warn') for r in rows):
+        return 'green'
+    return 'yellow'
 
 
 def render(container, rows: list[dict], t, currency: str = '') -> None:
     """Verdict list as a small table (*t* = i18n function, *currency* for money values)."""
     passed, checked = score(rows)
+    verdict = overall(rows)
+    container.markdown(f"#### {OVERALL_ICONS[verdict]} {t('bench.overall_' + verdict)}")
+    note = t('bench.overall_' + verdict + '_note')
+    if verdict == 'yellow' and checked < MIN_CHECKED_GREEN:
+        note = t('bench.overall_few', n=MIN_CHECKED_GREEN)
+    container.caption(note)
     container.markdown(f"**{t('bench.title')}** — {t('bench.score', passed=passed, checked=checked)}")
     out = []
     for r in rows:

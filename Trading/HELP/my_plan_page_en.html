@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>My plan – Help</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fef7e0;border-left:4px solid #f9ab00;padding:7px 11px;margin:8px 0;font-size:.9em}
+h3{color:#174ea6;font-size:.97em;margin:11px 0 3px}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f1f3f4;padding:1px 4px;border-radius:3px}
+</style>
+</head>
+<h1>My plan <small style="font-size:.6em;color:#888">my_plan_page.py · my_plan.py</small></h1>
+
+<p>This page is the thread through the app. It asks five questions that together carry your wealth
+through a crisis and sends you to exactly one page for each. It calculates nothing new; it reads
+what you saved on the other pages.</p>
+
+<h2>The five questions</h2>
+<table>
+<tr><th>Question</th><th>Page</th><th>Done when …</th><th>⚠️ to check when …</th></tr>
+<tr><td>1. Where do I stand?</td><td>Scalable transactions, deposits in the withdrawal simulator</td><td>depot or deposits have a value</td><td>–</td></tr>
+<tr><td>2. How much loss can I bear?</td><td>Risk profile</td><td>a profile is saved</td><td>–</td></tr>
+<tr><td>3. How do I split my money?</td><td>Allocation</td><td>a target split is saved (deposits count as bonds)</td><td>a class is outside the band, or split and risk profile contradict each other (more than 10 points of stock share)</td></tr>
+<tr><td>4. Does it last a lifetime?</td><td>Withdrawal simulator</td><td>the inputs are saved</td><td>–</td></tr>
+<tr><td>5. Regularly and in a crisis</td><td>Briefing</td><td>a briefing is at most 8 days old and the split is saved</td><td>the latest briefing is older or the split is missing</td></tr>
+</table>
+
+<h2>Why this order</h2>
+<p>First the starting point, then the risk you can carry, then the split that fits that risk.
+Whether the money lasts can only be worked out sensibly with wealth and split in place. The routine
+at the end keeps the plan alive.</p>
+
+<div class="info"><b>The rule for crises</b> is the allocation band: when a class drifts more than
+the set points from its target, you rebalance. After a slump that means buying stocks rather than
+selling them. In our measurements rebalancing by band beat rebalancing by calendar. Not rebalancing at all
+left the most final wealth, but the stock share grows and with it the possible crisis loss. Shifting
+by market conditions brought no advantage.</div>
+
+<h2>What the page does not do</h2>
+<ul>
+<li>It gives no buy or sell recommendation.</li>
+<li>Step 4 shows no result: the withdrawal simulator only stores the inputs and recalculates on every visit.</li>
+<li>The status says whether a question is answered, not whether the answer is good.</li>
+</ul>
+
+<div class="warn">Non-admins work on a sample depot. Step 1 is "done" there with example data; for a
+real plan, enter your own purchases first.</div>
+
+<h2>Start page</h2>
+<p>New users land on this page. Anyone who prefers another start page changes it in the ⚙ dialog;
+existing settings stay as they are.</p>
+</body>
+</html>

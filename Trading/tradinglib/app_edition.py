@@ -86,6 +86,7 @@ _ROUTE_PARAMS = (
     'risk_profile',
     'sector_compare',
     'option_calc',
+    'my_plan',
 )
 
 # Routes/endpoints that are always allowed regardless of edition

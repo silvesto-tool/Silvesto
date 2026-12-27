@@ -68,7 +68,9 @@ def test_verdicts_thresholds_and_score():
 def test_bench_texts_exist_in_both_languages():
     src = (ROOT / 'tradinglib' / 'test_bench.py').read_text(encoding='utf-8')
     keys = set(re.findall(r"t\('(bench\.[a-z_]+)'", src))
+    keys = {k for k in keys if not k.endswith('_')}  # prefixes of built keys
     keys |= {f'bench.{p}_{k}' for p in ('check', 'rule') for k in tb.CHECKS}
+    keys |= {f'bench.overall_{v}{s}' for v in tb.OVERALL_ICONS for s in ('', '_note')}
     for lang in ('de', 'en'):
         loc = json.loads((ROOT / 'locales' / f'{lang}.json').read_text(encoding='utf-8'))
         assert not sorted(k for k in keys if k not in loc), lang
@@ -93,3 +95,54 @@ def test_render_shows_currency_for_tax_edge():
     tb.render(box, rows, lambda k, **kw: k, currency='EUR')
     shown = box.frames[0]['bench.col_result'].tolist()
     assert '-1,234 EUR' in shown
+
+
+def test_trials_only_same_universe(tmp_path):
+    from tradinglib import strategy_reports as sr
+    sr.upsert('u', 'A', 'sig-1', {'ret_vol': 1.2, 'universe': '^GDAXI'}, db_path=str(tmp_path))
+    sr.upsert('u', 'B', 'sig-2', {'ret_vol': 0.4, 'universe': '^GDAXI + ^MDAXI'}, db_path=str(tmp_path))
+    sr.upsert('u', 'C', 'sig-3', {'ret_vol': 0.9, 'universe': '^MDAXI + ^GDAXI'}, db_path=str(tmp_path))
+    sr.upsert('u', 'D', 'sig-4', {'ret_vol': 0.7, 'universe': '^SPX'}, db_path=str(tmp_path))
+    n, rv = tb.trials('u', str(tmp_path), universe='^GDAXI')
+    assert n == 1 and rv == [1.2]
+    # order of the indices does not matter
+    n, rv = tb.trials('u', str(tmp_path), session_sigs={'s'}, universe='^GDAXI + ^MDAXI')
+    assert n == 3 and sorted(rv) == [0.4, 0.9]
+    assert tb.trials('u', str(tmp_path))[0] == 4
+
+
+def test_overall_verdict():
+    def rows(**st):
+        return [{'key': k, 'status': v} for k, v in st.items()]
+    assert tb.overall(rows(index='pass', years='pass', test='pass', random='pass', dsr='pass', tax='na')) == 'green'
+    assert tb.overall(rows(index='pass', years='na', test='pass', random='na', dsr='pass', tax='pass')) == 'green'
+    # too few checks for green
+    assert tb.overall(rows(index='pass', years='na', test='pass', random='na', dsr='na', tax='na')) == 'yellow'
+    # a warning keeps it yellow
+    assert tb.overall(rows(index='pass', years='pass', test='pass', random='warn', dsr='pass')) == 'yellow'
+    # failed multiple-testing check is red even when the rest passes
+    assert tb.overall(rows(index='pass', years='pass', test='pass', random='pass', dsr='fail')) == 'red'
+    # more failed than passed
+    assert tb.overall(rows(index='fail', years='na', test='fail', random='na', dsr='pass', tax='na')) == 'red'
+    assert tb.overall(rows(index='pass', test='fail', dsr='warn', tax='pass')) == 'yellow'
+
+
+def test_render_shows_overall_line():
+    class _Box:
+        def __init__(self):
+            self.md, self.caps = [], []
+
+        def markdown(self, s, **_k):
+            self.md.append(s)
+
+        def caption(self, s, **_k):
+            self.caps.append(s)
+
+        def dataframe(self, *_a, **_k):
+            pass
+
+    box = _Box()
+    tb.render(box, tb.verdicts({'vs_index': 12.0, 'test_edge': -29.9, 'dsr': 0.44, 'trials': 83,
+                                'tax_edge': 20927.0}), lambda k, **kw: k)
+    assert box.md[0].startswith('#### 🔴') and 'bench.overall_red' in box.md[0]
+    assert box.caps[0] == 'bench.overall_red_note'
