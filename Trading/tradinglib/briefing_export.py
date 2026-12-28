@@ -152,6 +152,18 @@ def _actions(act: dict | None, cur: str) -> str:
     return ''.join(out) + f"<p class='muted small'>{_e(' '.join(v['notes']))}</p>"
 
 
+_PLAN_ICON = {'error': '🔴 ', 'warning': '🟡 ', 'success': '✅ ', 'info': 'ℹ️ ', 'caption': ''}
+
+
+def _plan(plan: dict | None) -> str:
+    lines = briefing.plan_lines(plan, t)
+    if not lines:
+        return ''
+    return f"<h2>{_e(t('brief.plan_head'))}</h2>" + ''.join(
+        f"<p class='muted small'>{_e(text)}</p>" if kind == 'caption' else f"<p>{_PLAN_ICON[kind]}{_e(text)}</p>"
+        for kind, text in lines)
+
+
 def _depot(src: str, d: dict, cur: str, att: dict | None) -> str:
     out = [f"<h2>{_e(t(f'brief.src_{src}'))}</h2>"]
     if not d or not d.get('n'):
@@ -379,6 +391,7 @@ def to_html(rep: dict) -> str:
     if rep.get('ai_text'):
         parts.append(f"<div class='ai'>{_md(rep['ai_text'])}</div>")
     parts.append(_actions(p.get('actions'), cur))
+    parts.append(_plan(p.get('plan')))
     for src in briefing.report_sources(p):
         parts.append(_depot(src, (p.get('depots') or {}).get(src) or {}, cur,
                             None if att is None else (att.get(src) or {})))

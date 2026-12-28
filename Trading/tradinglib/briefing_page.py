@@ -137,6 +137,16 @@ def _actions(act: dict | None, cur: str):
     st.caption(' '.join(v['notes']))
 
 
+def _plan(plan: dict | None):
+    """Band and crisis plan at report time (older reports have no such section)."""
+    lines = briefing.plan_lines(plan, t)
+    if not lines:
+        return
+    st.markdown(f"#### {t('brief.plan_head')}")
+    for kind, text in lines:
+        getattr(st, kind)(text)
+
+
 def _depot(src: str, d: dict, ch_day: dict, ch_week: dict, cur: str, weekly: bool,
            att: dict | None = None, hint: bool = False):
     st.markdown(f"#### {t(f'brief.src_{src}')}")
@@ -491,6 +501,7 @@ def render_report(rep: dict):
     if rep.get('ai_text'):
         st.info(rep['ai_text'], icon='🤖')
     _actions(p.get('actions'), cur)
+    _plan(p.get('plan'))
     att = None if weekly else p.get('attention')
     if att is not None:
         st.caption(t('brief.att_caption', days=briefing.REMIND_BDAYS))

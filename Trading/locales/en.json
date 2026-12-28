@@ -5486,5 +5486,17 @@
   "verdict.review_data_next": "Data is missing for {n} position(s); the review is incomplete there.",
   "verdict.review_ok": "No rule broken. Nothing to do.",
   "verdict.review_ok_next": "Look again when the briefing reports something.",
-  "verdict.routine_next": "Work through the points above one by one; each button leads to the matching page."
+  "verdict.routine_next": "Work through the points above one by one; each button leads to the matching page.",
+  "brief.plan_head": "Your plan",
+  "brief.plan_unsaved": "No own allocation saved yet ({page} page); the band is not checked.",
+  "brief.plan_due": "Outside the band (±{band} points): {classes}. Your rule: rebalance to the target.",
+  "brief.plan_in_band": "Allocation inside the band (±{band} points). Nothing to do.",
+  "brief.plan_crisis_done": "Crisis plan confirmed on {date}.",
+  "brief.plan_crisis_todo": "No crisis plan confirmed yet. The {page} page shows in money what your allocation means when stocks fall.",
+  "brief.plan_crisis_stale": "Target or band have changed; confirm the crisis plan again on the {page} page.",
+  "brief.push_plan": "Plan: {items}",
+  "brief.push_plan_band": "outside the band: {classes}",
+  "brief.push_plan_back": "back inside the band",
+  "brief.push_plan_crisis_todo": "crisis plan not confirmed yet",
+  "brief.push_plan_crisis_stale": "confirm the crisis plan again"
 }

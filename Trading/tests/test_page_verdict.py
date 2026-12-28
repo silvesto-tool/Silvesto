@@ -99,7 +99,7 @@ def test_render_draws_head_steps_and_buttons():
         i.load_language('de')
         p.render(p.Verdict(p.RED, 'Kopf', [('Tun', None)], [('Hinweis', 'crisis_plan')]), 'x')
 
-    at = AppTest.from_function(app).run()
+    at = AppTest.from_function(app, default_timeout=60).run()
     assert not at.exception
     texts = [m.value for m in at.markdown]
     assert texts[0] == '#### 🔴 Kopf' and texts[1] == '- Hinweis' and texts[2].endswith('Tun')

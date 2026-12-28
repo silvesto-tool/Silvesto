@@ -5486,5 +5486,17 @@
   "verdict.review_data_next": "Bei {n} Position(en) fehlen Daten; die Bewertung ist dort unvollständig.",
   "verdict.review_ok": "Keine Regel verletzt. Nichts zu tun.",
   "verdict.review_ok_next": "Wieder ansehen, wenn das Briefing etwas meldet.",
-  "verdict.routine_next": "Die Punkte oben der Reihe nach erledigen; jeder Knopf führt auf die passende Seite."
+  "verdict.routine_next": "Die Punkte oben der Reihe nach erledigen; jeder Knopf führt auf die passende Seite.",
+  "brief.plan_head": "Dein Plan",
+  "brief.plan_unsaved": "Noch keine eigene Aufteilung gespeichert (Seite {page}); das Band wird nicht geprüft.",
+  "brief.plan_due": "Außerhalb des Bands (±{band} Punkte): {classes}. Deine Regel: auf das Ziel zurückschichten.",
+  "brief.plan_in_band": "Aufteilung im Band (±{band} Punkte). Nichts zu tun.",
+  "brief.plan_crisis_done": "Krisenplan bestätigt am {date}.",
+  "brief.plan_crisis_todo": "Noch kein Krisenplan bestätigt. Auf der Seite {page} steht in Euro, was deine Aufteilung bei fallenden Aktien bedeutet.",
+  "brief.plan_crisis_stale": "Ziel oder Band haben sich geändert; den Krisenplan auf der Seite {page} neu bestätigen.",
+  "brief.push_plan": "Plan: {items}",
+  "brief.push_plan_band": "außerhalb des Bands: {classes}",
+  "brief.push_plan_back": "wieder im Band",
+  "brief.push_plan_crisis_todo": "Krisenplan noch nicht bestätigt",
+  "brief.push_plan_crisis_stale": "Krisenplan neu bestätigen"
 }

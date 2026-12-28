@@ -619,6 +619,77 @@ def trend_chart(df: pd.DataFrame, bars: int = CHART_BARS) -> dict | None:
             'trend': trend_state(last, l50, l200)}
 
 
+def plan_block(username: str, db_path: str, currency: str, today: str) -> dict:
+    """The user's own rules at report time: allocation band and crisis plan (as on "My plan")."""
+    import tradinglib.asset_allocation as al
+    from tradinglib import my_plan as mp
+    steps = {s.key: s for s in mp.read_steps(
+        username, db_path, currency, is_admin=owner(username) == ADMIN_OWNER,
+        decision=lambda: al.decision(al.monthly(al.load_series(db_path), today)))}
+    split, routine = steps['split'], steps['routine']
+    f = split.facts
+    due = [{'cls': c, 'share': share, 'target': goal} for c, share, goal in f.get('due') or []]
+    far = any(abs(d['share'] - d['target']) >= PLAN_RED_BAND_FACTOR * float(f['band']) - 1e-9 for d in due)
+    return {'saved': split.state != mp.TODO, 'compared': bool(f.get('compared')), 'want': dict(f['want']),
+            'band': float(f['band']), 'due': due, 'far': far,
+            'crisis': routine.facts.get('crisis') or 'todo', 'crisis_date': routine.facts.get('crisis_date')}
+
+
+PLAN_RED_BAND_FACTOR = 2.0      # same as tradinglib.page_verdict.RED_BAND_FACTOR
+
+
+def plan_classes(due: list, lang: dict) -> str:
+    return ', '.join(lang.get('plan.split_due_class', '{cls} {share} % statt {target} %').format(
+        cls=lang.get(f"al.cls_{d['cls']}", d['cls']), share=_f(d['share'], 0), target=_f(d['target'], 0))
+        for d in due)
+
+
+def plan_lines(plan: dict | None, tr) -> list[tuple[str, str]]:
+    """The block as (kind, text) for page and export; kind: error, warning, success, info, caption.
+
+    *tr* is the translation function (``tradinglib.i18n.t``).
+    """
+    if not plan:
+        return []
+    out = []
+    band = _f(plan.get('band'), 0)
+    if not plan.get('saved'):
+        out.append(('caption', tr('brief.plan_unsaved', page=tr('nav.asset_allocation'))))
+    elif plan.get('due'):
+        lang = {k: tr(k) for k in ('plan.split_due_class', 'al.cls_stocks', 'al.cls_bonds', 'al.cls_commodities')}
+        out.append(('error' if plan.get('far') else 'warning',
+                    tr('brief.plan_due', band=band, classes=plan_classes(plan['due'], lang))))
+    elif plan.get('compared'):
+        out.append(('success', tr('brief.plan_in_band', band=band)))
+    crisis = plan.get('crisis') or 'todo'
+    if crisis == 'done' and plan.get('crisis_date'):
+        out.append(('caption', tr('brief.plan_crisis_done',
+                                  date=pd.Timestamp(plan['crisis_date']).strftime('%d.%m.%Y'))))
+    elif crisis in ('todo', 'stale'):
+        out.append(('info', tr(f'brief.plan_crisis_{crisis}', page=tr('nav.crisis_plan'))))
+    return out
+
+
+def plan_push_line(plan: dict | None, prev_plan: dict | None, weekly: bool, lang: dict) -> str | None:
+    """One push line, only when the own rule asks for something.
+
+    Leaving the band is announced on the day it happens and in every weekly report;
+    an unconfirmed crisis plan only weekly (it does not change from day to day).
+    """
+    if not plan or not plan.get('saved'):
+        return None
+    parts = []
+    due, was_due = plan.get('due') or [], bool((prev_plan or {}).get('due'))
+    if due and (weekly or not was_due):
+        parts.append(lang.get('brief.push_plan_band', 'außerhalb des Bands: {classes}').format(
+            classes=plan_classes(due, lang)))
+    elif not due and was_due and not weekly:
+        parts.append(lang.get('brief.push_plan_back', 'wieder im Band'))
+    if weekly and plan.get('crisis') in ('todo', 'stale'):
+        parts.append(lang.get(f"brief.push_plan_crisis_{plan['crisis']}", 'Krisenplan offen'))
+    return lang.get('brief.push_plan', 'Plan: {items}').format(items='; '.join(parts)) if parts else None
+
+
 def charts_block(depots: dict, trails: dict, db_path: str, indices=None) -> dict:
     """Trend charts of the own positions (largest first) and of the main indices.
 
@@ -1128,6 +1199,9 @@ def build_push(report: dict, lang: dict, url: str = '') -> tuple[str, str]:
                      f"({_f(pct, 1, True)} % {lang.get('brief.week' if weekly else 'brief.day', '')})")
     from tradinglib.briefing_actions import push_lines
     lines += push_lines(p.get('actions'), lang)
+    plan_line = plan_push_line(p.get('plan'), report.get('prev_plan'), weekly, lang)
+    if plan_line:
+        lines.append(plan_line)
     named = {r['ticker'] for r in (p.get('actions') or {}).get('sell') or [] if r['rule'] == 'stop'}
     ix = {x['ticker']: x for x in p.get('indices') or []}
     ix_bits = [f"{ix[tk]['name']} {_f(ix[tk].get('d5' if weekly else 'd1'), 1, True)} %"
@@ -1276,6 +1350,7 @@ def collect(username: str = 'admin', db_path: str = 'database', today: str | Non
         payload['sector_table_us'] = _safe('sector_table_us', lambda: sector_table(
             payload['sectors_us'], payload['depots'], 'us'), errors, [])
     payload['indices'] = _safe('indices', lambda: indices_block(db_path), errors, [])
+    payload['plan'] = _safe('plan', lambda: plan_block(username, db_path, currency, today), errors, {})
     cand = candidate_settings(username, db_path)
     if cand['enabled']:
         payload['trend'] = _safe('trend', lambda: trend_block(username, db_path, cand['top']), errors, {})
@@ -1346,7 +1421,9 @@ def run(username: str = 'admin', db_path: str = 'database', kind: str = 'daily',
             payload['errors']['ai'] = str(exc)[:200]
 
     url = page_url(db_path, today, kind)
+    report['prev_plan'] = ((prev_day or {}).get('payload') or {}).get('plan')
     title, text = build_push(report, lang, url)
+    report.pop('prev_plan', None)
     report['push_text'] = f'{title}\n{text}'
     save(report, db_path)
     try:
