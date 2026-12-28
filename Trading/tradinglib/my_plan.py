@@ -8,7 +8,7 @@ whether it is answered, answered but needs a look, or still open:
 2. ``risk``     -- How much loss can I bear?    (risk profile)
 3. ``split``    -- How do I split my money?     (asset allocation + band)
 4. ``lifetime`` -- Does it last a lifetime?     (withdrawal simulator)
-5. ``routine``  -- What do I do regularly and in a crisis? (briefing + band rule)
+5. ``routine``  -- What do I do regularly and in a crisis? (briefing + band rule + crisis plan)
 
 Every reader is tolerant: a missing table or setting makes a step "open", it
 never breaks the page. Read-only, no Streamlit.
@@ -90,15 +90,21 @@ def split_step(stored, opt: dict, want: dict, plan: pd.DataFrame | None, due: bo
 
 def lifetime_step(settings, deposits: int) -> Step:
     """The simulator keeps its inputs once the user pressed "save"; results are not stored."""
-    saved = isinstance(settings, dict) and len(settings) > 0
+    # "My profile" writes household and tax into the same dict; that alone is no simulation run
+    from tradinglib.my_profile import SHARED_WD_KEYS
+    saved = isinstance(settings, dict) and bool(set(settings) - set(SHARED_WD_KEYS))
     return Step('lifetime', DONE if saved else TODO, {'deposits': int(deposits)})
 
 
 def routine_step(archive: pd.DataFrame | None, band: float, split_saved: bool,
-                 today: dt.date | None = None) -> Step:
-    """A recent briefing and a stored band (the rule for falling markets)."""
+                 today: dt.date | None = None, crisis: str = 'done', crisis_date: str | None = None) -> Step:
+    """A recent briefing, a stored band (the rule for falling markets) and a confirmed crisis plan.
+
+    *crisis*: status of the crisis plan ('done', 'stale', 'todo', see :mod:`tradinglib.crisis_plan`).
+    """
     today = today or dt.date.today()
-    facts = {'band': float(band), 'split_saved': bool(split_saved), 'last': None, 'age': None, 'count': 0}
+    facts = {'band': float(band), 'split_saved': bool(split_saved), 'last': None, 'age': None, 'count': 0,
+             'crisis': crisis, 'crisis_date': crisis_date}
     if archive is None or archive.empty or 'date' not in archive:
         return Step('routine', TODO, facts)
     days = pd.to_datetime(archive['date'], errors='coerce').dropna()
@@ -107,7 +113,7 @@ def routine_step(archive: pd.DataFrame | None, band: float, split_saved: bool,
     last = days.max().date()
     facts.update(last=last, age=(today - last).days, count=int(len(days)))
     fresh = facts['age'] <= BRIEFING_MAX_AGE
-    return Step('routine', DONE if fresh and split_saved else CHECK, facts)
+    return Step('routine', DONE if fresh and split_saved and crisis == 'done' else CHECK, facts)
 
 
 def progress(steps: list[Step]) -> tuple[int, str | None]:
@@ -191,5 +197,9 @@ def read_steps(username: str, db_path: str = 'database', currency: str = 'EUR', 
     except Exception:
         logger.debug('my_plan: briefing archive not readable', exc_info=True)
         archive = None
-    steps.append(routine_step(archive, opt['band'], isinstance(stored, dict)))
+    from tradinglib import crisis_plan as cp
+    crisis = cp.load(username)
+    steps.append(routine_step(archive, opt['band'], isinstance(stored, dict),
+                              crisis=cp.status(crisis, want, opt['band']),
+                              crisis_date=(crisis or {}).get('confirmed')))
     return steps

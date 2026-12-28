@@ -101,6 +101,8 @@ def render(username: str = '', db_path: str = 'database', currency: str = 'EUR',
            is_admin: bool = False) -> None:
     st.title(t('al.title'))
     st.caption(t('al.subtitle'))
+    from tradinglib.my_profile_page import render_basis
+    render_basis(username, ('profile', 'split', 'tax', 'cash'), currency, key='al')
     table = _table(db_path, dt.date.today().isoformat(), _stamp())
     tab_split, tab_risk, tab_cand, tab_tranche = st.tabs(
         [t('al.tab_split'), t('al.tab_risk'), t('al.tab_candidates'), t('tr.tab')],

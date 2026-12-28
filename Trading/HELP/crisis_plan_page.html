@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Krisenplan – Hilfe</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fef7e0;border-left:4px solid #f9ab00;padding:7px 11px;margin:8px 0;font-size:.9em}
+h3{color:#174ea6;font-size:.97em;margin:11px 0 3px}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f1f3f4;padding:1px 4px;border-radius:3px}
+</style>
+</head>
+<h1>Krisenplan <small style="font-size:.6em;color:#888">crisis_plan_page.py · crisis_plan.py</small></h1>
+
+<p>Der Krisenplan rechnet deine eigene Regel aus, bevor die Krise kommt: das Band deiner Aufteilung,
+angewandt auf drei Rückgänge der Aktien (−20, −35, −50 %). Er sagt in Euro, was verloren ist, ab wann
+die Regel greift und wie viel du dann in Aktien zurückschichtest. Eine Prognose ist das nicht.</p>
+
+<h2>Was die Seite rechnet</h2>
+<table>
+<tr><th>Teil</th><th>Rechnung</th></tr>
+<tr><td>Heute</td><td>Depot nach Klassen wie auf der Seite Aufteilung; Festgeld zählt zu den Anleihen, Krypto und Währungen zählen nicht mit</td></tr>
+<tr><td>Ab wann die Regel greift</td><td>der kleinste Rückgang der Aktien, bei dem eine Klasse ihr Band verlässt (Aktien fallen darunter oder Anleihen/Rohstoffe steigen darüber)</td></tr>
+<tr><td>Stufen</td><td>Verlust in Euro und in Prozent des Vermögens, Aktienanteil danach, und was das Band verlangt: zurück aufs Ziel, aus welchen Klassen, und wie viel davon aus fällig werdendem Festgeld kommen müsste, weil die Anleihen im Depot nicht reichen</td></tr>
+<tr><td>Reserve</td><td>Anleihen und Festgeld geteilt durch die monatliche Lücke zwischen Ausgaben und Renten aus dem Entnahme-Simulator. Unter fünf Jahren weist die Seite darauf hin, dass eine lange Krise Aktienverkäufe im Tief erzwingen könnte.</td></tr>
+</table>
+
+<div class="warn"><b>Annahme:</b> nur die Aktien fallen, Anleihen, Rohstoffe und Festgeld bleiben gleich.
+2022 fielen Anleihen und Aktien gleichzeitig, in anderen Krisen stiegen Anleihen und Gold. Wer verschiedene
+historische Krisen auf die eigene Aufteilung anwenden will, nimmt den Krisentest im Entnahme-Simulator.</div>
+
+<h2>Bestätigen und mitnehmen</h2>
+<ul>
+<li>„Plan gelesen, so mache ich es“ speichert das Datum zusammen mit Ziel und Band. Ändert sich die
+Aufteilung oder das Band, fragt die Seite neu nach, und in Mein Plan steht Schritt 5 wieder auf ⚠️.</li>
+<li>Die eigene Notiz (zum Beispiel wen du anrufst, bevor du etwas verkaufst) wird mitgespeichert.</li>
+<li>„Plan als Textdatei“ lädt den Plan als Markdown herunter, zum Ausdrucken oder Ablegen.</li>
+</ul>
+
+<h2>Woher die Regeln kommen</h2>
+<p>Gemessen war das Umschichten nach Band besser als nach Kalender; eine Verschiebung nach Marktlage
+brachte keinen Vorteil, und beim gestaffelten Einstieg lag „sofort“ meist vorn. Die festen Regeln auf der
+Seite (nicht aus Angst verkaufen, einmal im Monat nachsehen, Ausgaben aus der Reserve zahlen, in der
+Krise nichts Neues beschließen) sind Verhaltensregeln, keine Messergebnisse.</p>
+<p>Keine Anlageberatung.</p>
+</body>
+</html>

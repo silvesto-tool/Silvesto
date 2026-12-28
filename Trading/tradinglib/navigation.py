@@ -54,6 +54,7 @@ ROUTE_KEYS = frozenset({
     'fear_greed', 'edge', 'cot', 'global_rotation', 'four_ps', 'risk_profile',
     'sector_compare', 'candidates', 'asset_allocation', 'asset_search', 'compound', 'briefing',
     'withdrawal', 'marketmap', 'summary', 'option_calc', 'dashboard', 'asset', 'my_plan',
+    'my_profile', 'crisis_plan',
 })
 
 

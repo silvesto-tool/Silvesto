@@ -839,8 +839,13 @@ div[data-testid="stMetric"] {
 
             self.region.markdown(f"**{t('banner.trades_since', year=year)}**")
             df = df.sort_values(['sellDate','ticker'], ascending=[False,False])
-            self.region.dataframe(df)
-            
+            # The details column holds a relative asset-viewer URL; render it as a
+            # link like the Multi Strategies table does, not as raw text.
+            self.region.dataframe(df, column_config={
+                'details': st.column_config.LinkColumn(t('mt.col_details'),
+                                                       display_text=t('mt.col_view')),
+            })
+
             if not df.empty and 'gain' in df.columns:
                 # Realised curve and open positions apart -- the open ones all carry
                 # the run date as sellDate and would otherwise show as one vertical

@@ -5,11 +5,18 @@ import re
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 import tradinglib.my_plan as mp
 
 ROOT = Path(__file__).resolve().parent.parent
 TODAY = dt.date(2026, 6, 17)
+
+
+@pytest.fixture(autouse=True)
+def _own_db(tmp_path, monkeypatch):
+    """Settings are read from config.db: never the real one."""
+    monkeypatch.setenv('TradingDB', str(tmp_path))
 
 
 def _pos(rows):
@@ -66,6 +73,16 @@ def test_routine_age_and_rule():
     assert mp.routine_step(arch, 5, False, TODAY).state == mp.CHECK            # no band = no crisis rule
     old = pd.DataFrame({'date': ['2026-05-01']})
     assert mp.routine_step(old, 5, True, TODAY).state == mp.CHECK
+    # the crisis plan has to be confirmed for the current split
+    assert mp.routine_step(arch, 5, True, TODAY, crisis='todo').state == mp.CHECK
+    assert mp.routine_step(arch, 5, True, TODAY, crisis='stale').state == mp.CHECK
+    done = mp.routine_step(arch, 5, True, TODAY, crisis='done', crisis_date='2026-06-10')
+    assert done.state == mp.DONE and done.facts['crisis_date'] == '2026-06-10'
+
+
+def test_lifetime_ignores_what_my_profile_writes():
+    assert mp.lifetime_step({'tax': 'es', 'hh': 'couple'}, 0).state == mp.TODO
+    assert mp.lifetime_step({'tax': 'es', 'spend': 2000}, 0).state == mp.DONE
 
 
 def test_progress_and_verdict():
@@ -93,6 +110,9 @@ def test_read_steps_from_stored_settings(monkeypatch):
     monkeypatch.setattr(bond_mix, 'settings', lambda user, name='': {'target_vol': 0.08})
     monkeypatch.setattr(briefing, 'owner', lambda user, admin=None: user)
     monkeypatch.setattr(briefing, 'archive', lambda db, who: pd.DataFrame({'date': [dt.date.today().isoformat()]}))
+    from tradinglib import crisis_plan
+    monkeypatch.setattr(crisis_plan, 'load', lambda user: {
+        'confirmed': '2026-06-01', 'target': {'stocks': 50, 'bonds': 40, 'commodities': 10}, 'band': 5})
     pos = _pos([('AAA', 'Alpha', 7000, 'stocks'), ('BBB', 'Bond', 2000, 'bonds'), ('CCC', 'Coin', 500, 'other')])
     steps = mp.read_steps('alex', positions=pos)
     assert [s.key for s in steps] == list(mp.STEPS)
@@ -184,7 +204,7 @@ def test_texts_and_wiring():
     keys = set(re.findall(r"""['"](plan\.[a-z0-9_]+)['"]""", src))
     keys |= {f'plan.q_{k}' for k in mp.STEPS} | {f'plan.why_{k}' for k in mp.STEPS}
     keys |= {'plan.head_green', 'plan.head_green_note', 'plan.risk_done', 'plan.risk_todo',
-             'plan.lifetime_done', 'plan.lifetime_todo'}
+             'plan.lifetime_done', 'plan.lifetime_todo', 'plan.routine_crisis_stale', 'plan.routine_crisis_todo'}
     import tradinglib.my_plan_page as page
     for lang in ('de', 'en'):
         d = json.loads((ROOT / 'locales' / f'{lang}.json').read_text(encoding='utf-8'))

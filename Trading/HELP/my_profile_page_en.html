@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>My profile – Help</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fef7e0;border-left:4px solid #f9ab00;padding:7px 11px;margin:8px 0;font-size:.9em}
+h3{color:#174ea6;font-size:.97em;margin:11px 0 3px}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f1f3f4;padding:1px 4px;border-radius:3px}
+</style>
+</head>
+<h1>My profile <small style="font-size:.6em;color:#888">my_profile_page.py · my_profile.py</small></h1>
+
+<p>Every input the app calculates with for you, in one place. The settings stay stored where they always
+were; the page reads them together and writes the basic ones back under the same keys. What you change
+here, the other pages see at once.</p>
+
+<h2>Changeable here</h2>
+<table>
+<tr><th>Input</th><th>affects</th><th>details on</th></tr>
+<tr><td>Risk profile</td><td>bond mix, comparison with the split, candidates, depot review</td><td>Risk profile (a change resets your fine-tuning there)</td></tr>
+<tr><td>Split stocks / bonds / commodities and band</td><td>Asset allocation, My plan, Crisis plan, Briefing</td><td>Asset allocation (fixed or by market conditions)</td></tr>
+<tr><td>Household, tax, depot owned half each, joint assessment</td><td>after-tax results, withdrawal simulator, cost of rebalancing</td><td>Withdrawal simulator (brackets, allowances)</td></tr>
+<tr><td>Menu: simple or workshop</td><td>which pages the menu shows</td><td>also in the account menu at the top right</td></tr>
+</table>
+<p>Only what you changed is saved. A default you leave alone stays marked "default, not saved yet", so My
+plan keeps showing the question as open.</p>
+
+<h2>Further inputs</h2>
+<p>Age, pensions, spending, deposits, stop and target volatility per position, the kind of split and the
+bond mix are listed below with their current value and a button to the page where you enter them.</p>
+
+<h2>"Calculated with"</h2>
+<p>My plan, Crisis plan, Asset allocation and the depot review show a line at the top with the inputs they
+use, for example <i>Calculated with: risk profile Balanced · target Stocks 50 / Bonds 40 / Commodities 10 %
+(band ±5) · tax …</i>. "change" leads here.</p>
+
+<h2>Simple and workshop</h2>
+<p><b>Simple</b> shows only the pages of the plan: My plan, My profile, Crisis plan, Briefing, Asset
+allocation, Risk profile, your own depot, the withdrawal simulator and the Asset Viewer. <b>Workshop</b>
+shows all pages. Hidden pages stay reachable through links; admins always see the admin pages.</p>
+<div class="info">Without a stored choice, existing users (admins, or anybody who already picked a start
+page) keep the full menu, new users start simple. The default is stored on the first visit and does not
+change by itself afterwards.</div>
+</body>
+</html>

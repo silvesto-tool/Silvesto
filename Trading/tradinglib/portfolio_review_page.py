@@ -406,6 +406,9 @@ def render(source: str, username: str = '', db_path: str = 'database',
     """
     st.markdown(f"### {t('pr.title')} · {t(f'pr.src.{source}')}")
     st.caption(t('pr.caption'))
+    if source == 'own':
+        from tradinglib.my_profile_page import render_basis
+        render_basis(username, ('profile', 'cash'), system_currency, key=f'pr_{source}')
     try:
         with st.spinner(t('pr.computing')):
             positions = _positions_cached(source, username, db_path, system_currency, broker)

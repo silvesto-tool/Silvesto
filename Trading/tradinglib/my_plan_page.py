@@ -111,6 +111,10 @@ def _routine(s: mp.Step) -> list[str]:
     else:
         out.append(t('plan.routine_fresh', date=f['last'].strftime('%d.%m.%Y')))
     out.append(t('plan.routine_rule', band=_num(f['band'])) if f['split_saved'] else t('plan.routine_no_rule'))
+    if f.get('crisis') == 'done' and f.get('crisis_date'):
+        out.append(t('plan.routine_crisis_done', date=pd.Timestamp(f['crisis_date']).strftime('%d.%m.%Y')))
+    else:
+        out.append(t(f"plan.routine_crisis_{f.get('crisis') or 'todo'}", page=t('nav.crisis_plan')))
     out.append(t('plan.routine_tranche', tab=t('tr.tab'), page=t(NAV_LABELS['split'])))
     return out
 
@@ -123,6 +127,8 @@ def render(username: str = '', db_path: str = 'database', currency: str = 'EUR',
            is_admin: bool = False) -> None:
     st.title(t('plan.title'))
     st.caption(t('plan.subtitle'))
+    from tradinglib.my_profile_page import render_basis
+    render_basis(username, ('profile', 'split', 'tax', 'cash'), currency, key='plan')
 
     today = dt.date.today().isoformat()
     steps = mp.read_steps(username, db_path, currency, is_admin,
@@ -155,6 +161,9 @@ def render(username: str = '', db_path: str = 'database', currency: str = 'EUR',
             left.caption(t(f'plan.why_{s.key}'))
             right.button(t(NAV_LABELS[s.key]), key=f'plan_go_{s.key}', on_click=_go, args=(mp.ROUTES[s.key],),
                          type='primary' if s.key == nxt else 'secondary', width='stretch')
+            if s.key == 'routine':
+                right.button(t('nav.crisis_plan'), key='plan_go_crisis', on_click=_go,
+                             args=({'crisis_plan': 'true'},), width='stretch')
 
     st.divider()
     st.caption(t('plan.time'))

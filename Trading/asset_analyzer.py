@@ -66,6 +66,8 @@ lgc.enable_logging(to_console=False, level='DEBUG')
 # Keys double as the option list of the ⚙-config selectbox.
 _START_PAGE_ROUTES = {
     'my_plan':         {'my_plan': 'true'},
+    'my_profile':      {'my_profile': 'true'},
+    'crisis_plan':     {'crisis_plan': 'true'},
     'dashboard':       {'dashboard': 'true'},
     'asset':           {'asset': 'true'},
     'summary':         {'summary': 'true'},
@@ -776,6 +778,15 @@ class TradingApp:
         se = STRATEGY_ENGINE_AVAILABLE
         pt = PAPER_TRADING_AVAILABLE
         adm = self.is_admin
+        # Menu level "simple": only the pages of the guided path (plus Admin for admins);
+        # the others stay routable as hidden pages, so links inside pages keep working.
+        from tradinglib import my_profile as _mf
+        simple = _mf.menu_mode(self.username, adm) == _mf.SIMPLE
+
+        def add(cond, page):
+            if cond and simple and page.section != nav.ADMIN and not _mf.visible_in(_mf.SIMPLE, page.key):
+                cond = False
+            (vis if cond else hid).append(page)
 
         # ── My plan: next to the dashboard, outside the groups (the guided path for new users)
         add(sb.get('my_plan'), N('my_plan', {'my_plan': 'true'}, 'nav.my_plan', ''))
@@ -801,6 +812,8 @@ class TradingApp:
         # ── Portfolio (admins see the whole group; everybody the briefing, risk
         #    profile, own transactions and the withdrawal simulator). Non-admins work on an own sample depot
         #    (tradinglib.depot), never on the admins' trades.db.
+        add(sb.get('my_profile'), N('my_profile', {'my_profile': 'true'}, 'nav.my_profile', nav.PORTFOLIO))
+        add(sb.get('crisis_plan'), N('crisis_plan', {'crisis_plan': 'true'}, 'nav.crisis_plan', nav.PORTFOLIO))
         add(sb.get('briefing'), N('briefing', {'briefing': 'true'}, 'nav.briefing', nav.PORTFOLIO))
         add(sb.get('asset_allocation'), N('asset_allocation', {'asset_allocation': 'true'}, 'nav.asset_allocation', nav.PORTFOLIO))
         add(sb.get('risk_profile'), N('risk_profile', {'risk_profile': 'true'}, 'nav.risk_profile', nav.PORTFOLIO))
@@ -938,6 +951,13 @@ class TradingApp:
             return
         with box:
             st.caption(self.username)
+            if not appedition.IS_SCALABLE:
+                # Menu level: the guided pages only or every page (stored per user).
+                from tradinglib import my_profile as _mf
+                _mode = _mf.menu_mode(self.username, self.is_admin)
+                _other = _mf.WORKSHOP if _mode == _mf.SIMPLE else _mf.SIMPLE
+                st.button(t(f'prof.menu_switch_{_other}'), key='_menu_mode_switch', type='tertiary',
+                          help=t('prof.menu_help'), on_click=_mf.save_menu_mode, args=(self.username, _other))
             _links_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'external_links.json')
             try:
                 with open(_links_file, encoding='utf-8') as _f:
@@ -1399,6 +1419,28 @@ class TradingApp:
                         except Exception as e:
                             self.logger.exception('my plan page failed')
                             st.error(t('error.load_my_plan', error=e))
+                    elif parms.get('my_profile'):
+                        self.set_page_config(t('page.my_profile'))
+                        try:
+                            from tradinglib.my_profile_page import render as render_profile
+                            render_profile(
+                                username=self.username,
+                                currency=self.sys_config.get_value('system_currency', 'EUR') or 'EUR',
+                                is_admin=self.is_admin)
+                        except Exception as e:
+                            self.logger.exception('my profile page failed')
+                            st.error(t('error.load_my_profile', error=e))
+                    elif parms.get('crisis_plan'):
+                        self.set_page_config(t('page.crisis_plan'))
+                        try:
+                            from tradinglib.crisis_plan_page import render as render_crisis
+                            render_crisis(
+                                username=self.username, db_path='database',
+                                currency=self.sys_config.get_value('system_currency', 'EUR') or 'EUR',
+                                is_admin=self.is_admin)
+                        except Exception as e:
+                            self.logger.exception('crisis plan page failed')
+                            st.error(t('error.load_crisis_plan', error=e))
                     elif parms.get('asset_allocation'):
                         self.set_page_config(t('page.asset_allocation'))
                         try:
