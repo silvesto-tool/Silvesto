@@ -37,18 +37,23 @@ def _viewer_url(ticker: str) -> str:
 
 
 class RiskProfilePage:
-    def __init__(self, username: str = 'admin', db_path: str = 'database'):
+    def __init__(self, username: str = 'admin', db_path: str = 'database', currency: str = 'EUR',
+                 is_admin: bool = False):
         self.username = username
         self.db_path = db_path
+        self.currency = currency
+        self.is_admin = is_admin
 
     # ── Page ─────────────────────────────────────────────────────────────────
     def render(self):
         st.title(t('risk.title'))
         st.caption(t('risk.subtitle'))
+        top = st.container()             # the verdict, filled after the form may have saved
 
         stored = rp.settings(self.username)
         chosen = self._picker(stored)
         profile = self._tuning(chosen, stored)
+        self._verdict(top)
 
         self._promise(profile)
         self._preview(profile)
@@ -56,6 +61,15 @@ class RiskProfilePage:
         self._rule(profile, self._snapshot())
         self._expression(profile)
         self._method()
+
+    def _verdict(self, top) -> None:
+        from tradinglib import page_verdict as pv
+        try:
+            steps = pv.plan_steps(self.username, self.db_path, self.currency, self.is_admin)
+        except Exception:
+            logger.warning('risk profile: verdict not readable', exc_info=True)
+            return
+        pv.render(pv.risk(steps['risk'], steps['split']), 'risk', top)
 
     # ── Profile choice ───────────────────────────────────────────────────────
     def _picker(self, stored: dict) -> str:

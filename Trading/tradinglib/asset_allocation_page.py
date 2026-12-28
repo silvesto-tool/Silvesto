@@ -103,6 +103,7 @@ def render(username: str = '', db_path: str = 'database', currency: str = 'EUR',
     st.caption(t('al.subtitle'))
     from tradinglib.my_profile_page import render_basis
     render_basis(username, ('profile', 'split', 'tax', 'cash'), currency, key='al')
+    top = st.container()                 # the verdict, filled after the form may have saved
     table = _table(db_path, dt.date.today().isoformat(), _stamp())
     tab_split, tab_risk, tab_cand, tab_tranche = st.tabs(
         [t('al.tab_split'), t('al.tab_risk'), t('al.tab_candidates'), t('tr.tab')],
@@ -121,6 +122,17 @@ def render(username: str = '', db_path: str = 'database', currency: str = 'EUR',
         if tab_tranche.open:
             import tradinglib.tranche_page as tpg
             tpg.render(username, db_path, currency, want, float(ac.settings(username)['amount']))
+    _verdict(top, username, db_path, currency, is_admin)
+
+
+def _verdict(top, username: str, db_path: str, currency: str, is_admin: bool) -> None:
+    from tradinglib import page_verdict as pv
+    try:
+        steps = pv.plan_steps(username, db_path, currency, is_admin)
+    except Exception:
+        logger.warning('asset allocation: verdict not readable', exc_info=True)
+        return
+    pv.render(pv.allocation(steps['split']), 'al', top)
 
 
 # ---------------------------------------------------------------------------

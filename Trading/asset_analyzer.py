@@ -1358,7 +1358,9 @@ class TradingApp:
                         with st.spinner(t('page.risk_profile') + " …"):
                             try:
                                 from tradinglib.risk_profile_page import RiskProfilePage
-                                RiskProfilePage(username=self.username).render()
+                                RiskProfilePage(username=self.username, db_path='database',
+                                                currency=self.sys_config.get_value('system_currency', 'EUR') or 'EUR',
+                                                is_admin=self.is_admin).render()
                             except Exception as e:
                                 st.error(t('error.load_risk_profile', error=e))
                     elif parms.get('sector_compare'):
@@ -1404,7 +1406,8 @@ class TradingApp:
                             from tradinglib.briefing_page import render as render_briefing
                             render_briefing(username=self.username, db_path='database',
                                             date=parms.get('date'), kind=parms.get('kind'),
-                                            is_admin=self.is_admin)
+                                            is_admin=self.is_admin,
+                                            currency=self.sys_config.get_value('system_currency', 'EUR') or 'EUR')
                         except Exception as e:
                             self.logger.exception('briefing page failed')
                             st.error(t('error.load_briefing', error=e))

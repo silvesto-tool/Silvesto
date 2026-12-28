@@ -409,6 +409,7 @@ def render(source: str, username: str = '', db_path: str = 'database',
     if source == 'own':
         from tradinglib.my_profile_page import render_basis
         render_basis(username, ('profile', 'cash'), system_currency, key=f'pr_{source}')
+    top = st.container()                 # the verdict, filled once the review is computed
     try:
         with st.spinner(t('pr.computing')):
             positions = _positions_cached(source, username, db_path, system_currency, broker)
@@ -439,6 +440,9 @@ def render(source: str, username: str = '', db_path: str = 'database',
                        signals=signals, quality=pr.load_quality(tickers, db_path),
                        profile=profile, thresholds=thresholds, home_currency=system_currency)
 
+    from tradinglib import page_verdict as pv
+    pv.render(pv.review(int(rv.metrics.get('n_check', 0)), int(rv.metrics.get('n_note', 0)),
+                        int(rv.metrics.get('n_data', 0))), f'pr_{source}', top)
     st.caption(t('pr.profile_line', profile=profile.get('label') or '–',
                  date=rv.metrics.get('price_date') or '–'))
     _metrics(rv, system_currency)

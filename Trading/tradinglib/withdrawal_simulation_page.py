@@ -476,6 +476,7 @@ def render_withdrawal_simulation(username: str = '') -> None:
         st.rerun()
     if st.session_state.pop(_KEY + 'restored', False):
         c.info(_t('wd.set_restored'))
+    top = st.container()                 # the verdict, filled once the results of this run are known
     cur = _system_currency(username)
     sym = '€' if cur == 'EUR' else cur
 
@@ -1048,6 +1049,21 @@ def render_withdrawal_simulation(username: str = '') -> None:
         state = None
     if state and state['results']:
         _render_results(state, scen_opts)
+    _verdict(top, state, scen_opts)
+
+
+def _verdict(top, state: dict | None, scen_opts: dict) -> None:
+    """Traffic light of the last run against the user's own ruin limit (slider "sustainable spending")."""
+    from tradinglib import page_verdict as pv
+    limit = float(st.session_state.get(_KEY + 'sust_pct', 5)) / 100.0
+    results = (state or {}).get('results') or {}
+    if not results:
+        pv.render(pv.lifetime(None, limit), 'wd', top)
+        return
+    sc = 'current' if 'current' in results else next(iter(results))
+    p = results[sc]['sum'].get('p_ruin')
+    pv.render(pv.lifetime(float(p) if p is not None and np.isfinite(p) else None, limit,
+                          scen_opts.get(sc, sc)), 'wd', top)
 
 
 _CLASS_COLORS = {'stock': '#1f78d1', 'etf': '#34a853', 'commodity': '#f9ab00', 'cash': '#80868b'}

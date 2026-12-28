@@ -539,9 +539,21 @@ def _candidate_settings(username: str, db_path: str, is_admin: bool):
                 st.error(str(exc))
 
 
+def _verdict(username: str, db_path: str, currency: str, is_admin: bool) -> None:
+    """What the monthly routine asks for today (band, crisis plan, age of the briefing)."""
+    from tradinglib import page_verdict as pv
+    try:
+        steps = pv.plan_steps(username, db_path, currency, is_admin)
+    except Exception:
+        logger.warning('briefing page: verdict not readable', exc_info=True)
+        return
+    pv.render(pv.routine(steps['routine'], steps['split']), 'brief')
+
+
 def render(username: str = 'admin', db_path: str = 'database', date: str | None = None,
-           kind: str | None = None, is_admin: bool = False):
+           kind: str | None = None, is_admin: bool = False, currency: str = 'EUR'):
     st.markdown(f"## {t('brief.page_title')}")
+    _verdict(username, db_path, currency, is_admin)
     who = briefing.owner(username, is_admin)
     arch = briefing.archive(db_path, who)
 
