@@ -5498,5 +5498,10 @@
   "brief.push_plan_band": "außerhalb des Bands: {classes}",
   "brief.push_plan_back": "wieder im Band",
   "brief.push_plan_crisis_todo": "Krisenplan noch nicht bestätigt",
-  "brief.push_plan_crisis_stale": "Krisenplan neu bestätigen"
+  "brief.push_plan_crisis_stale": "Krisenplan neu bestätigen",
+  "bm.deposits_counted": "Festgeld und Tagesgeld ({amount}, aus dem Entnahme-Simulator) zählen als Anleihen, wie auf der Seite Aufteilung. In der Risikorechnung stehen sie für kurze Staatsanleihen – etwas schwankungsreicher als Festgeld, der Vorschlag liegt also auf der sicheren Seite.",
+  "tp.agent_cooldown": "Sperrfrist nach Verkauf (Handelstage)",
+  "tp.agent_cooldown_help": "Nach dem Verkauf eines Titels kauft der Agent ihn so viele Handelstage nicht zurück, auch wenn das Kaufsignal noch steht. 1 = kein Rückkauf am selben Tag (Vorgabe). 0 = aus (Rückkauf am selben Tag möglich).",
+  "tp.agent_cooldown_off": "⚠️ Sperrfrist aus: ein Titel kann am selben Tag zurückgekauft werden, an dem er verkauft wurde.",
+  "tp.agent_cooldown_saved": "✅ Gespeichert: nach einem Verkauf {days} Handelstag(e) kein Rückkauf."
 }

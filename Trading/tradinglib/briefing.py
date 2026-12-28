@@ -357,8 +357,9 @@ def depot_block(source: str, username: str, db_path: str, currency: str, lang: d
     if source == 'own':
         try:
             from tradinglib import bond_mix as bm
+            from tradinglib import depot_risk as dr
             bonds = bm.evaluate(pos, prices, bm.settings(username, prof.get('name', '')),
-                                currency, db_path)
+                                currency, db_path, deposits=dr.cash_total(username))
             bonds.pop('curve', None)            # the page has the full table; keep the archive small
             bonds['profile'] = prof.get('label', '')
         except Exception:
@@ -1095,7 +1096,9 @@ def build_prompt(report: dict, lang_code: str = 'de') -> str:
                 f"  ANLEIHEN-BEIMISCHUNG (Rechenregel Risikobudget, keine Prognose): Ziel-Vola "
                 f"{_f((bd.get('target_vol') or 0) * 100, 0)} % (Profil {bd.get('profile') or '–'}) -> "
                 f"rechnerisch {_f(bd['bond_share'] * 100, 0)} % Staatsanleihen (heute "
-                f"{_f((bd.get('existing') or 0) * 100, 0)} %), kurz/mittel/lang "
+                f"{_f((bd.get('existing') or 0) * 100, 0)} %"
+                + (f", Festgeld {_f(bd['deposits'], 0)} {p.get('currency', '')} zaehlt als Anleihe" if bd.get('deposits') else '')
+                + f"), kurz/mittel/lang "
                 f"{_f(sp.get('short', 0) * 100, 0)}/{_f(sp.get('mid', 0) * 100, 0)}/{_f(sp.get('long', 0) * 100, 0)} %, "
                 f"Duration {_f(bd.get('duration'), 1)} J. bei {_f(bd.get('horizon'), 0)} J. Horizont, Depot-Vola "
                 f"{_f((bd.get('vol_now') or 0) * 100, 1)} % -> {_f((bd.get('vol_mix') or 0) * 100, 1)} %"

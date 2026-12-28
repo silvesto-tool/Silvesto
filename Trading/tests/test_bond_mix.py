@@ -175,3 +175,26 @@ def test_review_section_renders(tmp_path, monkeypatch):
     assert not at.exception, at.exception
     assert any('Ausgewogen' in i.value and 'Staatsanleihen' in i.value for i in at.info)
     assert len(at.metric) == 4 and len(at.dataframe) == 1
+
+
+def test_deposits_count_as_bonds_already_held():
+    r = _returns(n=800)
+    prices = {'A': pd.DataFrame({'Close': 100 * np.cumprod(1 + r['depot'].to_numpy())}, index=r.index)}
+    pos = pd.DataFrame({'ticker': ['A'], 'longName': ['Alpha AG'], 'currency': ['EUR'],
+                        'positionValue': [10_000.0]})
+    loader = lambda region, cur, db: (r[['short', 'mid', 'long']], DUR,
+                                      {m: [('T' + m, 'ETF ' + m)] for m in bm.MATURITIES})
+    opts = {'region': 'eu', 'horizon': 7, 'target_vol': 0.08}
+    plain = bm.evaluate(pos, prices, opts, 'EUR', bond_loader=loader)
+    res = bm.evaluate(pos, prices, opts, 'EUR', bond_loader=loader, deposits=30_000)
+    assert res['deposits'] == 30_000 and res['total'] == 40_000
+    assert res['existing'] == pytest.approx(0.75)          # 30k of 40k are deposits
+    assert res['bond_share'] >= res['existing'] - 1e-9     # never proposes selling them
+    assert res['vol_now'] < plain['vol_now']
+    assert not bm.needs_hint(res)                          # already far above the 8 % target's need
+    assert bm.evaluate(pos, prices, opts, 'EUR', bond_loader=loader, deposits=None)['existing'] == 0
+
+
+def test_existing_above_the_grid_is_the_proposal():
+    p = bm.propose(_returns(), 0.14, 7, DUR, existing_bonds=0.95)
+    assert p.ok and p.bond_share == pytest.approx(0.95)

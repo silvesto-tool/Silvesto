@@ -295,9 +295,11 @@ def _bond_mix(positions: pd.DataFrame, prices: dict, profile: dict, username: st
         st.success(t('pr.th_saved'))
     try:
         with st.spinner(t('bm.computing')):
+            from tradinglib import depot_risk as dr
             res = bm.evaluate(positions, prices, {'region': region, 'horizon': horizon,
                                                   'target_vol': target / 100},
-                              system_currency, db_path, bond_loader=_bond_returns_cached)
+                              system_currency, db_path, bond_loader=_bond_returns_cached,
+                              deposits=dr.cash_total(username))
     except Exception as exc:
         logger.warning('portfolio review: bond mix failed', exc_info=True)
         st.warning(t('bm.error', err=exc))
@@ -306,6 +308,8 @@ def _bond_mix(positions: pd.DataFrame, prices: dict, profile: dict, username: st
         st.info(t(f"bm.why.{res.get('reason') or 'history'}"))
         return
 
+    if res.get('deposits'):
+        st.caption(t('bm.deposits_counted', amount=f"{res['deposits']:,.0f} {system_currency}"))
     m = st.columns(4)
     m[0].metric(t('bm.m_vol_now'), _pct(res['vol_now'], 1), help=t('bm.m_vol_now_help'))
     m[1].metric(t('bm.m_share'), _pct(res['bond_share'], 0),

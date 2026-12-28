@@ -239,6 +239,8 @@ def propose(returns: pd.DataFrame, target_vol: float, horizon: float, durations:
 
     allowed = allowed_splits(horizon, durations)
     grid = np.round(np.arange(0.0, MAX_BOND + 1e-9, BOND_STEP), 4)
+    # bonds already held (with deposits) may exceed the grid: the share held is then the proposal
+    grid = np.unique(np.append(grid, round(min(max(existing_bonds, 0.0), 1.0), 4)))
     best = None                  # (bond, vol, split) of the smallest feasible bond share
     lowest = None                # (vol, bond, split) overall, when the target is out of reach
     for b in grid:
@@ -445,18 +447,30 @@ CHANGE_GAP = 0.10      # daily briefing: repeat the hint only when the proposal 
 
 
 def evaluate(positions: pd.DataFrame, prices: dict, opts: dict, system_currency: str = 'EUR',
-             db_path: str = 'database', bond_loader=None) -> dict:
+             db_path: str = 'database', bond_loader=None, deposits: float = 0.0) -> dict:
     """Proposal for one depot as a plain dict (JSON-able; the briefing archives it).
 
     opts: region, horizon, target_vol (see ``settings``). *bond_loader* replaces
     ``bond_returns`` (the page passes a cached version, tests a stub).
+    *deposits* (fixed deposits and call money, ``depot_risk.cash_total``) count as bonds
+    already held, as on the allocation page: shares and amounts then refer to depot plus
+    deposits. In the risk calculation they stand in for short bonds -- slightly more
+    volatile than a deposit, so the proposal errs on the safe side.
     """
     region = opts.get('region', 'eu')
     loader = bond_loader or bond_returns
     dep, existing, per = depot_returns(positions, prices, system_currency, db_path)
     total = float(pd.to_numeric(positions['positionValue'], errors='coerce').fillna(0).clip(lower=0).sum())
+    try:
+        deposits = max(float(deposits or 0), 0.0)
+    except (TypeError, ValueError):
+        deposits = 0.0
+    if deposits > 0 and total + deposits > 0:
+        existing = (existing * total + deposits) / (total + deposits)
+        total += deposits
     out = {'ok': False, 'reason': '', 'region': region, 'horizon': float(opts.get('horizon', DEFAULT_HORIZON)),
-           'target_vol': float(opts.get('target_vol') or 0), 'existing': existing, 'total': total}
+           'target_vol': float(opts.get('target_vol') or 0), 'existing': existing, 'total': total,
+           'deposits': deposits}
     if dep.empty:
         out['reason'] = 'history'
         return out

@@ -5498,5 +5498,10 @@
   "brief.push_plan_band": "outside the band: {classes}",
   "brief.push_plan_back": "back inside the band",
   "brief.push_plan_crisis_todo": "crisis plan not confirmed yet",
-  "brief.push_plan_crisis_stale": "confirm the crisis plan again"
+  "brief.push_plan_crisis_stale": "confirm the crisis plan again",
+  "bm.deposits_counted": "Fixed deposits and call money ({amount}, from the withdrawal simulator) count as bonds, as on the allocation page. In the risk calculation they stand in for short government bonds – slightly more volatile than a deposit, so the proposal errs on the safe side.",
+  "tp.agent_cooldown": "Re-entry cooldown (trading days after a sell)",
+  "tp.agent_cooldown_help": "After selling a ticker, the agent will not re-buy it for this many trading days, even if the buy signal is still active. 1 = no same-day re-entry (default). 0 = disabled (allows same-day churn).",
+  "tp.agent_cooldown_off": "⚠️ Cooldown disabled: a ticker can be re-bought the same day it was sold.",
+  "tp.agent_cooldown_saved": "✅ Saved: no re-entry for {days} trading day(s) after a sell."
 }
