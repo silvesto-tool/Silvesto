@@ -465,6 +465,7 @@ Im Browser unter Windows `http://localhost:8080` öffnen; von selbst geht er unt
 - `git pull` meldet geänderte Dateien bei `install.sh`: Das kommt von `chmod +x`. Mit `git restore install.sh` zurücksetzen und erneut aktualisieren.
 - `uv: command not found`: neues Debian-Fenster öffnen oder `source "$HOME/.local/bin/env"` ausführen.
 - `No module named pip`: Umgebung mit `uv venv --python 3.11 --seed --clear .venv` neu anlegen, dann `bash install.sh` erneut starten.
+- `ensurepip is not available` (Ubuntu/Debian mit System-Python): `sudo apt install python3.X-venv` (X = eigene Python-Version, `python3 --version`), eine halb angelegte `.venv` mit `rm -rf .venv` entfernen, dann `bash install.sh` erneut starten. `install.sh` nennt den passenden Paketnamen selbst.
 
 ---
 

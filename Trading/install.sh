@@ -134,14 +134,28 @@ step "Phase 1B: Virtuelle Umgebung"
 VENV_PYTHON="$ROOT/.venv/bin/python"
 VENV_PIP="$ROOT/.venv/bin/pip"
 
+# Debian/Ubuntu liefern ensurepip nur im Paket python3.X-venv. Ohne es bricht
+# "python -m venv" ab und hinterlaesst eine halbe .venv ohne pip.
+PY_MINOR=$("$PYTHON" -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")' 2>/dev/null || echo "3")
+venv_hint() {
+    fail "Ubuntu/Debian:  sudo apt install python${PY_MINOR}-venv"
+    fail "                danach: bash install.sh"
+    fail "Ohne sudo:      uv venv --python ${PY_MINOR} --seed .venv   (siehe README)"
+}
+
 if [[ -x "$VENV_PYTHON" ]]; then
     ok ".venv bereits vorhanden -- ueberspringe Erstellung"
 else
+    if ! "$PYTHON" -c 'import ensurepip' &>/dev/null; then
+        fail "Python ${PY_MINOR} kann keine virtuelle Umgebung anlegen: das Modul ensurepip fehlt."
+        venv_hint
+        exit 1
+    fi
     info "Erstelle .venv ..."
-    "$PYTHON" -m venv .venv
-    if [[ ! -x "$VENV_PYTHON" ]]; then
-        fail ".venv wurde nicht korrekt erstellt (.venv/bin/python fehlt)."
-        fail "Tipp (Ubuntu/Debian): sudo apt install python3-venv"
+    if ! "$PYTHON" -m venv .venv || [[ ! -x "$VENV_PYTHON" ]]; then
+        rm -rf .venv                     # halbe Umgebung nicht liegen lassen
+        fail ".venv wurde nicht korrekt erstellt."
+        venv_hint
         exit 1
     fi
     ok ".venv erstellt"
@@ -156,7 +170,15 @@ step "Phase 1C: Pakete installieren (requirements.txt + NLTK-Daten)"
 if ! "$VENV_PYTHON" -m pip --version &>/dev/null; then
     info "pip fehlt in der .venv (mit uv ohne --seed angelegt) -- wird ergaenzt ..."
     if ! "$VENV_PYTHON" -m ensurepip --upgrade &>/dev/null; then
-        fail "pip laesst sich nicht ergaenzen. Bitte: uv venv --python 3.11 --seed --clear .venv"
+        fail "pip laesst sich nicht ergaenzen."
+        if grep -q '^uv' "$ROOT/.venv/pyvenv.cfg" 2>/dev/null; then
+            fail "Bitte: uv venv --python ${PY_MINOR} --seed --clear .venv"
+        else
+            # meist eine halbe .venv aus einem frueheren Lauf ohne python3.X-venv
+            fail "Die .venv ist unvollstaendig. Bitte entfernen und neu anlegen:"
+            fail "  rm -rf .venv"
+            venv_hint
+        fi
         exit 1
     fi
 fi
