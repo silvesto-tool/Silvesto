@@ -142,7 +142,10 @@ HELP_TABS = [
         ("Multi-Strategien", "multi_transaction"),
         ("Paper / Live Trading", "trading_page"),
     ]),
-    ("Administration", "admin"),
+    ("Administration", [
+        ("Übersicht", "admin"),
+        ("Scheduler", "admin_scheduler"),
+    ]),
     ("CLI-Skripte", [
         ("Kommandozeile (silvesto.py)", "silvesto"),
         ("Performance-Simulation (asset_perf2.py)", "asset_perf2"),
@@ -236,6 +239,8 @@ def help_for(parms: dict, edge_card: str | None = None) -> str | None:
             return "regime_flow_page" if parms.get("tab") == "flow" else None
         if key == "performance" and parms.get("tab") in ("all_assets", "etp_assets"):
             return "all_assets"
+        if key == "admin" and parms.get("section") == "scheduler":
+            return "admin_scheduler"
         return module
     return "main_page"                      # any other parameters: the asset viewer
 

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
-<head><meta charset="utf-8"><title>Admin-Panel – Hilfe</title>
+<head><meta charset="utf-8"><title>Admin-Bereich – Hilfe</title>
 <style>
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
 h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
@@ -14,55 +14,80 @@ code{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:2px 6
 </style>
 </head>
 <body>
-<h1>Admin-Panel <small style="font-size:.6em;color:#888">admin.py</small></h1>
+<h1>Admin-Bereich <small style="font-size:.6em;color:#888">admin.py</small></h1>
 
-<p>Zentrale Verwaltungsoberfläche der App. Erreichbar über den Menüpunkt <b>Admin</b> (nur für Benutzer mit Admin-Rechten sichtbar).</p>
+<p>Verwaltung von Daten, Zugängen, Benutzern und Hintergrund-Jobs. Das Menü <b>Admin</b> sehen nur Benutzer mit Admin-Recht.
+Es hat sechs Seiten. Was hier eingestellt wird, gilt für die ganze Installation, nicht nur für den eigenen Benutzer. Ausnahmen sind
+markiert.</p>
 
-<h2>Tab 1 – Ticker-Verwaltung</h2>
+<table>
+<tr><th>Seite</th><th>Wofür</th></tr>
+<tr><td>Ticker</td><td>Titel anlegen, löschen, Indizes zuordnen, Datenlücken finden</td></tr>
+<tr><td>Database</td><td>SQL-Abfragen, Dateien im Datenordner, NULL-Kurse reparieren</td></tr>
+<tr><td>API Credentials</td><td>API-Schlüssel und Zugangsdaten verschlüsselt ablegen</td></tr>
+<tr><td>System</td><td>Benutzer, Log-Dateien, Pushover-Links, Banner-Notiz, sichtbare Menüeinträge</td></tr>
+<tr><td>Scheduler</td><td>Hintergrund-Jobs planen, starten und beenden: eigene Hilfeseite <b>„Scheduler“</b> im selben Reiter</td></tr>
+<tr><td>Pine Script</td><td>Indikatoren und Formeln als TradingView-Skript exportieren</td></tr>
+</table>
+
+<h2>Ticker</h2>
 <ul>
-  <li>Neue Ticker manuell hinzufügen oder aus einer CSV-Datei importieren</li>
-  <li>Bestehende Ticker löschen</li>
-  <li><b>Indizes verwalten:</b> Mitglieder eines Index ansehen, den Index löschen und die Zuordnung eines einzelnen Tickers ändern. Dort die Indizes und Gruppen auswählen, zu denen der Ticker gehören soll; abgewählte werden entfernt, neu gewählte hinzugefügt. So lässt sich ein Ticker von einem Index in einen anderen verschieben. Ein noch nicht vorhandener Name kann direkt eingetippt werden; die Gruppe entsteht beim Speichern. Konvention: echte Börsenindizes beginnen mit ^, alles ohne ^ ist eine Kategorie-Gruppe wie CRYPTO oder ETP, die Index-Läufe ohne <code>/group</code> übergehen. Kurse, ISIN und Transaktionen bleiben unberührt. Nach dem Speichern sagt die Seite, ob ein Lauf nötig ist: Hat der Ticker schon Simulationsdaten, gilt die neue Zuordnung sofort. Fehlen Daten, oder gehört der Ticker nur noch zu Kategorie-Gruppen und fällt damit aus dem Tageslauf, steht der passende Befehl da.</li>
-  <li>ISIN-Mapping pflegen (<code>yf_tickers.db</code>)</li>
-  <li>Skalierter Import: ISIN-Listen aus Broker-Exporten einlesen</li>
+  <li><b>Ticker anlegen / bearbeiten</b> und <b>Mehrere Ticker auf einmal anlegen</b>: neue Titel mit Yahoo-Kürzel eintragen, einem Index oder
+  einer Gruppe zuordnen, ISIN eintragen. Mit dem Haken „nach dem Speichern laden“ holt die App Stammdaten und Kurse gleich mit.</li>
+  <li><b>Indizes verwalten:</b> Mitglieder eines Index ansehen, den Index löschen und die Zuordnung eines einzelnen Tickers ändern. Dort die
+  Indizes und Gruppen auswählen, zu denen der Ticker gehören soll; abgewählte werden entfernt, neu gewählte hinzugefügt. So lässt sich ein
+  Ticker von einem Index in einen anderen verschieben. Ein noch nicht vorhandener Name kann direkt eingetippt werden; die Gruppe entsteht beim
+  Speichern. Konvention: echte Börsenindizes beginnen mit ^, alles ohne ^ ist eine Kategorie-Gruppe wie CRYPTO oder ETP, die Index-Läufe ohne
+  <code>/group</code> übergehen. Kurse, ISIN und Transaktionen bleiben unberührt. Nach dem Speichern sagt die Seite, ob ein Lauf nötig ist:
+  Hat der Ticker schon Simulationsdaten, gilt die neue Zuordnung sofort. Fehlen Daten, oder gehört der Ticker nur noch zu Kategorie-Gruppen und fällt damit aus dem
+  Tageslauf, bietet die Seite einen Knopf an, der den passenden Lauf im Hintergrund startet.</li>
+  <li><b>Ticker löschen:</b> entfernt den Titel aus der Tickerliste mit seinen Index-Zuordnungen und aus den Stammdaten und löscht seine Kursdatei <code>yf_&lt;TICKER&gt;.db</code>. Erst nach Bestätigung.</li>
+  <li><b>Ticker mit fehlenden Infos oder Preisdaten:</b> listet Titel ohne Stammdaten (auf Wunsch auch ohne lokale Kurse), um Leichen aufzuräumen. Ausgewählte lassen sich nach Bestätigung löschen.</li>
+  <li><b>Delisted / Fehlgeschlagene Ticker:</b> Titel, deren Abruf wiederholt fehlschlug, etwa nach einem Delisting oder einer Umbenennung.
+  Hier lässt sich prüfen, ob die Datenquelle das Kürzel noch kennt, und ein Titel auf ein neues Kürzel umbenennen. Die Liste entsteht beim Kursabruf (<code>failed_tickers.json</code>).</li>
 </ul>
 
-<h2>Tab 2 – SQLite-Editor</h2>
+<h2>Database</h2>
 <ul>
-  <li>Direkte SQL-Abfragen auf alle lokalen Datenbanken</li>
-  <li>Datenbank auswählen → SQL eingeben → Ergebnis als Tabelle anzeigen</li>
-  <li>Schreibzugriff: <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code> möglich</li>
+  <li><b>SQL Editor:</b> Abfragen auf die lokalen Datenbanken. Datenbank wählen, SQL eingeben, Ergebnis als Tabelle.</li>
+  <li><b>File explorer:</b> Ordner und Dateien der Installation durchsehen.</li>
+  <li><b>OHLC-Reparatur (NULL-Close):</b> findet Tageskerzen ohne Schlusskurs und füllt sie aus den Stundenkursen.</li>
 </ul>
-<div class="warn">SQL-Befehle werden direkt ausgeführt. Falsche <code>DELETE</code>- oder <code>UPDATE</code>-Statements können Daten unwiderruflich löschen.</div>
+<div class="warn">SQL-Befehle werden direkt ausgeführt. <code>INSERT</code>, <code>UPDATE</code> und <code>DELETE</code> ändern die Daten sofort und
+ohne Rückfrage. Vorher eine Sicherung der betroffenen Datenbank anlegen.</div>
 
-<h2>Tab 3 – API-Zugänge (KSP)</h2>
+<h2>API Credentials</h2>
+<p>Ein verschlüsselter Schlüsselbund (KSP) für alle Zugangsdaten. Jeder Eintrag hat einen Namen und je nach Dienst API-Key, Benutzer,
+Passwort und URL. Ein leeres Passwortfeld beim Bearbeiten behält das gespeicherte Passwort.</p>
 <table>
 <tr><th>Eintrag</th><th>Verwendung</th></tr>
-<tr><td><code>groq</code></td><td>Groq-API-Key für LLM-Analyse (gpt-oss-120b)</td></tr>
-<tr><td><code>gapi</code></td><td>Google Gemini API-Key</td></tr>
-<tr><td><code>ollama</code></td><td>Ollama-URL + Modellname für lokale KI</td></tr>
-<tr><td><code>pushover_token</code> / <code>pushover_user</code></td><td>Pushover-Zugangsdaten für Push-Benachrichtigungen</td></tr>
-<tr><td>Broker-Keys</td><td>Alpaca / IBKR / paper-trading Zugangsdaten</td></tr>
+<tr><td><code>fmp</code> / <code>eodhd</code></td><td>API-Key der Kursdatenquelle (siehe Hilfe „Datenquellen“)</td></tr>
+<tr><td><code>pushover_token</code> / <code>pushover_user</code></td><td>Push-Benachrichtigungen</td></tr>
 </table>
-<div class="info">Passwörter werden verschlüsselt in <code>config.db</code> gespeichert. Das Feld leer lassen = vorhandenes Passwort beibehalten.</div>
+<div class="info">Der Schlüssel zum Entschlüsseln liegt in <code>database/secret.key</code>, die Einträge in <code>credentials.json</code>. Beide
+gehören zusammen und müssen bei einem Umzug gemeinsam mitgehen.</div>
 
-<h2>Tab 4 – Systemeinstellungen</h2>
-<table>
-<tr><th>Einstellung</th><th>Bedeutung</th></tr>
-<tr><td>Währung</td><td>Systemwährung für Portfolio-Darstellung (EUR, USD …)</td></tr>
-<tr><td>Sprache</td><td>Standard-UI-Sprache (de / en)</td></tr>
-<tr><td>KI-Provider</td><td>Bevorzugter Anbieter: auto · groq · gemini · ollama</td></tr>
-<tr><td>Standard Kauf-Query</td><td>Default-Formel für alle Kauf­signal-Auswertungen</td></tr>
-<tr><td>Standard Verkauf-Query</td><td>Default-Formel für alle Verkaufsignal-Auswertungen</td></tr>
-<tr><td>Konfig-Kopie</td><td>Einstellungen auf einen anderen Benutzer übertragen</td></tr>
-</table>
-
-<h2>Banner-KI-Analyse</h2>
-<p>Im Admin-Panel gibt es einen Expander <b>Banner Note / KI-Analyse</b> mit:</p>
+<h2>System</h2>
 <ul>
-  <li>Provider-Auswahl für die Analyse</li>
-  <li>Debug-Modus: zeigt alle gesammelten Eingabedaten ohne API-Call</li>
-  <li>Button <b>Analyse starten</b>: generiert sofort einen neuen KI-Tipp</li>
+  <li><b>Benutzer:</b> Benutzer aus <code>config.yaml</code> anzeigen, bearbeiten, neu anlegen, Passwörter zurücksetzen und die Einstellungen eines
+  Benutzers auf einen anderen kopieren (z.&nbsp;B. Indikatoren und Formeln für einen neuen Benutzer).</li>
+  <li><b>Log viewer:</b> zeigt die letzten Zeilen der Log-Datei der App. Dafür muss im ⚙-Dialog unter Admin → Logging das Logging an sein.</li>
+  <li><b>Pushover-Benachrichtigungen:</b> Adresse, unter der die App vom Handy aus erreichbar ist. Kauf- und Verkaufsmeldungen bekommen damit einen
+  Link in den Asset Viewer. Optional öffnet der Link ohne Anmeldung eine Nur-Lese-Ansicht, einmalig und zeitlich begrenzt.</li>
+  <li><b>Sidebar-Menü:</b> welche Menüeinträge für <b>alle</b> Benutzer sichtbar sind. Abgewählte Seiten verschwinden aus dem Menü. Die Menüstufe
+  „Einfach / Werkstatt“ wählt dagegen jeder Benutzer selbst (Kontomenü oder „Mein Profil“).</li>
+</ul>
+
+<h2>Scheduler</h2>
+<p>Planung und Ausführung der Hintergrund-Jobs, Umzug auf ein anderes Betriebssystem und Autostart beschreibt die eigene Hilfeseite
+<b>„Scheduler“</b> im Reiter Administration.</p>
+
+<h2>Pine Script</h2>
+<ul>
+  <li><b>Indikatoren exportieren:</b> Indikatoren wählen und die fertigen Pine-Script-Dateien für TradingView herunterladen. Vorausgewählt sind die
+  eigenen gespeicherten Indikator-Einstellungen.</li>
+  <li><b>Strategie aus Formeln:</b> übersetzt die Kauf- und Verkaufsformeln aus der Konfiguration in ein Pine-v5-<code>strategy()</code>-Skript.
+  Details in der Hilfe „Pine Script Export“.</li>
 </ul>
 </body>
 </html>

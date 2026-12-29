@@ -50,6 +50,8 @@ def test_mapped_pages_are_in_the_dialog():
     ({'performance': 'true'}, None, 'performance_details'),
     ({'briefing': 'true'}, None, None),
     ({'admin': 'true', 'tab': 'x'}, None, 'admin'),
+    ({'admin': 'true', 'section': 'system'}, None, 'admin'),
+    ({'admin': 'true', 'section': 'scheduler'}, None, 'admin_scheduler'),
 ])
 def test_help_for(parms, card, expected, monkeypatch):
     from tradinglib import edge_scores_page
@@ -59,7 +61,8 @@ def test_help_for(parms, card, expected, monkeypatch):
 
 def test_locate():
     assert help_text.locate('market_map') == ('Hauptansichten', 'Market Map')
-    assert help_text.locate('admin') == ('Administration', None)
+    assert help_text.locate('admin') == ('Administration', 'Übersicht')
+    assert help_text.locate('admin_scheduler') == ('Administration', 'Scheduler')
     assert help_text.locate('glossary') == ('📖 Börsenlexikon', None)
     assert help_text.locate(None) == (None, None)
     assert help_text.locate('no_such_page') == (None, None)

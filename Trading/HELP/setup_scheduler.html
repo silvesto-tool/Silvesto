@@ -48,6 +48,7 @@ code,pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6
 <tr><td><b>Betriebssystem-Scheduler</b> (Task Scheduler / cron)</td><td>läuft zuverlässig auch ohne offene App, übersteht Neustarts automatisch, Standard-Tooling</td><td>Jobs werden außerhalb der App konfiguriert (Textdateien / GUI)</td></tr>
 </table>
 <div class="warn">Nur <b>einen</b> der beiden Wege für denselben Job verwenden – sonst werden z.&nbsp;B. Trading-Orders doppelt ausgelöst.</div>
+<div class="info">Die Tabellen in Abschnitt 4 und 5 zeigen den Weg über das Betriebssystem. Wer bei <code>schedserver.py</code> bleibt, findet Spalten, Zeitfenster, Autostart und den Umzug auf ein anderes Betriebssystem in der Hilfe <b>Administration → Scheduler</b>.</div>
 
 <h2>4. Windows – Aufgabenplanung (Task Scheduler)</h2>
 <p>Beispiele mit <code>schtasks</code> (PowerShell/CMD als Administrator). <code>&lt;APP&gt;</code> = Installationsverzeichnis, z.&nbsp;B. <code>C:\Silvesto\Trading</code>:</p>

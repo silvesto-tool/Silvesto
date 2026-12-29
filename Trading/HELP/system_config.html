@@ -22,6 +22,27 @@ ul,ol{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
 Alle Werte werden pro Benutzer in <code>config.db</code> gespeichert und beim nächsten App-Start automatisch geladen.
 Der Tab <b>Admin</b> wird nur Admin-Benutzern angezeigt.</p>
 
+<h2>So wirken Änderungen</h2>
+<ul>
+  <li><b>Sofort gespeichert:</b> Jede Auswahl wird gespeichert, sobald sie geändert ist. Textfelder übernehmen den Wert mit Enter oder beim
+  Verlassen des Felds. <b>Speichern</b> schließt den Dialog und lädt die Seite neu, damit die Änderung überall greift. Wer den Dialog ohne
+  Speichern schließt, verliert nichts, sieht die Änderung aber manche Seite erst nach dem nächsten Neuladen.</li>
+  <li><b>Für wen:</b> Die Tabs Allgemein, Charts &amp; Indikatoren sowie Strategien &amp; Handel gelten für den angemeldeten Benutzer. Im
+  Tab Admin gelten die Reihenfolge der Datenquellen und die Ticker-Zuordnungen der Provider für die ganze Installation; Logging und KI-Reihenfolge gelten wie alles andere je Benutzer.</li>
+  <li><b>Erklärung am Feld:</b> Das ⓘ neben einem Feld erklärt es in einem Satz, diese Seite ausführlicher.</li>
+  <li><b>Vorgabe statt Pflicht:</b> Viele Werte sind nur der Startpunkt einer Seite. Was über dem Chart oder auf einer Seite gewählt wird,
+  wird ebenfalls gespeichert und gilt dann.</li>
+</ul>
+
+<h2>Was zuerst einstellen</h2>
+<ol>
+  <li><b>Sprache, Währung, Zeitzone</b> (Allgemein): Währung ist die Basis aller Depot- und Gewinnzahlen, die Zeitzone die aller Uhrzeiten.</li>
+  <li><b>Startseite und Standard-Ticker</b> (Allgemein): womit die App nach dem Anmelden öffnet.</li>
+  <li><b>Standard-Overlay und -Oszillator</b> (Charts): welche Indikatoren ein neuer Chart zeigt.</li>
+  <li><b>Handelskosten und Stop-Loss</b> (Strategien &amp; Handel): erst damit rechnen Backtests realistisch.</li>
+</ol>
+Alles andere kann auf der Vorgabe bleiben.
+
 <p>Das Fragezeichen oben rechts in der Kopfzeile öffnet die Hilfe direkt bei der Seite, die gerade angezeigt wird. Die übrigen Hilfeseiten sind über die Reiter im selben Fenster erreichbar. Seiten ohne eigene Hilfe öffnen das Fenster am Anfang.</p>
 
 <h2>Allgemein</h2>
@@ -68,6 +89,11 @@ Der Tab <b>Admin</b> wird nur Admin-Benutzern angezeigt.</p>
   <td><code>True</code> · <code>False</code></td>
 </tr>
 <tr>
+  <td><b>Breite der Seitenleiste</b> <small style="color:#888">sf_sidebar_width</small></td>
+  <td>Anteil der Seitenbreite für die linke Leiste mit den Auswahlfeldern auf Seiten mit eigenem Untermenü (SQL-Editor, Datei-Explorer).</td>
+  <td>Prozent, Standard 20</td>
+</tr>
+<tr>
   <td><b>Standard-Zeitzone</b></td>
   <td>Zeitzone für die Anzeige von Kursdaten und Signalen. Die gespeicherten Daten bleiben UTC-neutral — die Konvertierung erfolgt nur in der Darstellung.</td>
   <td><code>Europe/Berlin</code> · <code>America/New_York</code> · …</td>
@@ -96,6 +122,11 @@ Der Tab <b>Admin</b> wird nur Admin-Benutzern angezeigt.</p>
 <tr>
   <td><b>Details-Tab anzeigen</b></td>
   <td>Zeigt auf der Hauptseite einen zusätzlichen „Details"-Tab mit erweiterten Kennzahlen. Hilfreich für die Detailanalyse, aber breiter Platz empfohlen.</td>
+  <td><code>True</code> · <code>False</code></td>
+</tr>
+<tr>
+  <td><b>Backtest-Tab im Asset Viewer anzeigen</b> <small style="color:#888">mp_backtest</small></td>
+  <td>Wertet die Kauf- und Verkaufsmarker des Charts als Trades aus, vergleicht sie mit einer Testformel und mit zufälligen Einstiegen. Siehe Hilfe „Asset Viewer“.</td>
   <td><code>True</code> · <code>False</code></td>
 </tr>
 <tr>
@@ -211,10 +242,10 @@ Der Tab <b>Admin</b> wird nur Admin-Benutzern angezeigt.</p>
 <tr><th style="width:30%">Einstellung</th><th>Beschreibung</th></tr>
 <tr>
   <td><b>S/R-Skalierung</b></td>
-  <td>Skalierungsfaktor für Support/Resistance-Berechnungen. Höhere Werte erzeugen weiter gefasste S/R-Zonen; Standardwert 100.</td>
+  <td>Älterer Skalierungsfaktor für Support/Resistance. Wird zurzeit von keiner Seite gelesen und hat keine Wirkung.</td>
 </tr>
 </table>
 
-<div class="info">Alle Änderungen werden erst nach Klick auf <b>Speichern</b> dauerhaft in <code>config.db</code> geschrieben. Ein Reload ohne Speichern verwirft die Eingaben.</div>
+<div class="info">Alle Werte liegen in <code>config.db</code>, je Benutzer unter <code>&lt;benutzer&gt;:schlüssel</code>, app-weite Werte unter <code>_app:schlüssel</code>. Gespeichert wird bei jeder Änderung, nicht erst mit <b>Speichern</b>. Unter Admin → System → Benutzer lassen sich die Einstellungen eines Benutzers auf einen anderen kopieren.</div>
 </body>
 </html>

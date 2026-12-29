@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Scheduler – Hilfe</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+h3{font-size:.98em;margin:10px 0 4px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fff8e1;border-left:4px solid #fbbc04;padding:7px 11px;margin:8px 0;font-size:.9em}
+ul,ol{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:2px 6px;font-family:monospace;font-size:.87em}
+pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:8px 10px;font-size:.85em;overflow-x:auto;white-space:pre}
+</style>
+</head>
+<body>
+<h1>Scheduler <small style="font-size:.6em;color:#888">Admin → Scheduler · scheduler.py</small></h1>
+
+<p>Der Scheduler hält die Daten aktuell: Er lädt Kurse und Stammdaten, rechnet die Kennzahlen neu und
+erstellt Briefing, Fear &amp; Greed und andere Auswertungen. Jeder Job ist ein Befehl für die Kommandozeile,
+der als eigener Prozess startet. Die Jobliste steht in <code>database/scheduler.db</code> und wird auf dieser
+Seite gepflegt. Damit sie auch abgearbeitet wird, muss ein Scheduler-Prozess laufen.</p>
+
+<h2>Wer die Jobs ausführt</h2>
+<table>
+<tr><th>Weg</th><th>So startet man ihn</th><th>Geeignet für</th></tr>
+<tr><td><b>schedserver.py</b> (empfohlen)</td>
+<td><code>python silvesto.py scheduler</code> oder <code>python schedserver.py /logging</code> im App-Ordner, mit dem Python der <code>.venv</code>.
+Läuft als eigener Prozess, auch wenn die App nicht offen ist. Mit <code>/logging</code> schreibt er <code>schedserver.log</code>.</td>
+<td>Dauerbetrieb. Damit er nach einem Neustart wieder läuft, einen Autostart einrichten (siehe unten).</td></tr>
+<tr><td><b>Web-Scheduler</b> (Schalter oben auf dieser Seite)</td>
+<td>Schalter „Web-Scheduler aktiv“. Derselbe Ablauf läuft dann als Hintergrund-Thread im Streamlit-Server. Er gilt für den
+ganzen Server, nicht nur für dieses Browserfenster, und endet beim Ausschalten oder wenn der Server stoppt.</td>
+<td>Ausprobieren oder Rechner, auf denen kein Dauerprozess eingerichtet werden soll.</td></tr>
+</table>
+<div class="warn"><b>Nur einen Weg benutzen.</b> Beide lesen dieselbe <code>scheduler.db</code>. Ein Job, der schon läuft, wird zwar
+nicht ein zweites Mal gestartet. Werden aber beide im selben Moment fällig, kann derselbe Job doppelt laufen. Dasselbe gilt, wenn
+dieselben Befehle zusätzlich in der Windows-Aufgabenplanung oder in cron stehen. Der Schalter zeigt nur den Web-Scheduler an. Ob
+<code>schedserver.py</code> läuft, zeigt der Reiter „Running Processes“.</div>
+
+<h2>Wie der Scheduler arbeitet</h2>
+<ul>
+<li>Beim Start lädt er die Jobliste, entfernt Einträge von Prozessen, die es nicht mehr gibt, und plant alle aktiven Jobs ein.</li>
+<li>Jede Sekunde prüft er, was fällig ist. Höchstens <b>5 Jobs</b> laufen gleichzeitig, weitere warten, bis einer fertig ist.</li>
+<li>Einmal pro Minute liest er die Jobliste neu. Neue Jobs und neue Zeiten kommen so ohne Neustart dazu.</li>
+<li>Um Mitternacht verwirft er alle Einplanungen und plant neu. Jobs mit Wochentagen werden nur für den laufenden Tag eingeplant.</li>
+<li>Ein Job startet nicht, solange derselbe Job (gleicher Name) noch läuft. Er startet auch nicht, solange derselbe Befehl gerade über einen
+Knopf auf einer Seite läuft (siehe „Jobs von einer Seite aus“).</li>
+<li>Alle Uhrzeiten sind die <b>Ortszeit des Rechners</b>, auf dem der Scheduler läuft.</li>
+</ul>
+<div class="warn"><b>Ausschalten und Ändern wirken erst um Mitternacht oder nach einem Neustart.</b> Eine Fassung, die schon eingeplant ist,
+läuft bis dahin weiter. Eine geänderte Zeit kommt zusätzlich dazu. Nach dem Ausschalten oder Ändern eines Jobs deshalb den Scheduler
+neu starten: <code>schedserver.py</code> beenden und wieder starten oder den Web-Scheduler aus- und wieder einschalten.</div>
+
+<h2>Reiter „Schedules“</h2>
+<p>Oben steht die Übersicht aller Jobs: <b>🟢 läuft</b> oder ⚫, ob der Job aktiv ist, Zeit, Frequenz und wann er zuletzt gestartet wurde.
+Ausgeschaltete Jobs sind grau.</p>
+<ul>
+<li><b>▶ Jetzt starten</b> startet den gewählten Job sofort, auch außerhalb seines Zeitfensters und seiner Tage. Läuft er schon, passiert nichts.
+Ein Scheduler muss dafür nicht laufen.</li>
+<li>In der Tabelle darunter werden Jobs geändert, mit der Zeile unten hinzugefügt oder markiert und gelöscht. Erst <b>Save</b> speichert.
+Save schreibt die ganze Liste neu, die IDs werden dabei neu vergeben.</li>
+</ul>
+
+<table>
+<tr><th>Spalte</th><th>Bedeutung</th></tr>
+<tr><td>Aktiv</td><td>Nur angehakte Jobs werden eingeplant. Ein ausgeschalteter Job lässt sich weiter mit „Jetzt starten“ ausführen.</td></tr>
+<tr><td>Job Name</td><td>Eindeutiger Name. Der Scheduler erkennt einen noch laufenden Job an seinem Namen.</td></tr>
+<tr><td>Zeit / Interval</td><td>Uhrzeit <code>HH:MM</code> oder eine Zahl. Was gemeint ist, hängt von der Frequenz ab (Tabelle unten).</td></tr>
+<tr><td>Frequenz</td><td>Wann der Job läuft (Tabelle unten).</td></tr>
+<tr><td>Kommando</td><td>Der vollständige Befehl mit Pfaden in Anführungszeichen, zum Beispiel<br>
+<code>"C:\Silvesto\.venv\Scripts\python.exe" "C:\Silvesto\silvesto.py" prices 1d:1mo /loaded</code><br>
+Er wird ohne Shell gestartet: Pipes, <code>&amp;&amp;</code>, Umleitungen und Umgebungsvariablen in der Zeile funktionieren nicht.
+Welche Befehle es gibt, zeigt <code>python silvesto.py help</code>. Vorher im Terminal ausprobieren, so sieht man Fehlermeldungen sofort.</td></tr>
+<tr><td>End-Zeit</td><td><code>HH:MM</code> = spätestens um diese Uhrzeit beenden. Liegt die Uhrzeit beim Start schon hinter uns, gilt sie für den nächsten Tag.
+Eine Zahl wie <code>90</code> = höchstens so viele Minuten laufen lassen. Leer = ohne Grenze. Beendet wird der ganze Prozess mit seinen Kindprozessen.</td></tr>
+<tr><td>Zeitfenster</td><td><code>HH:MM-HH:MM</code>: Der Job startet nur innerhalb dieses Fensters. Gedacht vor allem für Intervall-Jobs, etwa Minutenkurse
+nur während der Handelszeit. Leer = jederzeit.</td></tr>
+<tr><td>Erlaubte Tage</td><td>Englische Wochentage mit Komma, z.&nbsp;B. <code>monday,tuesday,wednesday,thursday,friday</code>. Leer = alle Tage.</td></tr>
+<tr><td>Zuletzt gelaufen</td><td>Wird beim Start gesetzt, nicht bearbeitbar.</td></tr>
+</table>
+
+<h3>Frequenz und Zeit</h3>
+<table>
+<tr><th>Frequenz</th><th>Zeit / Interval</th><th>Der Job läuft …</th></tr>
+<tr><td><code>minutes</code>, <code>hours</code>, <code>days</code>, <code>weeks</code></td><td>Zahl N</td><td>alle N Minuten, Stunden, Tage oder Wochen. Gezählt wird ab dem Start des Schedulers bzw. ab Mitternacht, nicht ab der vollen Stunde.</td></tr>
+<tr><td>Wochentage, z.&nbsp;B. <code>monday,wednesday,friday</code> oder <code>saturday</code></td><td><code>HH:MM</code></td><td>an diesen Tagen um diese Uhrzeit</td></tr>
+<tr><td><code>daily</code></td><td><code>HH:MM</code></td><td>jeden Tag um diese Uhrzeit</td></tr>
+<tr><td><code>hourly</code></td><td><code>:MM</code></td><td>jede Stunde zur Minute MM</td></tr>
+<tr><td><code>manual</code> (oder ein anderes Wort)</td><td>leer</td><td>nie von selbst, nur über „Jetzt starten“</td></tr>
+</table>
+<div class="info">Ein <b>Zeitfenster über Mitternacht</b> wie <code>22:00-08:00</code> gilt von 22:00 bis 23:59 und von 0:00 bis 8:00 Uhr.
+Die erlaubten Tage beziehen sich auf den Tag, an dem gestartet wird: Mit Montag bis Freitag läuft der Job also in der Nacht von Montag auf
+Dienstag nach Mitternacht schon als Dienstag, die Nacht von Sonntag auf Montag beginnt erst um 0:00 Uhr.</div>
+
+<h2>Reiter „Running Jobs“</h2>
+<p>Die Jobs, die ein Scheduler gestartet hat und die noch laufen, mit ihrer Prozessnummer (PID).</p>
+<ul>
+<li><b>Terminate job</b> beendet den gewählten Job mit allen Kindprozessen.</li>
+<li><b>🧹 Stale bereinigen</b> entfernt Einträge, deren Prozess nicht mehr existiert, etwa nach einem Absturz oder Neustart des Rechners.</li>
+</ul>
+
+<h2>Reiter „Running Processes“</h2>
+<p>Im Aufklapper „Systemprozesse anzeigen“ erscheinen nach Klick auf „🔄 Prozesse laden“ alle Prozesse des Rechners. Ausgewählte Zeilen beendet <b>Terminate process</b> mitsamt
+Kindprozessen.</p>
+<div class="warn">Die Liste enthält auch fremde Programme. Nur beenden, was man sicher zuordnen kann. Unter Windows startet der
+<code>python.exe</code> der <code>.venv</code> den eigentlichen Interpreter als Kindprozess. Der Knopf beendet deshalb immer den ganzen Baum.</div>
+
+<h2>Jobs von einer Seite aus</h2>
+<p>Fehlen auf einer Seite Daten, die sonst der Scheduler liefert, bieten manche Seiten Admins einen Knopf wie „… jetzt laden“ an.
+Der Befehl läuft dann als eigener Prozess im Hintergrund, sein Protokoll liegt in <code>database/ui_jobs/</code>. Läuft derselbe Befehl
+gerade über so einen Knopf, überspringt ihn der Scheduler. Umgekehrt startet die Seite einen solchen Befehl nicht, solange der Scheduler
+ihn gerade ausführt.</p>
+
+<h2>Die Standard-Jobs</h2>
+<p>Der Installer (<code>install.ps1</code> bzw. <code>install.sh</code>) legt Jobs nur an, wenn <code>scheduler.db</code> noch leer ist.
+Eine bestehende Liste überschreibt er nie. Der Python-Pfad und die Skriptpfade kommen dabei aus der jeweiligen Installation.</p>
+<ul>
+<li><b>PRICES_DAILY</b>: dienstags bis samstags um 8:00 Uhr die Tageskurse aller schon geladenen Titel (<code>silvesto.py prices 1d:1mo /loaded</code>).</li>
+</ul>
+<p>Wer die Standardliste zurückhaben will: Scheduler stoppen, <code>scheduler.db</code> sichern und löschen, Installer erneut laufen lassen.</p>
+
+<h2>Umzug auf einen anderen Rechner oder ein anderes Betriebssystem</h2>
+<p>Die Kommandos enthalten absolute Pfade der alten Installation. Nach einem Umzug muss jeder Job auf die neue Installation zeigen.</p>
+<ol>
+<li><b>Alten Rechner anhalten:</b> <code>schedserver.py</code> beenden bzw. den Web-Scheduler ausschalten, dann die App beenden.</li>
+<li><b>Daten kopieren:</b> den Ordner <code>database/</code> mit den <code>-wal</code>- und <code>-shm</code>-Dateien. Was sonst mitgehen sollte,
+beschreibt die Hilfe „Installationsanleitung“.</li>
+<li><b>Neu installieren:</b> <code>install.ps1</code> unter Windows, <code>install.sh</code> unter Linux. Die kopierte Jobliste bleibt erhalten.
+Phase 1G des Installers meldet Jobs mit Pfaden des anderen Betriebssystems.</li>
+<li><b>Pfade umstellen:</b> Admin → Scheduler öffnen. Stammt die Jobliste vom anderen Betriebssystem, steht oben ein Hinweis wie
+„7 Jobs enthalten Windows-Pfade“. Die <b>Vorschau</b> zeigt jedes Kommando alt und neu. <b>🔧 Pfade umstellen</b> schreibt die neuen
+Kommandos und legt vorher eine Sicherung <code>scheduler.db.bak-&lt;Datum&gt;</code> an. Umgestellt wird so:
+<table>
+<tr><th>Windows</th><th>Linux</th></tr>
+<tr><td><code>python.exe</code> / <code>pythonw.exe</code></td><td>Python der <code>.venv</code> dieser Installation</td></tr>
+<tr><td><code>powershell.exe</code> / <code>pwsh.exe</code></td><td><code>pwsh</code> (PowerShell 7 muss für <code>.ps1</code>-Jobs installiert sein)</td></tr>
+<tr><td><code>shutdown.exe /h</code></td><td><code>systemctl suspend</code></td></tr>
+<tr><td>jeder andere Pfad <code>C:\…</code></td><td>dieselbe Datei unterhalb des neuen App-Ordners</td></tr>
+</table>
+Die andere Richtung (Linux → Windows) funktioniert genauso. Die Spalte <b>Nicht gefunden</b> nennt Dateien, die es in der neuen Installation
+nicht gibt. Diese Pfade bleiben unverändert und müssen in der Tabelle von Hand angepasst werden.</li>
+<li><b>Gleiches Betriebssystem, anderer Ordner</b> (etwa von <code>C:\Silvesto</code> nach <code>D:\Apps\Silvesto</code>): Das erkennt die
+Umstellung nicht. Die Pfade in der Spalte Kommando von Hand ändern und speichern.</li>
+<li><b>Zeitzone prüfen:</b> Die Uhrzeiten gelten in der Ortszeit des neuen Rechners. Läuft ein Server auf UTC, starten alle Jobs ein bis
+zwei Stunden verschoben. Entweder die Zeitzone des Rechners setzen (Linux: <code>sudo timedatectl set-timezone Europe/Berlin</code>) oder die
+Zeiten anpassen.</li>
+<li><b>Datenordner:</b> Liegen die Datenbanken außerhalb des App-Ordners, muss die Umgebungsvariable <code>TradingDB</code> auch für den
+Scheduler-Prozess gesetzt sein. Die Jobs erben sie von ihm.</li>
+<li><b>Scheduler starten</b> und den Autostart einrichten (nächster Abschnitt).</li>
+</ol>
+<div class="info"><code>python silvesto.py migrate-jobs</code> ist etwas anderes: Es stellt alte Aufrufe wie <code>get_asset_data.py …</code> auf den
+gemeinsamen Einstieg <code>silvesto.py prices …</code> um (<code>/apply</code> schreibt, nur bei gestopptem Scheduler). Die Pfade für ein anderes
+Betriebssystem stellt nur der Knopf auf dieser Seite um.</div>
+
+<h2>Autostart</h2>
+<h3>Windows: Aufgabenplanung „Bei Anmeldung“</h3>
+<p><code>&lt;APP&gt;</code> = App-Ordner. <code>pythonw.exe</code> startet ohne Konsolenfenster:</p>
+<pre>schtasks /create /tn "Silvesto-Scheduler" /sc onlogon ^
+  /tr "\"&lt;APP&gt;\.venv\Scripts\pythonw.exe\" \"&lt;APP&gt;\schedserver.py\" /logging"</pre>
+<h3>Linux: systemd-Benutzerdienst</h3>
+<p>Datei <code>~/.config/systemd/user/silvesto-scheduler.service</code>:</p>
+<pre>[Unit]
+Description=Silvesto Scheduler
+
+[Service]
+WorkingDirectory=&lt;APP&gt;
+ExecStart=&lt;APP&gt;/.venv/bin/python schedserver.py /logging
+Restart=on-failure
+
+[Install]
+WantedBy=default.target</pre>
+<p>Dann <code>systemctl --user enable --now silvesto-scheduler</code>. Damit er auch ohne Anmeldung läuft:
+<code>sudo loginctl enable-linger $USER</code>. Ist <code>TradingDB</code> nötig, im Abschnitt <code>[Service]</code> eine Zeile
+<code>Environment=TradingDB=/pfad/zu/database</code> ergänzen.</p>
+
+<h2>Wenn etwas nicht läuft</h2>
+<table>
+<tr><th>Beobachtung</th><th>Prüfen</th></tr>
+<tr><td>Job startet nie</td><td>Läuft überhaupt ein Scheduler? Ist der Job aktiv? Frequenz und Tage englisch geschrieben? Zeitfenster und erlaubte Tage passend? Nach einer Änderung: Scheduler neu gestartet?</td></tr>
+<tr><td>Job startet, aber es passiert nichts</td><td>Kommando im Terminal ausführen und die Meldungen lesen. Pfade nach einem Umzug richtig?
+<code>schedserver.py /logging</code> protokolliert jeden Start und jeden übersprungenen Job in <code>schedserver.log</code> im App-Ordner.</td></tr>
+<tr><td>Job läuft doppelt</td><td>Laufen <code>schedserver.py</code> und der Web-Scheduler gleichzeitig, oder steht derselbe Befehl zusätzlich in Aufgabenplanung/cron?
+Wurde eine Zeit geändert, ohne den Scheduler neu zu starten?</td></tr>
+<tr><td>Job steht dauerhaft auf 🟢</td><td>Unter „Running Jobs“ beenden und eine End-Zeit eintragen.</td></tr>
+</table>
+</body>
+</html>

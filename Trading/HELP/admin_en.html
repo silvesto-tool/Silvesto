@@ -14,55 +14,82 @@ code{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:2px 6
 </style>
 </head>
 <body>
-<h1>Admin panel <small style="font-size:.6em;color:#888">admin.py</small></h1>
+<h1>Admin area <small style="font-size:.6em;color:#888">admin.py</small></h1>
 
-<p>The app's central administration interface. Reachable via the <b>Admin</b> menu item (visible only to users with admin rights).</p>
+<p>Management of data, credentials, users and background jobs. Only users with admin rights see the menu <b>Admin</b>. It has six
+pages. What is set here applies to the whole installation, not just to your own user; exceptions are marked.</p>
 
-<h2>Tab 1 – Ticker management</h2>
-<ul>
-  <li>Add new tickers manually or import them from a CSV file</li>
-  <li>Delete existing tickers</li>
-  <li><b>Manage indices:</b> view the members of an index, delete the index, and change the membership of a single ticker. Select the indices and groups the ticker should belong to; deselected ones are removed and newly selected ones are added. That is also how you move a ticker from one index to another. You can type a name that does not exist yet; the group is created when you save. Convention: real exchange indices start with ^, anything without ^ is a category group such as CRYPTO or ETP, which index runs without <code>/group</code> skip. Prices, ISIN and transactions stay untouched. After saving, the page tells you whether a run is needed. If the ticker already has simulation data, the new membership applies right away. If data is missing, or the ticker now only belongs to category groups and so drops out of the daily run, the matching command is shown.</li>
-  <li>Maintain the ISIN mapping (<code>yf_tickers.db</code>)</li>
-  <li>Scalable import: read ISIN lists from broker exports</li>
-</ul>
-
-<h2>Tab 2 – SQLite editor</h2>
-<ul>
-  <li>Direct SQL queries on all local databases</li>
-  <li>Select a database → enter SQL → show the result as a table</li>
-  <li>Write access: <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code> possible</li>
-</ul>
-<div class="warn">SQL commands are executed directly. Incorrect <code>DELETE</code> or <code>UPDATE</code> statements can irreversibly delete data.</div>
-
-<h2>Tab 3 – API access (KSP)</h2>
 <table>
-<tr><th>Entry</th><th>Use</th></tr>
-<tr><td><code>groq</code></td><td>Groq API key for LLM analysis (gpt-oss-120b)</td></tr>
-<tr><td><code>gapi</code></td><td>Google Gemini API key</td></tr>
-<tr><td><code>ollama</code></td><td>Ollama URL + model name for local AI</td></tr>
-<tr><td><code>pushover_token</code> / <code>pushover_user</code></td><td>Pushover credentials for push notifications</td></tr>
-<tr><td>Broker keys</td><td>Alpaca / IBKR / paper-trading credentials</td></tr>
-</table>
-<div class="info">Passwords are stored encrypted in <code>config.db</code>. Leave the field empty = keep the existing password.</div>
-
-<h2>Tab 4 – System settings</h2>
-<table>
-<tr><th>Setting</th><th>Meaning</th></tr>
-<tr><td>Currency</td><td>System currency for the portfolio display (EUR, USD …)</td></tr>
-<tr><td>Language</td><td>Default UI language (de / en)</td></tr>
-<tr><td>AI provider</td><td>Preferred provider: auto · groq · gemini · ollama</td></tr>
-<tr><td>Default buy query</td><td>Default formula for all buy-signal evaluations</td></tr>
-<tr><td>Default sell query</td><td>Default formula for all sell-signal evaluations</td></tr>
-<tr><td>Config copy</td><td>Transfer settings to another user</td></tr>
+<tr><th>Page</th><th>What for</th></tr>
+<tr><td>Ticker</td><td>Add and delete titles, assign indices, find data gaps</td></tr>
+<tr><td>Database</td><td>SQL queries, files of the installation, repair NULL prices</td></tr>
+<tr><td>API Credentials</td><td>Store API keys and logins encrypted</td></tr>
+<tr><td>System</td><td>Users, log files, Pushover links, banner note, visible menu entries</td></tr>
+<tr><td>Scheduler</td><td>Plan, start and stop background jobs: own help page <b>“Scheduler”</b> in the same tab</td></tr>
+<tr><td>Pine Script</td><td>Export indicators and formulas as TradingView scripts</td></tr>
 </table>
 
-<h2>Banner AI analysis</h2>
-<p>In the admin panel there is a <b>Banner Note / AI analysis</b> expander with:</p>
+<h2>Ticker</h2>
 <ul>
-  <li>Provider selection for the analysis</li>
-  <li>Debug mode: shows all collected input data without an API call</li>
-  <li>Button <b>Start analysis</b>: immediately generates a new AI tip</li>
+  <li><b>Add / edit ticker</b> and <b>Add several tickers at once</b>: enter new titles with their Yahoo symbol, assign them to an index or a
+  group, enter the ISIN. With the tick “load after saving” the app fetches master data and prices right away.</li>
+  <li><b>Manage indices:</b> view the members of an index, delete the index, and change the membership of a single ticker. Select the indices
+  and groups the ticker should belong to; deselected ones are removed and newly selected ones are added. That is also how you move a ticker
+  from one index to another. You can type a name that does not exist yet; the group is created when you save. Convention: real exchange
+  indices start with ^, anything without ^ is a category group such as CRYPTO or ETP, which index runs without <code>/group</code> skip.
+  Prices, ISIN and transactions stay untouched. After saving, the page tells you whether a run is needed. If the ticker already has simulation
+  data, the new membership applies right away. If data is missing, or the ticker now only belongs to category groups and so drops out of the daily run, the page
+  offers a button that starts the matching run in the background.</li>
+  <li><b>Delete ticker:</b> removes the title from the ticker list with its index memberships and from the master data, and deletes its price
+  file <code>yf_&lt;TICKER&gt;.db</code>. Only after confirmation.</li>
+  <li><b>Tickers with missing info or price data:</b> lists titles without master data (on request also without local prices) to clean up
+  leftovers. Selected ones can be deleted after confirmation.</li>
+  <li><b>Delisted / failed tickers:</b> titles whose download failed repeatedly, for example after a delisting or a rename. Here you can check
+  whether the data source still knows the symbol and rename a title to a new symbol. The list comes from the price download
+  (<code>failed_tickers.json</code>).</li>
+</ul>
+
+<h2>Database</h2>
+<ul>
+  <li><b>SQL Editor:</b> queries on the local databases. Pick a database, enter SQL, get the result as a table.</li>
+  <li><b>File explorer:</b> browse the folders and files of the installation.</li>
+  <li><b>OHLC repair (NULL close):</b> finds daily candles without a close and fills them from the hourly prices.</li>
+</ul>
+<div class="warn">SQL statements run directly. <code>INSERT</code>, <code>UPDATE</code> and <code>DELETE</code> change the data at once and without
+asking. Back up the database concerned first.</div>
+
+<h2>API Credentials</h2>
+<p>An encrypted key ring (KSP) for all credentials. Each entry has a name and, depending on the service, an API key, user, password and URL.
+An empty password field while editing keeps the stored password.</p>
+<table>
+<tr><th>Entry</th><th>Used for</th></tr>
+<tr><td><code>fmp</code> / <code>eodhd</code></td><td>API key of the price data source (see help “Data sources”)</td></tr>
+<tr><td><code>pushover_token</code> / <code>pushover_user</code></td><td>Push notifications</td></tr>
+</table>
+<div class="info">The key for decryption is in <code>database/secret.key</code>, the entries in <code>credentials.json</code>. The two belong
+together and have to move together.</div>
+
+<h2>System</h2>
+<ul>
+  <li><b>Users:</b> show the users from <code>config.yaml</code>, edit them, create new ones, reset passwords and copy one user's settings to
+  another (e.g. indicators and formulas for a new user).</li>
+  <li><b>Log viewer:</b> shows the last lines of the app's log file. Logging has to be on in the ⚙ dialog under Admin → Logging.</li>
+  <li><b>Pushover notifications:</b> the address at which the app can be reached from a phone. Buy and sell messages then get a link into the
+  Asset Viewer. Optionally the link opens a read-only view without login, once and for a limited time.</li>
+  <li><b>Sidebar menu:</b> which menu entries are visible to <b>all</b> users. Unticked pages disappear from the menu. The menu level
+  “simple / workshop”, by contrast, each user picks for themselves (account menu or “My profile”).</li>
+</ul>
+
+<h2>Scheduler</h2>
+<p>Planning and running the background jobs, moving to another operating system and the autostart are described on the help page
+<b>“Scheduler”</b> in the Administration tab.</p>
+
+<h2>Pine Script</h2>
+<ul>
+  <li><b>Export indicators:</b> pick indicators and download the finished Pine Script files for TradingView. Your saved indicator settings are
+  preselected.</li>
+  <li><b>Strategy from formulas:</b> translates the buy and sell formulas of the configuration into a Pine v5 <code>strategy()</code> script.
+  Details in the help “Pine Script export”.</li>
 </ul>
 </body>
 </html>

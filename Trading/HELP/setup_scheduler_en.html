@@ -48,6 +48,7 @@ code,pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6
 <tr><td><b>OS scheduler</b> (Task Scheduler / cron)</td><td>runs reliably even without the app open, survives restarts automatically, standard tooling</td><td>jobs are configured outside the app (text files / GUI)</td></tr>
 </table>
 <div class="warn">Use only <b>one</b> of the two ways for the same job – otherwise, for example, trading orders would be triggered twice.</div>
+<div class="info">The tables in sections 4 and 5 show the operating-system way. If you stay with <code>schedserver.py</code>, columns, time windows, autostart and moving to another operating system are in the help <b>Administration → Scheduler</b>.</div>
 
 <h2>4. Windows – Task Scheduler</h2>
 <p>Examples with <code>schtasks</code> (PowerShell/CMD as administrator). <code>&lt;APP&gt;</code> = installation directory, e.g. <code>C:\Silvesto\Trading</code>:</p>

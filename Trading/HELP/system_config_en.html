@@ -22,6 +22,27 @@ ul,ol{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
 All values are stored per user in <code>config.db</code> and loaded automatically on the next app start.
 The <b>Admin</b> tab is only shown to admin users.</p>
 
+<h2>How changes take effect</h2>
+<ul>
+  <li><b>Saved at once:</b> every choice is saved as soon as it is changed. Text fields take the value on Enter or when you leave the field.
+  <b>Save</b> closes the dialog and reloads the page so the change applies everywhere. Closing the dialog without Save loses nothing, but
+  some pages only show the change after the next reload.</li>
+  <li><b>For whom:</b> the tabs General, Charts &amp; Indicators and Strategies &amp; Trading apply to the logged-in user. In the Admin tab,
+  the order of data sources and the providers' ticker mappings apply to the whole installation; logging and AI order apply per user like everything else.</li>
+  <li><b>Explanation at the field:</b> the ⓘ next to a field explains it in one sentence, this page in more detail.</li>
+  <li><b>Default, not rule:</b> many values are only the starting point of a page. What you pick above the chart or on a page is saved as
+  well and applies from then on.</li>
+</ul>
+
+<h2>What to set first</h2>
+<ol>
+  <li><b>Language, currency, time zone</b> (General): the currency is the basis of all depot and gain figures, the time zone of all times.</li>
+  <li><b>Start page and default ticker</b> (General): what the app opens with after login.</li>
+  <li><b>Default overlay and oscillator</b> (Charts): which indicators a new chart shows.</li>
+  <li><b>Trading costs and stop loss</b> (Strategies &amp; Trading): only then do backtests calculate realistically.</li>
+</ol>
+Everything else can stay at its default.
+
 <p>The question mark at the top right of the header opens the help right at the page on screen. All other help pages are one tab away in the same window. Pages without help of their own open the window at the start.</p>
 
 <h2>General</h2>
@@ -68,6 +89,11 @@ The <b>Admin</b> tab is only shown to admin users.</p>
   <td><code>True</code> · <code>False</code></td>
 </tr>
 <tr>
+  <td><b>Sidebar width</b> <small style="color:#888">sf_sidebar_width</small></td>
+  <td>Share of the page width for the left bar with the selections on pages with their own submenu (SQL editor, file explorer).</td>
+  <td>percent, default 20</td>
+</tr>
+<tr>
   <td><b>Default time zone</b></td>
   <td>Time zone for displaying price data and signals. Stored data stays UTC-neutral — conversion only happens in the presentation.</td>
   <td><code>Europe/Berlin</code> · <code>America/New_York</code> · …</td>
@@ -96,6 +122,11 @@ The <b>Admin</b> tab is only shown to admin users.</p>
 <tr>
   <td><b>Show details tab</b></td>
   <td>Shows an additional "Details" tab with extended metrics on the main page. Helpful for detailed analysis, but a wide screen is recommended.</td>
+  <td><code>True</code> · <code>False</code></td>
+</tr>
+<tr>
+  <td><b>Show the Backtest tab in the Asset Viewer</b> <small style="color:#888">mp_backtest</small></td>
+  <td>Evaluates the chart's buy and sell markers as trades and compares them with a test formula and with random entries. See help “Asset Viewer”.</td>
   <td><code>True</code> · <code>False</code></td>
 </tr>
 <tr>
@@ -211,10 +242,10 @@ The <b>Admin</b> tab is only shown to admin users.</p>
 <tr><th style="width:30%">Setting</th><th>Description</th></tr>
 <tr>
   <td><b>S/R scaling</b></td>
-  <td>Scaling factor for support/resistance calculations. Higher values produce wider S/R zones; default value 100.</td>
+  <td>Older scaling factor for support/resistance. Currently not read by any page and without effect.</td>
 </tr>
 </table>
 
-<div class="info">All changes are only written permanently to <code>config.db</code> after clicking <b>Save</b>. A reload without saving discards the inputs.</div>
+<div class="info">All values live in <code>config.db</code>, per user under <code>&lt;user&gt;:key</code>, app-wide values under <code>_app:key</code>. They are saved on every change, not only with <b>Save</b>. Under Admin → System → Users one user's settings can be copied to another.</div>
 </body>
 </html>

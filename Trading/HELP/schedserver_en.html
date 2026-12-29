@@ -16,31 +16,23 @@ code,pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6
 <body>
 <h1>Scheduler daemon <small style="font-size:.6em;color:#888">schedserver.py</small></h1>
 
-<p>A background process that runs recurring jobs automatically – e.g. the daily data download, indicator computation and trading-agent runs.</p>
+<p>Background process that starts the jobs from <code>database/scheduler.db</code> at their times – e.g. price downloads, the calculation of
+the figures and the briefing. The jobs are maintained in the app under <b>Admin → Scheduler</b>.</p>
 
 <h2>Starting</h2>
-<pre>python schedserver.py</pre>
-<p>The process runs continuously in the background and checks every minute whether a job is due.</p>
+<pre>python silvesto.py scheduler
+python schedserver.py /logging</pre>
+<p>Call it with the Python of the <code>.venv</code> in the app folder. <code>/logging</code> also writes <code>schedserver.log</code> to the app folder,
+<code>db=other.db</code> uses another job list. The process runs until it is stopped (Ctrl+C).</p>
 
-<h2>Managing jobs</h2>
-<p>Jobs are configured directly in the app via the admin panel:</p>
+<h2>What it does</h2>
 <ul>
-  <li>Admin → <b>Scheduler</b> tab (if enabled)</li>
-  <li>Jobs are stored in <code>scheduler.db</code></li>
-  <li>Supported schedules: daily (HH:MM), hourly, every N minutes</li>
+  <li>Checks every second which jobs are due and starts each as a process of its own. At most <b>5 jobs</b> run at the same time.</li>
+  <li>Reads the job list again once a minute and plans everything anew at midnight.</li>
+  <li>Stops jobs that exceed their end time and skips a job while it is still running.</li>
 </ul>
 
-<h2>Typical job configuration</h2>
-<table>
-<tr><th>Time</th><th>Command</th><th>Purpose</th></tr>
-<tr><td>22:00</td><td><code>python get_asset_data.py 1d:1y</code></td><td>Update daily prices</td></tr>
-<tr><td>22:30</td><td><code>python asset_perf2.py</code></td><td>Recompute indicators</td></tr>
-</table>
-
-<h2>Parallel execution</h2>
-<p>At most <b>4 jobs</b> run at the same time. Additional jobs are queued.</p>
-
-<div class="warn">The scheduler runs as a simple Python process – not a systemd/Windows service. After a machine restart it must be started again manually (or set up as an autostart).</div>
-<div class="info">Logs are written to the console and optionally to a file. For production use, a Windows service or Task Scheduler entry is recommended.</div>
+<div class="warn">It is not a service: after a reboot it only runs again if an autostart is set up. Examples for the Windows Task Scheduler and a
+systemd service, the meaning of all columns and moving to another operating system are in the help <b>Administration → Scheduler</b>.</div>
 </body>
 </html>

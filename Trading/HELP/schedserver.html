@@ -16,31 +16,24 @@ code,pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6
 <body>
 <h1>Scheduler-Daemon <small style="font-size:.6em;color:#888">schedserver.py</small></h1>
 
-<p>Hintergrundprozess, der wiederkehrende Jobs automatisch ausführt – z.&nbsp;B. täglichen Daten-Download, Indikatorberechnung und Trading-Agent-Läufe.</p>
+<p>Hintergrundprozess, der die Jobs aus <code>database/scheduler.db</code> zu ihren Zeiten startet – z.&nbsp;B. Kursabrufe, die Berechnung der
+Kennzahlen und das Briefing. Die Jobs werden in der App unter <b>Admin → Scheduler</b> gepflegt.</p>
 
 <h2>Starten</h2>
-<pre>python schedserver.py</pre>
-<p>Der Prozess läuft dauerhaft im Hintergrund und prüft jede Minute, ob ein Job fällig ist.</p>
+<pre>python silvesto.py scheduler
+python schedserver.py /logging</pre>
+<p>Mit dem Python der <code>.venv</code> im App-Ordner aufrufen. <code>/logging</code> schreibt zusätzlich <code>schedserver.log</code> in den App-Ordner,
+<code>db=andere.db</code> nimmt eine andere Jobliste. Der Prozess läuft, bis er beendet wird (Strg+C).</p>
 
-<h2>Jobs verwalten</h2>
-<p>Jobs werden direkt in der App über das Admin-Panel konfiguriert:</p>
+<h2>Was er tut</h2>
 <ul>
-  <li>Admin → <b>Scheduler</b>-Tab (falls freigeschaltet)</li>
-  <li>Jobs werden in <code>scheduler.db</code> gespeichert</li>
-  <li>Unterstützte Zeitpläne: täglich (HH:MM), stündlich, alle N Minuten</li>
+  <li>Prüft jede Sekunde, welche Jobs fällig sind, und startet jeden als eigenen Prozess. Höchstens <b>5 Jobs</b> laufen gleichzeitig.</li>
+  <li>Liest die Jobliste einmal pro Minute neu und plant um Mitternacht alles neu ein.</li>
+  <li>Beendet Jobs, die ihre End-Zeit überschreiten, und überspringt einen Job, solange er noch läuft.</li>
 </ul>
 
-<h2>Typische Job-Konfiguration</h2>
-<table>
-<tr><th>Zeit</th><th>Befehl</th><th>Zweck</th></tr>
-<tr><td>22:00 Uhr</td><td><code>python get_asset_data.py 1d:1y</code></td><td>Tageskurse aktualisieren</td></tr>
-<tr><td>22:30 Uhr</td><td><code>python asset_perf2.py</code></td><td>Indikatoren neu berechnen</td></tr>
-</table>
-
-<h2>Parallelausführung</h2>
-<p>Maximal <b>4 Jobs</b> laufen gleichzeitig. Weitere Jobs werden in eine Warteschlange eingereiht.</p>
-
-<div class="warn">Der Scheduler läuft als einfacher Python-Prozess – kein systemd/Windows-Dienst. Bei Neustart des Rechners muss er manuell neu gestartet werden (oder als Autostart einrichten).</div>
-<div class="info">Logs werden in die Konsole und optional in eine Datei geschrieben. Für Produktionseinsatz empfiehlt sich ein Windows-Dienst oder Task-Scheduler-Eintrag.</div>
+<div class="warn">Er ist kein Dienst: Nach einem Neustart des Rechners läuft er erst wieder, wenn ein Autostart eingerichtet ist. Beispiele für die
+Windows-Aufgabenplanung und einen systemd-Dienst, die Bedeutung aller Spalten und der Umzug auf ein anderes Betriebssystem stehen in der Hilfe
+<b>Administration → Scheduler</b>.</div>
 </body>
 </html>

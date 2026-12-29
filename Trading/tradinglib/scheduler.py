@@ -105,13 +105,36 @@ class Scheduler:
             return df
 
 
+    @staticmethod
+    def _minutes(hhmm: str) -> int:
+        """'H:MM' or 'HH:MM' -> minutes since midnight; ValueError when malformed."""
+        hours, minutes = hhmm.strip().split(':')
+        hours, minutes = int(hours), int(minutes)
+        if not (0 <= hours <= 23 and 0 <= minutes <= 59):
+            raise ValueError(hhmm)
+        return hours * 60 + minutes
+
+    @classmethod
+    def in_time_window(cls, job_time_range: str, now: datetime | None = None) -> bool:
+        """True when *now* lies in the 'HH:MM-HH:MM' window (both ends included).
+
+        A window whose start is later than its end crosses midnight:
+        '22:00-08:00' means 22:00..23:59 and 00:00..08:00. Empty = no restriction.
+        Raises ValueError for a malformed window.
+        """
+        if not job_time_range or not str(job_time_range).strip():
+            return True
+        start, end = str(job_time_range).split('-')
+        start, end = cls._minutes(start), cls._minutes(end)
+        now = now or datetime.now()
+        current = now.hour * 60 + now.minute
+        if start <= end:
+            return start <= current <= end
+        return current >= start or current <= end
+
     def within_time_window(self, job_time_range):
         """Return True when the current time falls within the 'HH:MM-HH:MM' range string."""
-        now = datetime.now().strftime("%H:%M")
-        if job_time_range:
-            start, end = job_time_range.split('-')
-            return start <= now <= end
-        return True  # No restriction
+        return self.in_time_window(job_time_range)
 		
     def save_schedule_to_db(self, conn, df):
         """Replace all jobs in the database with the rows from df (full overwrite)."""
@@ -172,17 +195,17 @@ class Scheduler:
     def should_run_now(self, job_time_range: str, allowed_days: str) -> bool:
         """Return True when the current time and weekday match the job's constraints.
 
-        job_time_range: 'HH:MM-HH:MM' window or empty string (= always allowed).
-        allowed_days: comma-separated weekday names (e.g. 'monday,wednesday') or empty.
+        job_time_range: 'HH:MM-HH:MM' window or empty string (= always allowed); a
+            window like '22:00-08:00' crosses midnight.
+        allowed_days: comma-separated weekday names (e.g. 'monday,wednesday') or empty;
+            checked against the current day, also after midnight in such a window.
         """
         now = datetime.now()
-        current_time = now.strftime("%H:%M")
         current_day = now.strftime("%A").lower()
 
         if job_time_range:
             try:
-                start, end = job_time_range.split('-')
-                if not (start <= current_time <= end):
+                if not self.in_time_window(job_time_range, now):
                     return False
             except ValueError:
                 self.write(f"Invalid time range format: {job_time_range}", stdout=True)
@@ -756,7 +779,7 @@ class Scheduler:
         enabled = st.toggle(
             "Web-Scheduler aktiv",
             value=running,
-            help="Scheduler als Hintergrund-Thread in dieser Browser-Session starten (für Rechner ohne cron / schedserver).",
+            help="Startet den Scheduler als Hintergrund-Thread im Streamlit-Server. Gilt für den ganzen Server, nicht nur dieses Fenster, und endet mit ihm. Nicht zusammen mit schedserver.py verwenden. Details in der Hilfe Administration → Scheduler.",
         )
         if enabled and not running:
             self.start_background_thread()

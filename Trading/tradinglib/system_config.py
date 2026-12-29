@@ -336,6 +336,7 @@ class SystemConfig(tools.Db_tools):
         idx_interval = self.get_idx_selected(intervals, 'interval',3)
         idx_start_page = self.get_idx_selected(start_pages, 'start_page', 0)
         self.region.write(i18n.t("cfg.user", username=self.username))
+        st.caption(i18n.t("cfg.intro"))
 
         # --- Language switcher ---
         lang_keys = list(i18n.SUPPORTED_LANGUAGES.keys())
@@ -346,6 +347,7 @@ class SystemConfig(tools.Db_tools):
             lang_idx = 0
         selected_lang = st.selectbox(
             i18n.t("cfg.language"),
+            help=i18n.t("cfg.language_help"),
             options=lang_keys,
             format_func=lambda x: i18n.SUPPORTED_LANGUAGES[x],
             index=lang_idx,
@@ -390,11 +392,11 @@ class SystemConfig(tools.Db_tools):
         tabs = st.tabs(tab_labels)
 
         with tabs[0]:
-            self.set_value('system_currency', st.text_input(i18n.t("cfg.currency"), self.get_value('system_currency', 'EUR')))
-            self.set_value('trading_cost_pct', st.text_input(i18n.t("cfg.trading_cost"), self.get_value('trading_cost_pct', '0.6')))
-            self.set_value('default_ticker', st.text_input(i18n.t("cfg.default_ticker"), self.get_value('default_ticker', '^GDAXI')) or '^GDAXI')
-            self.set_value('interval', st.selectbox(i18n.t("cfg.default_interval"), intervals, idx_interval))
-            self.set_value('period', st.selectbox(i18n.t("cfg.default_period"), periods, idx_period))
+            self.set_value('system_currency', st.text_input(i18n.t("cfg.currency"), self.get_value('system_currency', 'EUR'), help=i18n.t("cfg.currency_help")))
+            self.set_value('trading_cost_pct', st.text_input(i18n.t("cfg.trading_cost"), self.get_value('trading_cost_pct', '0.6'), help=i18n.t("cfg.trading_cost_help")))
+            self.set_value('default_ticker', st.text_input(i18n.t("cfg.default_ticker"), self.get_value('default_ticker', '^GDAXI'), help=i18n.t("cfg.default_ticker_help")) or '^GDAXI')
+            self.set_value('interval', st.selectbox(i18n.t("cfg.default_interval"), intervals, idx_interval, help=i18n.t("cfg.default_interval_help")))
+            self.set_value('period', st.selectbox(i18n.t("cfg.default_period"), periods, idx_period, help=i18n.t("cfg.default_interval_help")))
             self.set_value('start_page', st.selectbox(
                 i18n.t("cfg.start_page"), start_pages, idx_start_page,
                 format_func=lambda k: i18n.t(f"cfg.start_page_opt.{k}"),
@@ -431,23 +433,23 @@ class SystemConfig(tools.Db_tools):
                 max_value=_submenu.MAX_WIDTH_PCT,
                 value=min(max(_sfw, _submenu.MIN_WIDTH_PCT), _submenu.MAX_WIDTH_PCT),
                 step=1, format='%d %%', help=i18n.t("cfg.sf_sidebar_width_help")))
-            self.set_value('tz_info', st.text_input(i18n.t("cfg.timezone"), self.get_value('tz_info', "Europe/Berlin")))
-            self.set_value('monitored_assets', st.text_input(i18n.t("cfg.monitored_assets"), self.get_value('monitored_assets', "")))
+            self.set_value('tz_info', st.text_input(i18n.t("cfg.timezone"), self.get_value('tz_info', "Europe/Berlin"), help=i18n.t("cfg.timezone_help")))
+            self.set_value('monitored_assets', st.text_input(i18n.t("cfg.monitored_assets"), self.get_value('monitored_assets', ""), help=i18n.t("cfg.monitored_assets_help")))
 
         with tabs[1]:
             _ov_list = _coerce_names(self.get_value('overlay', None), ['bos', 'pre'])
-            _ov_in = st.text_input(i18n.t("cfg.default_overlay"), ", ".join(_ov_list))
+            _ov_in = st.text_input(i18n.t("cfg.default_overlay"), ", ".join(_ov_list), help=i18n.t("cfg.default_overlay_help"))
             self.set_value('overlay', _coerce_names(_ov_in, ['bos', 'pre']))
             check_list(overlays, 'overlay')
             _oz_list = _coerce_names(self.get_value('oszilator', None), ['adx', 'cci', 'ewo'])
-            _oz_in = st.text_input(i18n.t("cfg.default_oscillator"), ", ".join(_oz_list))
+            _oz_in = st.text_input(i18n.t("cfg.default_oscillator"), ", ".join(_oz_list), help=i18n.t("cfg.default_overlay_help"))
             self.set_value('oszilator', _coerce_names(_oz_in, ['adx', 'cci', 'ewo']))
             check_list(oszilators, 'oszilator')
-            self.set_value('mp_details', st.selectbox(i18n.t("cfg.mp_details"), b_select, idx_mp_details))
+            self.set_value('mp_details', st.selectbox(i18n.t("cfg.mp_details"), b_select, idx_mp_details, help=i18n.t("cfg.mp_details_help")))
             self.set_value('mp_backtest', st.selectbox(i18n.t("cfg.mp_backtest"), b_select, idx_mp_backtest,
                                                        help=i18n.t("cfg.mp_backtest_help")))
-            self.set_value('pine_export', st.selectbox(i18n.t("cfg.pine_export"), b_select, idx_pine_export))
-            self.set_value('show_regime', st.selectbox(i18n.t("cfg.show_regime"), b_select, idx_show_regime))
+            self.set_value('pine_export', st.selectbox(i18n.t("cfg.pine_export"), b_select, idx_pine_export, help=i18n.t("cfg.pine_export_help")))
+            self.set_value('show_regime', st.selectbox(i18n.t("cfg.show_regime"), b_select, idx_show_regime, help=i18n.t("cfg.show_regime_help")))
             self.set_value('mark_nontrading_times', st.selectbox(i18n.t("cfg.mark_nontrading_times"), b_select, idx_mark_nontrading, help=i18n.t("cfg.mark_nontrading_times_help")))
             self.set_value('chart_extended_hours', st.selectbox(i18n.t("cfg.chart_extended_hours"), b_select, idx_extended_hours, help=i18n.t("cfg.chart_extended_hours_help")))
             # Asset Viewer, Tab "Rotation": vorgewaehlter Takt (Tag oder Woche)
@@ -470,7 +472,7 @@ class SystemConfig(tools.Db_tools):
                 help=i18n.t("cfg.chart_zoom_factor_help")))
 
         with tabs[2]:
-            self.set_value('multi_transactions', st.text_area(i18n.t("cfg.transactions"), self.get_value('multi_transactions', self.transactions)))
+            self.set_value('multi_transactions', st.text_area(i18n.t("cfg.transactions"), self.get_value('multi_transactions', self.transactions), help=i18n.t("cfg.transactions_help")))
             self.set_value('buy_query', st.text_area(i18n.t("cfg.buy_query"), self.get_value('buy_query', '(ha_close > ha_open) & (Close > ha_ema_high) & (macd > macd_signal) & (rsi > 50) & (markov_regime < 2)'), height=68, help=i18n.t("cfg.query_help")))
             self.set_value('sell_query', st.text_area(i18n.t("cfg.sell_query"), self.get_value('sell_query', '(ha_close < ha_open) & (Close < ha_ema_low)'), height=68, help=i18n.t("cfg.query_help")))
             # Nachleucht-Fenster fuer MEHRZEILIGE Buy/Sell-Formeln: jede Zeile ist
@@ -496,10 +498,10 @@ class SystemConfig(tools.Db_tools):
                     help=i18n.t("cfg.sf_builder_help")))
             # Only read by the Strategy Finder and Multi Strategies.
             if _ext.STRATEGY_ENGINE_AVAILABLE:
-                self.set_value('require_isin', st.selectbox(i18n.t("cfg.require_isin"), b_select, idx_require_isin))
+                self.set_value('require_isin', st.selectbox(i18n.t("cfg.require_isin"), b_select, idx_require_isin, help=i18n.t("cfg.require_isin_help")))
             # Paper/live trading only (trading agent, check_stoploss).
             if _ext.PAPER_TRADING_AVAILABLE:
-                self.set_value('trailing_stop_enabled', st.selectbox(i18n.t("cfg.trailing_stop_enabled"), b_select, idx_trailing_stop_enabled))
+                self.set_value('trailing_stop_enabled', st.selectbox(i18n.t("cfg.trailing_stop_enabled"), b_select, idx_trailing_stop_enabled, help=i18n.t("cfg.trailing_stop_enabled_help")))
             # Globaler harter Stop-Loss in % unter dem Einstandskurs für die Multi-
             # Strategies-Berechnung und den Pine-Strategie-Export (0 = aus, gilt für
             # alle Indizes). Ein per-Index-
@@ -705,18 +707,18 @@ class SystemConfig(tools.Db_tools):
                         ))
 
                 with st.expander(i18n.t("cfg.logging_header"), expanded=False):
-                    logging_choice = st.selectbox(i18n.t("cfg.logging"), b_select, idx_b_select)
+                    logging_choice = st.selectbox(i18n.t("cfg.logging"), b_select, idx_b_select, help=i18n.t("cfg.logging_help"))
                     self.set_value('logging', logging_choice)
                     # logfile and level controls
                     current_logfile = self.get_value('logfile', 'logfile.txt')
                     current_loglevel = self.get_value('loglevel', 'INFO')
-                    logfile = st.text_input(i18n.t("cfg.logfile"), value=current_logfile)
+                    logfile = st.text_input(i18n.t("cfg.logfile"), value=current_logfile, help=i18n.t("cfg.logfile_help"))
                     loglevels = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL']
                     try:
                         idx_level = loglevels.index(current_loglevel)
                     except Exception:
                         idx_level = 1
-                    loglevel = st.selectbox(i18n.t("cfg.loglevel"), loglevels, idx_level)
+                    loglevel = st.selectbox(i18n.t("cfg.loglevel"), loglevels, idx_level, help=i18n.t("cfg.loglevel_help"))
                     self.set_value('logfile', logfile)
                     self.set_value('loglevel', loglevel)
                     # Apply logging setting immediately
@@ -729,8 +731,8 @@ class SystemConfig(tools.Db_tools):
                         pass
 
                 with st.expander(i18n.t("cfg.advanced_header"), expanded=False):
-                    self.set_value('sr_scaling', st.selectbox(i18n.t("cfg.sr_scaling"), sr_select, idx_sr_select))
-                    self.set_value('rt_prices', st.selectbox(i18n.t("cfg.rt_prices"), b_select, idx_rt_select))
+                    self.set_value('sr_scaling', st.selectbox(i18n.t("cfg.sr_scaling"), sr_select, idx_sr_select, help=i18n.t("cfg.sr_scaling_help")))
+                    self.set_value('rt_prices', st.selectbox(i18n.t("cfg.rt_prices"), b_select, idx_rt_select, help=i18n.t("cfg.rt_prices_help")))
 
         if st.button(i18n.t("cfg.save")):
             st.rerun()
