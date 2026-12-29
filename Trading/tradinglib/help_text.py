@@ -86,3 +86,173 @@ def load_help(module_name: str, lang: str | None = None) -> str:
     if content is None:
         return f'<p style="color:#888">Keine Hilfe verfügbar für: <code>{module_name}</code></p>'
     return (_DARK_MODE_CSS + content) if DARK_MODE else content
+
+
+# ── Contents of the help dialog ──────────────────────────────────────────────
+# One entry per outer tab: (label, pages) with pages = [(page label, module)],
+# or (label, module) for a tab that shows one page. system_config.render_help
+# draws these; locate() finds where a page sits so ❓ can open it directly.
+
+SCALABLE_TAB = "Scalable"
+
+HELP_TABS = [
+    (SCALABLE_TAB, None),            # drawn by system_config._render_scalable_help
+    ("Hauptansichten", [
+        ("Mein Plan", "my_plan_page"),
+        ("Mein Profil", "my_profile_page"),
+        ("Krisenplan", "crisis_plan_page"),
+        ("Asset Details", "main_page"),
+        ("Asset-Suche", "asset_search_page"),
+        ("Kandidaten", "candidates_page"),
+        ("Risikoprofil", "risk_profile_page"),
+        ("Aufteilung", "asset_allocation_page"),
+        ("4PS Methode", "four_ps_page"),
+        ("Sektorvergleich", "sector_compare_page"),
+        ("Dashboard", "banner_page"),
+        ("Market Map", "market_map"),
+        ("Sektorrotation", "sector_rotation_page"),
+        ("Korrelationsindex", "correlation_index_page"),
+        ("Fear & Greed Index", "fear_greed_page"),
+        ("Global Rotation", "global_rotation_page"),
+        ("Edge Scores: COT", "cot_page"),
+        ("Edge Scores: Makro", "macro_page"),
+        ("Edge Scores: Trend", "trend_page"),
+        ("Edge Scores: Gesamt", "total_page"),
+        ("Edge Scores: Asset-Scorecard", "asset_card_page"),
+        ("Edge Scores: Übersicht", "edge_overview_page"),
+        ("Asset Viewer: Scorecard", "ticker_scorecard"),
+        ("Regime Flow", "regime_flow_page"),
+        ("Performance", "performance_details"),
+        ("Asset-Übersicht", "all_assets"),
+        ("Eigene Transaktionen", "own_trades_analysis"),
+    ]),
+    ("Werkzeuge", [
+        ("Einstellungen (⚙)", "system_config"),
+        ("Zinseszins-Simulation", "compound_simulation"),
+        ("Entnahme-Simulator", "withdrawal_simulation"),
+        ("Earnings-Kalender", "earnings_calendar"),
+        ("Pine Script Export", "pine_exporter"),
+        ("KI-Integration", "ai_client"),
+        ("Signal-Benachrichtigung", "signal_notifier"),
+        ("Datenquellen (FMP / EODHD / CSV)", "providers"),
+    ]),
+    ("📖 Börsenlexikon", "glossary"),
+    ("Strategien & Trading", [
+        ("Strategie-Suche", "asset_simulator"),
+        ("Multi-Strategien", "multi_transaction"),
+        ("Paper / Live Trading", "trading_page"),
+    ]),
+    ("Administration", "admin"),
+    ("CLI-Skripte", [
+        ("Kommandozeile (silvesto.py)", "silvesto"),
+        ("Performance-Simulation (asset_perf2.py)", "asset_perf2"),
+        ("Trading-Agent (run_agent.py)", "run_agent"),
+        ("Stop-Loss-Prüfung (check_stoploss.py)", "check_stoploss"),
+        ("Datenabruf (get_asset_data.py)", "get_asset_data"),
+        ("Asset-Info laden (get_asset_info.py)", "get_asset_info"),
+        ("Datenbank initialisieren (seed_db.py)", "seed_db"),
+        ("ISIN-Befüllung (backfill_isin.py)", "backfill_isin"),
+        ("Scheduler-Daemon (schedserver.py)", "schedserver"),
+        ("Anwendung starten (launcher.py)", "launcher"),
+        ("Installationsanleitung", "installation"),
+        ("Setup & Scheduler (Empfehlungen)", "setup_scheduler"),
+    ]),
+    ("⚖️ Rechtliches / Legal", "third_party_terms"),
+]
+
+# Feature pages of the Scalable edition's own dialog.
+SCALABLE_FEATURES = [
+    ("Eigene Transaktionen / Own Transactions", "own_trades_analysis"),
+    ("Asset-Ansicht / Asset viewer", "main_page"),
+    ("Sektorrotation / Sector rotation", "sector_rotation_page"),
+    ("Market Map", "market_map"),
+    ("Einmalinvestition / Lump sum", "compound_simulation"),
+    ("Entnahme-Simulator / Withdrawal simulator", "withdrawal_simulation"),
+    ("Datenquellen (FMP / EODHD / CSV)", "providers"),
+]
+
+# Page in the URL -> its help page, in the order of the router in
+# asset_analyzer.render (the first set parameter wins there as well).
+# None = the page has no help of its own; the dialog opens as before.
+ROUTE_HELP = (
+    ("admin", "admin"),
+    ("live_chart", None),
+    ("performance", "performance_details"),
+    ("multi", "multi_transaction"),
+    ("own_trades", "own_trades_analysis"),
+    ("strategy_finder", "asset_simulator"),
+    ("trading", "trading_page"),
+    ("rotation_hub", None),
+    ("rotation", "sector_rotation_page"),
+    ("market_overview", None),
+    ("correlation", "correlation_index_page"),
+    ("fear_greed", "fear_greed_page"),
+    ("edge", "edge"),               # resolved per card below
+    ("cot", "edge"),
+    ("global_rotation", "global_rotation_page"),
+    ("four_ps", "four_ps_page"),
+    ("risk_profile", "risk_profile_page"),
+    ("sector_compare", "sector_compare_page"),
+    ("candidates", "candidates_page"),
+    ("asset_search", "asset_search_page"),
+    ("compound", "compound_simulation"),
+    ("briefing", None),
+    ("my_plan", "my_plan_page"),
+    ("my_profile", "my_profile_page"),
+    ("crisis_plan", "crisis_plan_page"),
+    ("asset_allocation", "asset_allocation_page"),
+    ("withdrawal", "withdrawal_simulation"),
+    ("marketmap", "market_map"),
+    ("summary", "summary"),         # only the Regime Flow tab has a page
+    ("option_calc", None),
+    ("dashboard", "banner_page"),
+)
+
+EDGE_CARD_HELP = {"overview": "edge_overview_page", "asset": "asset_card_page",
+                  "cot": "cot_page", "macro": "macro_page", "trend": "trend_page",
+                  "total": "total_page"}
+
+
+def help_for(parms: dict, edge_card: str | None = None) -> str | None:
+    """Help page for the page shown with the query parameters *parms*.
+
+    *edge_card* is the Edge Scores card chosen in the session (it beats the
+    ``card`` parameter there, see edge_scores_page.resolve_card).
+    """
+    parms = {k: v for k, v in (parms or {}).items() if v not in (None, "", "false")}
+    if not parms:
+        return "banner_page"                # start page without parameters = dashboard
+    for key, module in ROUTE_HELP:
+        if not parms.get(key):
+            continue
+        if module == "edge":
+            try:
+                from tradinglib.edge_scores_page import resolve_card
+                card = resolve_card(parms.get("card"), edge_card)
+            except Exception:
+                card = edge_card or parms.get("card")
+            return EDGE_CARD_HELP.get(card)
+        if module == "summary":
+            return "regime_flow_page" if parms.get("tab") == "flow" else None
+        if key == "performance" and parms.get("tab") in ("all_assets", "etp_assets"):
+            return "all_assets"
+        return module
+    return "main_page"                      # any other parameters: the asset viewer
+
+
+def locate(module: str | None, tabs=None) -> tuple[str | None, str | None]:
+    """(outer tab label, page label) of *module* in *tabs* (default HELP_TABS).
+
+    The page label is None for a tab with a single page; (None, None) when the
+    module is not in the dialog or its help file is missing.
+    """
+    if not module or not help_exists(module):
+        return None, None
+    for label, pages in (HELP_TABS if tabs is None else tabs):
+        if pages == module:
+            return label, None
+        if isinstance(pages, list):
+            for page_label, page_module in pages:
+                if page_module == module:
+                    return label, page_label
+    return None, None

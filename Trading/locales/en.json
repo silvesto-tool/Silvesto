@@ -1215,7 +1215,7 @@
   "nav.admin_scheduler": "Scheduler",
   "nav.admin_pine": "Pine Script",
   "nav.settings": "Settings",
-  "nav.help": "Help",
+  "nav.help": "Help for this page",
   "cs.title": "Lump Sum Investment – Compound Interest Simulation",
   "cs.caption": "Shows how a one-time investment grows in nominal and inflation-adjusted terms.",
   "cs.tab_forecast": "📈 Forecast",

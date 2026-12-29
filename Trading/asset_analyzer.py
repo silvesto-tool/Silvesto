@@ -904,7 +904,7 @@ class TradingApp:
         self._nav_extras = nav.extras(parms, target or cur_nav)
         return parms
 
-    def _render_toolbar(self):
+    def _render_toolbar(self, parms=None):
         """Slim row above every page: page title (optional) left, icons right.
 
         Replaces the former sidebar: Help, theme, settings and an account menu
@@ -930,7 +930,12 @@ class TradingApp:
         with st.container(key='app_toolbar', horizontal=True, horizontal_alignment='right',
                           vertical_alignment='center', gap='small'):
             if st.button(":material/help:", key='_nav_help', help=t('nav.help'), type='tertiary'):
-                self.sys_config.render_help()
+                # Opens on the help of the page on screen. *parms* is the resolved
+                # route: the URL holds it in the path, its ?… only the extras.
+                from tradinglib import help_text
+                self.sys_config.render_help(help_text.help_for(
+                    parms if parms is not None else st.query_params.to_dict(),
+                    st.session_state.get('_edge_card')))
             _theme_help = "Zu Light Mode wechseln" if _is_dark else "Zu Dark Mode wechseln"
             if st.button(":material/light_mode:" if _is_dark else ":material/dark_mode:",
                          key='_nav_theme', help=_theme_help, type='tertiary'):
@@ -1109,7 +1114,7 @@ class TradingApp:
                 # Top menu: decides the active route (fresh load → entry page:
                 # mobile → Asset Viewer, else the configured 'start_page').
                 parms = self._resolve_navigation(parms)
-                self._render_toolbar()
+                self._render_toolbar(parms)
 
                 # Keep the current page in the address bar, so a reload (Android
                 # discards background tabs) returns here, not to the start page.

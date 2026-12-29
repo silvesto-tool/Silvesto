@@ -812,13 +812,10 @@ class SystemConfig(tools.Db_tools):
                 st.session_state.pop(f"_plgparam_{plugin_name}_{k}", None)
             st.rerun()
 
-    def _render_help_pages(self, pages):
+    def _render_help_pages(self, pages, selected=None):
         """Render a list of (label, module) help pages as tabs — one tab per page.
 
-        Replaces the previous per-page st.expander list so a category's pages sit
-        side by side instead of stacking vertically. Streamlit scrolls the tab
-        strip horizontally when there are many/long labels.
-
+        *selected* is the label of the tab to open first (context help).
         Plain helper (NOT a dialog): it is called from inside render_help, which
         already owns the @st.dialog. Decorating this would open a nested dialog per
         call → StreamlitDuplicateElementId.
@@ -827,14 +824,19 @@ class SystemConfig(tools.Db_tools):
         pages = [(label, module) for label, module in pages if help_text.help_exists(module)]
         if not pages:
             return
-        subtabs = st.tabs([label for label, _ in pages])
+        labels = [label for label, _ in pages]
+        subtabs = st.tabs(labels, default=selected if selected in labels else None)
         for subtab, (_label, module) in zip(subtabs, pages):
             with subtab:
                 st.html(help_text.load_help(module))
 
     @st.dialog('Help', width='large')
-    def render_help(self):
-        """Render the tabbed help dialog with HTML content from the HELP/ directory."""
+    def render_help(self, module=None):
+        """Render the tabbed help dialog with HTML content from the HELP/ directory.
+
+        *module* is the help page of the page on screen (help_text.help_for):
+        the dialog opens on its tab. Without one it opens as before.
+        """
         if self.bare_mode:
             return
 
@@ -849,110 +851,33 @@ class SystemConfig(tools.Db_tools):
         try:
             from tradinglib import app_edition as appedition
             if appedition.IS_SCALABLE:
-                self._render_scalable_help()
+                self._render_scalable_help(module)
                 return
         except Exception:
             pass
 
-        if not self.bare_mode:
+        # Tabs whose pages are all missing (an extension that is not installed) go.
+        tabs_def = [(label, pages) for label, pages in help_text.HELP_TABS
+                    if not isinstance(pages, list)
+                    or any(help_text.help_exists(m) for _, m in pages)]
+        outer, inner = help_text.locate(module, tabs_def)
+        labels = [label for label, _ in tabs_def]
+        for tab, (_label, pages) in zip(st.tabs(labels, default=outer), tabs_def):
+            with tab:
+                if pages is None:
+                    self._render_scalable_help()
+                elif isinstance(pages, list):
+                    self._render_help_pages(pages, inner if _label == outer else None)
+                else:
+                    st.html(help_text.load_help(pages))
 
-            strategy_pages = [p for p in (
-                ("Strategie-Suche", "asset_simulator"),
-                ("Multi-Strategien", "multi_transaction"),
-                ("Paper / Live Trading", "trading_page"),
-            ) if help_text.help_exists(p[1])]
-            labels = ["Scalable", "Hauptansichten", "Werkzeuge", "📖 Börsenlexikon",
-                      "Strategien & Trading", "Administration", "CLI-Skripte",
-                      "⚖️ Rechtliches / Legal"]
-            if not strategy_pages:
-                # The strategy extension is not installed: no empty tab for it.
-                labels.remove("Strategien & Trading")
-            _shown = st.tabs(labels)
-            tabs = dict(zip(labels, _shown))
-            tabs = [tabs.get(lbl) for lbl in (
-                "Scalable", "Hauptansichten", "Werkzeuge", "📖 Börsenlexikon",
-                "Strategien & Trading", "Administration", "CLI-Skripte",
-                "⚖️ Rechtliches / Legal")]
-
-            with tabs[0]:
-                self._render_scalable_help()
-
-            with tabs[1]:
-                self._render_help_pages([
-                    ("Mein Plan", "my_plan_page"),
-                    ("Mein Profil", "my_profile_page"),
-                    ("Krisenplan", "crisis_plan_page"),
-                    ("Asset Details", "main_page"),
-                    ("Asset-Suche", "asset_search_page"),
-                    ("Kandidaten", "candidates_page"),
-                    ("Risikoprofil", "risk_profile_page"),
-                    ("Aufteilung", "asset_allocation_page"),
-                    ("4PS Methode", "four_ps_page"),
-                    ("Sektorvergleich", "sector_compare_page"),
-                    ("Dashboard", "banner_page"),
-                    ("Market Map", "market_map"),
-                    ("Sektorrotation", "sector_rotation_page"),
-                    ("Korrelationsindex", "correlation_index_page"),
-                    ("Fear & Greed Index", "fear_greed_page"),
-                    ("Global Rotation", "global_rotation_page"),
-                    ("Edge Scores: COT", "cot_page"),
-                    ("Edge Scores: Makro", "macro_page"),
-                    ("Edge Scores: Trend", "trend_page"),
-                    ("Edge Scores: Gesamt", "total_page"),
-                    ("Edge Scores: Asset-Scorecard", "asset_card_page"),
-                    ("Edge Scores: Übersicht", "edge_overview_page"),
-                    ("Asset Viewer: Scorecard", "ticker_scorecard"),
-                    ("Regime Flow", "regime_flow_page"),
-                    ("Performance", "performance_details"),
-                    ("Asset-Übersicht", "all_assets"),
-                    ("Eigene Transaktionen", "own_trades_analysis"),
-                ])
-
-            with tabs[2]:
-                self._render_help_pages([
-                    ("Einstellungen (⚙)", "system_config"),
-                    ("Zinseszins-Simulation", "compound_simulation"),
-                    ("Entnahme-Simulator", "withdrawal_simulation"),
-                    ("Earnings-Kalender", "earnings_calendar"),
-                    ("Pine Script Export", "pine_exporter"),
-                    ("KI-Integration", "ai_client"),
-                    ("Signal-Benachrichtigung", "signal_notifier"),
-                    ("Datenquellen (FMP / EODHD / CSV)", "providers"),
-                ])
-
-            with tabs[3]:
-                st.html(help_text.load_help("glossary"))
-
-            if tabs[4] is not None:
-                with tabs[4]:
-                    self._render_help_pages(strategy_pages)
-
-            with tabs[5]:
-                st.html(help_text.load_help("admin"))
-
-            with tabs[6]:
-                self._render_help_pages([
-                    ("Kommandozeile (silvesto.py)", "silvesto"),
-                    ("Performance-Simulation (asset_perf2.py)", "asset_perf2"),
-                    ("Trading-Agent (run_agent.py)", "run_agent"),
-                    ("Stop-Loss-Prüfung (check_stoploss.py)", "check_stoploss"),
-                    ("Datenabruf (get_asset_data.py)", "get_asset_data"),
-                    ("Asset-Info laden (get_asset_info.py)", "get_asset_info"),
-                    ("Datenbank initialisieren (seed_db.py)", "seed_db"),
-                    ("ISIN-Befüllung (backfill_isin.py)", "backfill_isin"),
-                    ("Scheduler-Daemon (schedserver.py)", "schedserver"),
-                    ("Anwendung starten (launcher.py)", "launcher"),
-                    ("Installationsanleitung", "installation"),
-                    ("Setup & Scheduler (Empfehlungen)", "setup_scheduler"),
-                ])
-
-            with tabs[7]:
-                st.html(help_text.load_help("third_party_terms"))
-
-    def _render_scalable_help(self):
+    def _render_scalable_help(self, module=None):
         """Focused help dialog for the Scalable edition (no strategy/admin/CLI tabs)."""
-        tabs = st.tabs(["🚀 Erste Schritte / Getting started", "📊 Funktionen / Features",
-                        "📖 Börsenlexikon / Glossary", "⚖️ Rechtliches / Legal"])
+        _features = "📊 Funktionen / Features"
+        _, page = help_text.locate(module, [(_features, help_text.SCALABLE_FEATURES)])
+        tabs = st.tabs(["🚀 Erste Schritte / Getting started", _features,
+                        "📖 Börsenlexikon / Glossary", "⚖️ Rechtliches / Legal"],
+                       default=_features if page else None)
 
         with tabs[0]:
             lang_tabs = st.tabs(["🇩🇪 Deutsch", "🇬🇧 English"])
@@ -962,15 +887,7 @@ class SystemConfig(tools.Db_tools):
                 st.html(help_text.load_help("scalable_en"))
 
         with tabs[1]:
-            self._render_help_pages([
-                ("Eigene Transaktionen / Own Transactions", "own_trades_analysis"),
-                ("Asset-Ansicht / Asset viewer", "main_page"),
-                ("Sektorrotation / Sector rotation", "sector_rotation_page"),
-                ("Market Map", "market_map"),
-                ("Einmalinvestition / Lump sum", "compound_simulation"),
-                ("Entnahme-Simulator / Withdrawal simulator", "withdrawal_simulation"),
-                ("Datenquellen (FMP / EODHD / CSV)", "providers"),
-            ])
+            self._render_help_pages(help_text.SCALABLE_FEATURES, page)
 
         with tabs[2]:
             st.html(help_text.load_help("glossary"))
