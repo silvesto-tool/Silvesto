@@ -5708,8 +5708,7 @@
   "sqled.tpl_by_index": "Ticker nach Index filtern",
   "sqled.tpl_memberships": "Alle Indexmitgliedschaften je Ticker",
   "sqled.tpl_full": "Vollständige Ansicht (Info + Markt)",
-  "sqled.tpl_top_scores": "Top Scores [{db}] + Firmeninfo",
-  "sqled.tpl_compare": "Score-Vergleich [{a}] vs [{b}]",
+  "sqled.tpl_compare": "Sortino-Vergleich [{a}] vs [{b}]",
   "sqled.primary_db": "Primäre SQLite-Datenbank:",
   "sqled.table": "Tabelle (Primär-DB)",
   "sqled.attach_header": "**Weitere DBs einbinden**",
@@ -5724,5 +5723,6 @@
   "sqled.download": "Backup herunterladen",
   "sqled.save_table": "Tabellenname zum Speichern:",
   "sqled.save": "Änderungen speichern",
-  "sqled.need_table": "Tabellenname eingeben."
+  "sqled.need_table": "Tabellenname eingeben.",
+  "sqled.tpl_top_sortino": "Top Sortino [{db}] + Firmeninfo"
 }

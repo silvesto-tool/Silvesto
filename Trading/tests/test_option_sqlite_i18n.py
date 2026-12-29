@@ -87,3 +87,47 @@ def test_template_names_follow_the_language():
         assert 'Vollständige Ansicht (Info + Markt)' in names
     finally:
         i18n.load_language('en')
+
+
+def test_top_template_ranks_by_an_existing_column(tmp_path):
+    """The simulation tables have no 'score' column; the template ranks by sortino."""
+    from tradinglib import i18n, sqlite_editor
+    ed = object.__new__(sqlite_editor.SQLiteEditor)
+    attached = {'asset_info': 'a', 'asset_simulation_': 'b'}
+    schemas = {'asset_info': {'asset_info': []}, 'asset_simulation_': {'asset_simulation': []}}
+    i18n.load_language('en')
+    tpl = ed._query_templates('asset_simulation', attached, schemas)
+    sql = tpl['Top Sortino [asset_simulation_.asset_simulation] + company info']
+    with sqlite3.connect(':memory:') as conn:
+        conn.execute("ATTACH ':memory:' AS asset_info")
+        conn.execute("ATTACH ':memory:' AS asset_simulation_")
+        conn.execute('CREATE TABLE asset_info.asset_info (ticker, longName, sector)')
+        conn.execute('CREATE TABLE asset_simulation_.asset_simulation '
+                     '(ticker, Date, sortino, ewo, rsi, adx)')
+        conn.execute("INSERT INTO asset_info.asset_info VALUES ('DEMO', 'Demo AG', 'Tech')")
+        conn.execute("INSERT INTO asset_simulation_.asset_simulation "
+                     "VALUES ('DEMO', '2026-01-02', 1.5, 0, 50, 20)")
+        rows = conn.execute(sql).fetchall()
+    assert rows == [('DEMO', '2026-01-02', 'Demo AG', 'Tech', 1.5, 0, 50, 20)]
+
+
+def test_compare_template_uses_the_latest_row_per_ticker(tmp_path):
+    from tradinglib import i18n, sqlite_editor
+    ed = object.__new__(sqlite_editor.SQLiteEditor)
+    attached = {'sim_a': 'a', 'sim_b': 'b'}
+    schemas = {'sim_a': {'asset_simulation': []}, 'sim_b': {'asset_simulation': []}}
+    i18n.load_language('en')
+    tpl = ed._query_templates('asset_simulation', attached, schemas)
+    name = [k for k in tpl if k.startswith('Sortino comparison')][0]
+    first, second = re.findall(r'\[(\w+)\]', name)
+    paths = {}
+    for alias, rows in (('sim_a', [('2026-01-02', 1.0), ('2026-01-05', 3.0)]),
+                        ('sim_b', [('2025-12-30', 2.0), ('2025-12-31', 0.5)])):
+        paths[alias] = tmp_path / f'{alias}.db'
+        with sqlite3.connect(paths[alias]) as conn:
+            conn.execute('CREATE TABLE asset_simulation (ticker, Date, sortino)')
+            conn.executemany("INSERT INTO asset_simulation VALUES ('DEMO', ?, ?)", rows)
+    ed.db_path = str(paths['sim_a'])
+    df = ed.execute_query(tpl[name], {a: str(p) for a, p in paths.items()})   # WITH -> result
+    latest = {'sim_a': 3.0, 'sim_b': 0.5}
+    assert df['diff'].tolist() == [latest[first] - latest[second]]

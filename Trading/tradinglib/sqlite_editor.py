@@ -117,7 +117,7 @@ class SQLiteEditor(tt.TickerTools):
             if attached_dbs:
                 for alias, path in attached_dbs.items():
                     conn.execute(f"ATTACH DATABASE ? AS {alias}", (path,))
-            if query.strip().upper().startswith(("SELECT", "PRAGMA")):
+            if query.strip().upper().startswith(("SELECT", "PRAGMA", "WITH")):
                 return pd.read_sql_query(query, conn)
             cursor = conn.cursor()
             cursor.execute(query)
@@ -204,25 +204,34 @@ class SQLiteEditor(tt.TickerTools):
             sim_table = next(iter(sim_schema), None)
             if sim_table and "asset_info" in attached:
                 ai_table = next(iter(attached_schemas.get("asset_info", {"asset_info": []})), "asset_info")
-                tpl[t("sqled.tpl_top_scores", db=f"{sim_alias}.{sim_table}")] = (
-                    f"SELECT s.ticker, ai.longName, ai.sector,\n"
-                    f"       s.score, s.ewo, s.rsi, s.adx\n"
+                tpl[t("sqled.tpl_top_sortino", db=f"{sim_alias}.{sim_table}")] = (
+                    f"SELECT s.ticker, s.Date, ai.longName, ai.sector,\n"
+                    f"       s.sortino, s.ewo, s.rsi, s.adx\n"
                     f"FROM {sim_alias}.{sim_table} s\n"
                     f"JOIN asset_info.{ai_table} ai ON s.ticker = ai.ticker\n"
-                    f"WHERE s.score > 0\n"
-                    f"ORDER BY s.score DESC\n"
+                    f"WHERE s.sortino > 0\n"
+                    f"ORDER BY s.sortino DESC\n"
                     f"LIMIT 100;"
                 )
             if len(sim_aliases) > 1:
                 other = sim_aliases[1]
                 other_table = next(iter(attached_schemas.get(other, {})), None)
                 if sim_table and other_table:
+                    # One row per ticker and day: compare the latest row of each
+                    # ticker (SQLite takes bare columns from the MAX(Date) row).
+                    # MATERIALIZED: each side is grouped once (40 s -> 17 s measured).
                     tpl[t("sqled.tpl_compare", a=sim_alias, b=other)] = (
-                        f"SELECT a.ticker, a.score AS score_{sim_alias},\n"
-                        f"       b.score AS score_{other},\n"
-                        f"       (a.score - b.score) AS diff\n"
-                        f"FROM {sim_alias}.{sim_table} a\n"
-                        f"JOIN {other}.{other_table} b ON a.ticker = b.ticker\n"
+                        f"WITH a AS MATERIALIZED (\n"
+                        f"  SELECT ticker, sortino, MAX(Date) AS Date\n"
+                        f"  FROM {sim_alias}.{sim_table} GROUP BY ticker),\n"
+                        f"b AS MATERIALIZED (\n"
+                        f"  SELECT ticker, sortino, MAX(Date) AS Date\n"
+                        f"  FROM {other}.{other_table} GROUP BY ticker)\n"
+                        f"SELECT a.ticker, a.Date AS date_{sim_alias},\n"
+                        f"       a.sortino AS sortino_{sim_alias},\n"
+                        f"       b.Date AS date_{other}, b.sortino AS sortino_{other},\n"
+                        f"       (a.sortino - b.sortino) AS diff\n"
+                        f"FROM a JOIN b ON a.ticker = b.ticker\n"
                         f"ORDER BY diff DESC\n"
                         f"LIMIT 50;"
                     )

@@ -5708,8 +5708,7 @@
   "sqled.tpl_by_index": "Filter tickers by index",
   "sqled.tpl_memberships": "All index memberships per ticker",
   "sqled.tpl_full": "Full view (info + market)",
-  "sqled.tpl_top_scores": "Top scores [{db}] + company info",
-  "sqled.tpl_compare": "Score comparison [{a}] vs [{b}]",
+  "sqled.tpl_compare": "Sortino comparison [{a}] vs [{b}]",
   "sqled.primary_db": "Primary SQLite database:",
   "sqled.table": "Table (primary DB)",
   "sqled.attach_header": "**Attach more databases**",
@@ -5724,5 +5723,6 @@
   "sqled.download": "Download backup",
   "sqled.save_table": "Table name to save to:",
   "sqled.save": "Save changes",
-  "sqled.need_table": "Enter a table name."
+  "sqled.need_table": "Enter a table name.",
+  "sqled.tpl_top_sortino": "Top Sortino [{db}] + company info"
 }
