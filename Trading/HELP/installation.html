@@ -154,7 +154,7 @@ Passwort bestaetigen:</pre>
 <p>Startet die App, ohne dass <code>yf_tickers.db</code> existiert, erscheint statt der Startseite ein Assistent:</p>
 <table>
 <tr><th>Schritt</th><th>Was passiert</th></tr>
-<tr><td>Willkommen</td><td>Haftungsausschluss lesen und bestätigen</td></tr>
+<tr><td>Willkommen</td><td>Sprache wählen (vorbelegt mit der Browsersprache; gilt in dieser Sitzung auch für die App, dauerhaft unter ⚙ Einstellungen), Haftungsausschluss lesen und bestätigen</td></tr>
 <tr><td>1 · Ticker-Datenbank</td><td>führt <code>seed_db.py</code> aus (DAX-Familie, S&amp;P 500 u.&nbsp;a.) und zeigt das Protokoll live</td></tr>
 <tr><td>2 · Erste Preisdaten</td><td>nur bei Datenquellen, die viele Titel auf einmal liefern (bei FMP, EODHD und CSV entfällt der Schritt): lädt einen Monat Tageskurse aller Index-Mitglieder (<code>get_asset_data.py /index_member 1d:1mo</code>); kann übersprungen und später nachgeholt werden</td></tr>
 <tr><td>Fertig</td><td>„App starten" – danach erscheint die normale Oberfläche</td></tr>

@@ -154,7 +154,7 @@ Passwort bestaetigen:</pre>
 <p>If the app starts while <code>yf_tickers.db</code> does not exist, a wizard is shown instead of the start page:</p>
 <table>
 <tr><th>Step</th><th>What happens</th></tr>
-<tr><td>Welcome</td><td>Read and accept the disclaimer</td></tr>
+<tr><td>Welcome</td><td>Choose the language (preset to the browser language; the app keeps it for this session, permanently under ⚙ Settings), read and accept the disclaimer</td></tr>
 <tr><td>1 · Ticker database</td><td>runs <code>seed_db.py</code> (DAX family, S&amp;P 500 and more) and shows the log live</td></tr>
 <tr><td>2 · First price data</td><td>only for data sources that deliver many instruments at once (skipped for FMP, EODHD and CSV): loads one month of daily prices for all index members (<code>get_asset_data.py /index_member 1d:1mo</code>); can be skipped and done later</td></tr>
 <tr><td>Done</td><td>"Start app" – the normal interface appears</td></tr>
