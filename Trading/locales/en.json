@@ -368,7 +368,7 @@
   "banner.heatmap_title": "Monthly Performance Heatmap",
   "banner.heatmap_gain_label": "Gain",
   "banner.scalable_no_data_title": "No transaction data available.",
-  "banner.scalable_no_data_body": "To use the Scalable Transactions dashboard, please upload a portfolio export:\n\n1. Open the **Own transactions** page in the **Portfolio** menu.\n2. Upload your CSV export from the Scalable Capital customer portal.\n3. The dashboard will be populated automatically.",
+  "banner.scalable_no_data_body": "To use the Own Transactions dashboard, please upload a portfolio export:\n\n1. Open the **Own transactions** page in the **Portfolio** menu.\n2. Upload your CSV export from the Scalable Capital customer portal.\n3. The dashboard will be populated automatically.",
   "banner.multi_no_strategy_title": "No strategy configured.",
   "banner.multi_no_strategy_body": "To use the Multi Strategies dashboard:\n\n1. Open **Admin → Settings**.\n2. Add at least one strategy with an index and an investment amount.\n3. Run a simulation via **Asset Performance**.",
   "banner.disclaimer_header": "⚖️ Legal Disclaimer",
@@ -5724,5 +5724,8 @@
   "sqled.save_table": "Table name to save to:",
   "sqled.save": "Save changes",
   "sqled.need_table": "Enter a table name.",
-  "sqled.tpl_top_sortino": "Top Sortino [{db}] + company info"
+  "sqled.tpl_top_sortino": "Top Sortino [{db}] + company info",
+  "banner.own_tx_heading": "Own Transactions",
+  "banner.own_tx_chart_title": "Portfolio development (Own Transactions)",
+  "banner.own_tx_heatmap_title": "Monthly performance (Own Transactions, {currency})"
 }

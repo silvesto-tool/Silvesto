@@ -576,7 +576,7 @@ Unter Windows entsprechend `.\install.ps1 -Seed` und `start.bat` (siehe [Windows
 | Benutzer (`config.yaml`) | Der Installer legt einen neuen Admin an; weitere Benutzer neu anlegen. |
 | Einstellungen (`database/config.db`) | Es gelten die Vorgaben. Eigene Buy/Sell-Formeln, Overlays, Risikoprofil, Kandidaten-Filter usw. neu einrichten. |
 | Zugänge (`credentials.json` + `secret.key`) | API-Schlüssel für Datenquelle und Pushover neu eingeben. |
-| Eigene Transaktionen (`database/trades.db`) | Leer. Scalable-Transaktionen lassen sich per CSV-Import unter „Own Transactions" neu einlesen. |
+| Eigene Transaktionen (`database/trades.db`) | Leer. Transaktionen aus Scalable lassen sich per CSV-Import unter „Eigene Transaktionen" neu einlesen. |
 | Historien aus dem laufenden Betrieb | Fundamentaldaten-Historie, Qualitäts-Score-Historie und die Zeitstempel der Indexmitgliedschaften entstehen nur, während die Jobs laufen – sie beginnen am Installationstag neu. |
 | Ältere Intraday-Kurse | Datenquellen liefern Minuten- und Stundenkerzen nur für einen kurzen Zeitraum zurück. Tages- und Monatskurse kommen mit `1d:max 1mo:max` so weit zurück, wie der Tarif reicht. |
 | Backtest-Jahre (`asset_simulation_<JAHR>.db`) | Je Jahr neu berechnen, z. B. `.venv/bin/python asset_perf2.py init /year:2025 /worker:2`. |

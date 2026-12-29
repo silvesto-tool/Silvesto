@@ -368,7 +368,7 @@
   "banner.heatmap_title": "Monatliche Performance-Heatmap",
   "banner.heatmap_gain_label": "Gewinn",
   "banner.scalable_no_data_title": "Keine Transaktionsdaten vorhanden.",
-  "banner.scalable_no_data_body": "Um das Scalable-Transactions-Dashboard zu nutzen, lade bitte einen Portfolio-Auszug hoch:\n\n1. Öffne die Seite **Eigene Transaktionen** im Menü **Portfolio**.\n2. Lade dort deinen CSV-Auszug aus dem Scalable Capital Kundenkonto hoch.\n3. Das Dashboard wird anschließend automatisch befüllt.",
+  "banner.scalable_no_data_body": "Um das Dashboard „Eigene Transaktionen“ zu nutzen, lade bitte einen Portfolio-Auszug hoch:\n\n1. Öffne die Seite **Eigene Transaktionen** im Menü **Portfolio**.\n2. Lade dort deinen CSV-Auszug aus dem Scalable Capital Kundenkonto hoch.\n3. Das Dashboard wird anschließend automatisch befüllt.",
   "banner.multi_no_strategy_title": "Keine Strategie konfiguriert.",
   "banner.multi_no_strategy_body": "Um das Multi-Strategies-Dashboard zu nutzen:\n\n1. Öffne **Admin → Einstellungen**.\n2. Hinterlege dort mindestens eine Strategie mit Index und Invest-Betrag.\n3. Starte anschließend eine Simulation über **Asset Performance**.",
   "banner.disclaimer_header": "⚖️ Rechtlicher Disclaimer",
@@ -5724,5 +5724,8 @@
   "sqled.save_table": "Tabellenname zum Speichern:",
   "sqled.save": "Änderungen speichern",
   "sqled.need_table": "Tabellenname eingeben.",
-  "sqled.tpl_top_sortino": "Top Sortino [{db}] + Firmeninfo"
+  "sqled.tpl_top_sortino": "Top Sortino [{db}] + Firmeninfo",
+  "banner.own_tx_heading": "Eigene Transaktionen",
+  "banner.own_tx_chart_title": "Portfolio-Entwicklung (Eigene Transaktionen)",
+  "banner.own_tx_heatmap_title": "Monatliche Performance (Eigene Transaktionen, {currency})"
 }

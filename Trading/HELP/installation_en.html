@@ -278,7 +278,7 @@ chmod +x install.sh &amp;&amp; ./install.sh --seed   # environment, packages, ad
 <tr><td>Users (<code>config.yaml</code>)</td><td>The installer creates a new admin (step 4); create further users again.</td></tr>
 <tr><td>Settings (<code>database/config.db</code>)</td><td>Defaults apply. Set up your own buy/sell formulas, Multi Strategies configuration, overlays, risk profile, candidate filters etc. again.</td></tr>
 <tr><td>Credentials (<code>credentials.json</code> + <code>secret.key</code>)</td><td>Enter the API keys for data providers, AI, Pushover and brokers again (section 9).</td></tr>
-<tr><td>Own transactions (<code>database/trades.db</code>)</td><td>Empty. Scalable transactions can be imported again via CSV under "Own Transactions".</td></tr>
+<tr><td>Own transactions (<code>database/trades.db</code>)</td><td>Empty. Transactions from Scalable can be imported again via CSV under "Own Transactions".</td></tr>
 <tr><td>Histories built during operation</td><td>Fundamentals history, quality score history and the timestamps of index memberships only grow while the jobs run – they start again on the day of installation.</td></tr>
 <tr><td>Older intraday prices</td><td>Data providers only deliver minute and hourly candles for a short period back; older intraday data of the old installation cannot be recovered. Daily and monthly prices come back in full (<code>1d:max</code>).</td></tr>
 <tr><td>Backtest years (<code>asset_simulation_&lt;YEAR&gt;.db</code>)</td><td><code>--init</code> only computes the current year. Compute previous years one by one, e.g. <code>.venv/bin/python asset_perf2.py init /year:2025 /worker:2</code>.</td></tr>

@@ -278,7 +278,7 @@ chmod +x install.sh &amp;&amp; ./install.sh --seed   # Umgebung, Pakete, Admin-L
 <tr><td>Benutzer (<code>config.yaml</code>)</td><td>Der Installer legt einen neuen Admin an (Schritt 4); weitere Benutzer neu anlegen.</td></tr>
 <tr><td>Einstellungen (<code>database/config.db</code>)</td><td>Es gelten die Vorgaben. Eigene Buy/Sell-Formeln, Multi-Strategies-Konfiguration, Overlays, Risikoprofil, Kandidaten-Filter usw. neu einrichten.</td></tr>
 <tr><td>Zugänge (<code>credentials.json</code> + <code>secret.key</code>)</td><td>API-Schlüssel für Datenprovider, KI, Pushover und Broker neu eingeben (Abschnitt 9).</td></tr>
-<tr><td>Eigene Transaktionen (<code>database/trades.db</code>)</td><td>Leer. Scalable-Transaktionen lassen sich per CSV-Import unter „Own Transactions" neu einlesen.</td></tr>
+<tr><td>Eigene Transaktionen (<code>database/trades.db</code>)</td><td>Leer. Transaktionen aus Scalable lassen sich per CSV-Import unter „Eigene Transaktionen" neu einlesen.</td></tr>
 <tr><td>Historien aus dem laufenden Betrieb</td><td>Fundamentaldaten-Historie, Qualitäts-Score-Historie und die Zeitstempel der Indexmitgliedschaften entstehen nur, während die Jobs laufen – sie beginnen am Installationstag neu.</td></tr>
 <tr><td>Ältere Intraday-Kurse</td><td>Datenquellen liefern Minuten- und Stundenkerzen nur für einen kurzen Zeitraum zurück; ältere Intraday-Daten der alten Installation sind nicht wiederherstellbar. Tages- und Monatskurse kommen vollständig (<code>1d:max</code>).</td></tr>
 <tr><td>Backtest-Jahre (<code>asset_simulation_&lt;JAHR&gt;.db</code>)</td><td><code>--init</code> berechnet nur das laufende Jahr. Vorjahre je Jahr nachrechnen, z.&nbsp;B. <code>.venv/bin/python asset_perf2.py init /year:2025 /worker:2</code>.</td></tr>

@@ -263,7 +263,7 @@ class BannerPage():
         with self.region.expander(t('banner.disclaimer_header'), expanded=False):
             st.markdown(t('banner.disclaimer_text'))
 
-    # ── Scalable transactions dashboard ──────────────────────────────────────
+    # ── Own transactions dashboard ───────────────────────────────────────────
 
     def _render_scalable_dashboard(self):
         """Render a summary dashboard for Scalable Capital own-transactions (trades.db)."""
@@ -394,7 +394,7 @@ class BannerPage():
             _export_df = build_scalable_export_df(raw)
             tools.excel_download_button(
                 _export_df, t('banner.export_scalable_xlsx'),
-                'scalable_transactions.xlsx', region=self.region,
+                'own_transactions.xlsx', region=self.region,
                 key='dl_scalable_trades')
         except Exception:
             logger.debug('Scalable export button failed', exc_info=True)
@@ -509,7 +509,7 @@ class BannerPage():
 
                     fig_sc.update_layout(
                         height=480,
-                        title_text='Portfolio-Entwicklung (Scalable Transactions)',
+                        title_text=t('banner.own_tx_chart_title'),
                         hovermode='x unified',
                         legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='right', x=1),
                         margin=dict(t=60, b=40),
@@ -564,7 +564,7 @@ class BannerPage():
                                 showscale=True,
                             ))
                             fig_hm.update_layout(
-                                title=f'Monatliche Performance (Scalable Transactions, {self.system_currency})',
+                                title=t('banner.own_tx_heatmap_title', currency=self.system_currency),
                                 xaxis_title=None,
                                 yaxis_title=None,
                                 height=max(200, 100 + 80 * len(pivot)),
@@ -739,13 +739,13 @@ div[data-testid="stMetric"] {
             if isinstance(_bn_enabled, str):
                 _bn_enabled = _bn_enabled.lower() not in ('false', '0', 'no')
 
-            # ── Scalable Transactions section ─────────────────────────────
+            # ── Own Transactions section ──────────────────────────────────
             # Top divider only when the view header is shown (config.db
             # 'show_view_header', default off) — same switch as the sidebar header
             _show_hdr = str(self.sys_conf.get_value('show_view_header', False)).lower() in ('true', '1', 'yes', 'on')
             if _show_hdr:
                 self.region.divider()
-            self.region.markdown("## 💼 Scalable Transactions")
+            self.region.markdown("## 💼 " + t('banner.own_tx_heading'))
             self._render_scalable_dashboard()
 
             # ── Multi Strategies section ──────────────────────────────────
