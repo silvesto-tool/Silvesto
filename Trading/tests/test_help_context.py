@@ -72,7 +72,8 @@ def test_locate():
 
 
 _APP = '''
-from tradinglib import system_config
+from tradinglib import i18n, system_config
+i18n.load_language({lang!r})
 system_config.SystemConfig(username='admin').render_help({module!r})
 '''
 
@@ -82,14 +83,18 @@ def test_dialog_opens_on_the_page(module, tmp_path, monkeypatch):
     from streamlit.testing.v1 import AppTest
     monkeypatch.setenv('TradingDB', str(tmp_path))
     app = tmp_path / 'app.py'
-    app.write_text(_APP.format(module=module), encoding='utf-8')
+    app.write_text(_APP.format(module=module, lang='en'), encoding='utf-8')
     at = AppTest.from_file(str(app), default_timeout=60)
     at.run()
     assert not at.exception
     assert len(at.tabs) > 8
 
 
-def test_dialog_preselects_tab_and_page(tmp_path, monkeypatch):
+@pytest.mark.parametrize('lang, expected', [
+    ('de', ['Hauptansichten', 'Market Map']),
+    ('en', ['Main views', 'Market Map']),
+])
+def test_dialog_preselects_tab_and_page(lang, expected, tmp_path, monkeypatch):
     import streamlit as st
     from streamlit.testing.v1 import AppTest
     monkeypatch.setenv('TradingDB', str(tmp_path))
@@ -101,10 +106,10 @@ def test_dialog_preselects_tab_and_page(tmp_path, monkeypatch):
 
     monkeypatch.setattr(st, 'tabs', tabs)
     app = tmp_path / 'app.py'
-    app.write_text(_APP.format(module='market_map'), encoding='utf-8')
+    app.write_text(_APP.format(module='market_map', lang=lang), encoding='utf-8')
     AppTest.from_file(str(app), default_timeout=60).run()
     defaults = [d for _, d in calls if d]
-    assert defaults == ['Hauptansichten', 'Market Map']
+    assert defaults == expected
 
 
 def test_scalable_dialog_opens_on_the_feature_page(tmp_path, monkeypatch):
@@ -120,9 +125,39 @@ def test_scalable_dialog_opens_on_the_feature_page(tmp_path, monkeypatch):
 
     monkeypatch.setattr(st, 'tabs', tabs)
     app = tmp_path / 'app.py'
-    app.write_text(_APP.format(module='market_map'), encoding='utf-8')
+    app.write_text(_APP.format(module='market_map', lang='en'), encoding='utf-8')
     AppTest.from_file(str(app), default_timeout=60).run()
     assert [d for d in calls if d] == ['📊 Funktionen / Features', 'Market Map']
+
+
+def test_every_help_label_has_a_text_in_both_languages():
+    import json
+    keys = set()
+    for label, pages in help_text.HELP_TABS:
+        if isinstance(pages, list):
+            keys.add(f"help.group.{help_text._GROUP_IDS[label]}")
+            keys.update(f"help.page.{m}" for _, m in pages)
+        elif isinstance(pages, str):
+            keys.add(f"help.page.{pages}")
+    for lang in ('de', 'en'):
+        texts = json.loads((ROOT / 'locales' / f'{lang}.json').read_text(encoding='utf-8'))
+        assert keys <= set(texts), (lang, sorted(keys - set(texts)))
+
+
+def test_german_labels_stay_as_they_were():
+    """The German texts are the ids in HELP_TABS (only the legal tab drops its English half)."""
+    from tradinglib import i18n
+    i18n.load_language('de')
+    try:
+        for label, pages in help_text.HELP_TABS:
+            if pages is None or pages == 'third_party_terms':
+                continue
+            assert help_text.display_label(label, pages) == label
+            if isinstance(pages, list):
+                for page_label, module in pages:
+                    assert help_text.display_label(page_label, module) == page_label
+    finally:
+        i18n.load_language('en')
 
 
 def test_toolbar_gets_the_resolved_route():
@@ -132,3 +167,13 @@ def test_toolbar_gets_the_resolved_route():
     assert 'self._render_toolbar(parms)' in src
     assert help_text.help_for({'my_plan': 'true'}) == 'my_plan_page'
     assert help_text.help_for({'asset': 'true', 'symbol': 'SAP.DE'}) == 'main_page'
+
+
+def test_cli_labels_take_the_script_name_from_the_id():
+    """Locale files hold the name only (no unexported script names in public texts)."""
+    import json
+    from tradinglib import i18n
+    texts = json.loads((ROOT / 'locales' / 'en.json').read_text(encoding='utf-8'))
+    assert not any(k.startswith('help.page.') and v.endswith('.py)') for k, v in texts.items())
+    i18n.load_language('en')
+    assert help_text.display_label('Trading-Agent (run_agent.py)', 'run_agent') == 'Trading agent (run_agent.py)'

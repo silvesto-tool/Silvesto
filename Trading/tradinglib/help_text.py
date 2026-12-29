@@ -1,4 +1,5 @@
 import os as _os
+import re
 
 # Overrides the hardcoded light-mode styles inside the HELP/*.html files.
 # Injected AFTER the page's own <style> block would load, and uses !important,
@@ -84,7 +85,12 @@ def load_help(module_name: str, lang: str | None = None) -> str:
         except FileNotFoundError:
             continue
     if content is None:
-        return f'<p style="color:#888">Keine Hilfe verfügbar für: <code>{module_name}</code></p>'
+        try:
+            from tradinglib.i18n import t
+            text = t('help.missing', module=module_name)
+        except Exception:
+            text = f'No help available for: {module_name}'
+        return f'<p style="color:#888">{text}</p>'
     return (_DARK_MODE_CSS + content) if DARK_MODE else content
 
 
@@ -162,6 +168,45 @@ HELP_TABS = [
     ]),
     ("⚖️ Rechtliches / Legal", "third_party_terms"),
 ]
+
+# The labels above are German and double as ids (locate, tests). What the dialog
+# shows comes from the locale: help.page.<module> for a page, help.group.<id>
+# for a tab with several pages; a missing key shows the German label.
+_GROUP_IDS = {
+    "Hauptansichten": "main",
+    "Werkzeuge": "tools",
+    "Strategien & Trading": "strategies",
+    "Administration": "admin",
+    "CLI-Skripte": "cli",
+}
+
+
+def display_label(label: str, pages) -> str:
+    """Label of a help tab or page in the active language.
+
+    *pages* is what HELP_TABS holds next to *label*: a module name (one page),
+    a list of pages (a group) or None (the Scalable tab, shown as is).
+    """
+    if isinstance(pages, list):
+        key = f"help.group.{_GROUP_IDS.get(label, '')}"
+    elif isinstance(pages, str):
+        key = f"help.page.{pages}"
+    else:
+        return label
+    try:
+        from tradinglib.i18n import t
+        text = t(key)
+    except Exception:
+        return label
+    if not text or text == key:
+        return label
+    # The script name of a CLI page comes from the id, not from the locale:
+    # the public locale files must not name scripts that are not exported.
+    script = re.search(r" \((\w+\.py)\)$", label)
+    if script and script.group(1) not in text:
+        text = f"{text} ({script.group(1)})"
+    return text
+
 
 # Feature pages of the Scalable edition's own dialog.
 SCALABLE_FEATURES = [

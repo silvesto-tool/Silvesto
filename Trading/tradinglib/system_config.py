@@ -814,7 +814,7 @@ class SystemConfig(tools.Db_tools):
                 st.session_state.pop(f"_plgparam_{plugin_name}_{k}", None)
             st.rerun()
 
-    def _render_help_pages(self, pages, selected=None):
+    def _render_help_pages(self, pages, selected=None, translate=True):
         """Render a list of (label, module) help pages as tabs — one tab per page.
 
         *selected* is the label of the tab to open first (context help).
@@ -826,8 +826,12 @@ class SystemConfig(tools.Db_tools):
         pages = [(label, module) for label, module in pages if help_text.help_exists(module)]
         if not pages:
             return
-        labels = [label for label, _ in pages]
-        subtabs = st.tabs(labels, default=selected if selected in labels else None)
+        # *selected* is the German id from help_text.locate; show the label in
+        # the active language unless the caller keeps its own (Scalable dialog).
+        shown = [help_text.display_label(label, module) if translate else label
+                 for label, module in pages]
+        by_id = dict(zip((label for label, _ in pages), shown))
+        subtabs = st.tabs(shown, default=by_id.get(selected))
         for subtab, (_label, module) in zip(subtabs, pages):
             with subtab:
                 st.html(help_text.load_help(module))
@@ -863,8 +867,9 @@ class SystemConfig(tools.Db_tools):
                     if not isinstance(pages, list)
                     or any(help_text.help_exists(m) for _, m in pages)]
         outer, inner = help_text.locate(module, tabs_def)
-        labels = [label for label, _ in tabs_def]
-        for tab, (_label, pages) in zip(st.tabs(labels, default=outer), tabs_def):
+        labels = [help_text.display_label(label, pages) for label, pages in tabs_def]
+        default = dict(zip((label for label, _ in tabs_def), labels)).get(outer)
+        for tab, (_label, pages) in zip(st.tabs(labels, default=default), tabs_def):
             with tab:
                 if pages is None:
                     self._render_scalable_help()
@@ -889,7 +894,7 @@ class SystemConfig(tools.Db_tools):
                 st.html(help_text.load_help("scalable_en"))
 
         with tabs[1]:
-            self._render_help_pages(help_text.SCALABLE_FEATURES, page)
+            self._render_help_pages(help_text.SCALABLE_FEATURES, page, translate=False)
 
         with tabs[2]:
             st.html(help_text.load_help("glossary"))
