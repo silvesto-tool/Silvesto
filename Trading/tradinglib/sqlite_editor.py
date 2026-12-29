@@ -8,6 +8,7 @@ from tradinglib import ticker_tools as tt
 from tradinglib.utils import DataUtils
 from tradinglib.tools import open_db
 from tradinglib.submenu import submenu_layout
+from tradinglib.i18n import t
 import io
 
 
@@ -55,14 +56,14 @@ class SQLiteEditor(tt.TickerTools):
         try:
             conn = open_db(self.db_path, readonly=True)
         except Exception as e:
-            self.main.error(f"Error: {e}")
+            self.main.error(t("sqled.err_generic", e=e))
             return []
         try:
             query = "SELECT name FROM sqlite_master WHERE type='table';"
             tables = pd.read_sql_query(query, conn)["name"].tolist()
             return tables
         except Exception as e:
-            self.main.error(f"Error, looking up data from sheets: {e}")
+            self.main.error(t("sqled.err_tables", e=e))
             return []
         finally:
             try:
@@ -78,7 +79,7 @@ class SQLiteEditor(tt.TickerTools):
             columns = pd.read_sql_query(query, conn)["name"].tolist()
             return columns
         except Exception as e:
-            self.main.error(f"Error, looking up sheet columns: {e}")
+            self.main.error(t("sqled.err_columns", e=e))
             return []
         finally:
             conn.close()
@@ -121,10 +122,10 @@ class SQLiteEditor(tt.TickerTools):
             cursor = conn.cursor()
             cursor.execute(query)
             conn.commit()
-            self.main.success("Query successfully executed!")
+            self.main.success(t("sqled.query_ok"))
             return None
         except Exception as e:
-            self.main.error(f"Error, query failed: {e}")
+            self.main.error(t("sqled.query_failed", e=e))
             return None
         finally:
             conn.close()
@@ -136,9 +137,9 @@ class SQLiteEditor(tt.TickerTools):
             conn.execute(f"DELETE FROM {table_name}")
             df.to_sql(table_name, conn, if_exists="append", index=False)
             conn.commit()
-            self.main.success("Data successfully written to database!")
+            self.main.success(t("sqled.saved"))
         except Exception as e:
-            self.main.error(f"Error, writing to database: {e}")
+            self.main.error(t("sqled.save_failed", e=e))
         finally:
             conn.close()
 
@@ -151,7 +152,7 @@ class SQLiteEditor(tt.TickerTools):
 
         if "asset_info" in attached:
             ai_table = next(iter(attached_schemas.get("asset_info", {"asset_info": []})), "asset_info")
-            tpl["Ticker + Firmeninfo"] = (
+            tpl[t("sqled.tpl_company")] = (
                 f"SELECT t.*, ai.longName, ai.sector, ai.country, ai.marketCap\n"
                 f"FROM {pt} t\n"
                 f"JOIN asset_info.{ai_table} ai ON t.ticker = ai.ticker\n"
@@ -162,16 +163,16 @@ class SQLiteEditor(tt.TickerTools):
         if "yf_tickers" in attached:
             schema_yf = attached_schemas.get("yf_tickers", {})
             if "stock_indices" in schema_yf and "indices" in schema_yf:
-                tpl["Ticker nach Index filtern"] = (
-                    f"SELECT t.ticker, i.name AS markt\n"
+                tpl[t("sqled.tpl_by_index")] = (
+                    f"SELECT t.ticker, i.name AS market\n"
                     f"FROM {pt} t\n"
                     f"JOIN yf_tickers.stock_indices si ON t.ticker = si.Ticker\n"
                     f"JOIN yf_tickers.indices i ON si.index_id = i.id\n"
                     f"WHERE i.name = '^SPX'\n"
                     f"LIMIT 50;"
                 )
-                tpl["Alle Indexmitgliedschaften je Ticker"] = (
-                    f"SELECT t.ticker, GROUP_CONCAT(i.name, ', ') AS maerkte\n"
+                tpl[t("sqled.tpl_memberships")] = (
+                    f"SELECT t.ticker, GROUP_CONCAT(i.name, ', ') AS markets\n"
                     f"FROM {pt} t\n"
                     f"JOIN yf_tickers.stock_indices si ON t.ticker = si.Ticker\n"
                     f"JOIN yf_tickers.indices i ON si.index_id = i.id\n"
@@ -184,9 +185,9 @@ class SQLiteEditor(tt.TickerTools):
             ai_table = next(iter(attached_schemas.get("asset_info", {"asset_info": []})), "asset_info")
             schema_yf = attached_schemas.get("yf_tickers", {})
             if "stock_indices" in schema_yf and "indices" in schema_yf:
-                tpl["Vollständige Ansicht (Info + Markt)"] = (
+                tpl[t("sqled.tpl_full")] = (
                     f"SELECT t.ticker, ai.longName, ai.sector, ai.country,\n"
-                    f"       GROUP_CONCAT(i.name, ', ') AS maerkte\n"
+                    f"       GROUP_CONCAT(i.name, ', ') AS markets\n"
                     f"FROM {pt} t\n"
                     f"JOIN asset_info.{ai_table} ai ON t.ticker = ai.ticker\n"
                     f"LEFT JOIN yf_tickers.stock_indices si ON t.ticker = si.Ticker\n"
@@ -203,7 +204,7 @@ class SQLiteEditor(tt.TickerTools):
             sim_table = next(iter(sim_schema), None)
             if sim_table and "asset_info" in attached:
                 ai_table = next(iter(attached_schemas.get("asset_info", {"asset_info": []})), "asset_info")
-                tpl[f"Top Scores [{sim_alias}.{sim_table}] + Firmeninfo"] = (
+                tpl[t("sqled.tpl_top_scores", db=f"{sim_alias}.{sim_table}")] = (
                     f"SELECT s.ticker, ai.longName, ai.sector,\n"
                     f"       s.score, s.ewo, s.rsi, s.adx\n"
                     f"FROM {sim_alias}.{sim_table} s\n"
@@ -216,7 +217,7 @@ class SQLiteEditor(tt.TickerTools):
                 other = sim_aliases[1]
                 other_table = next(iter(attached_schemas.get(other, {})), None)
                 if sim_table and other_table:
-                    tpl[f"Score-Vergleich [{sim_alias}] vs [{other}]"] = (
+                    tpl[t("sqled.tpl_compare", a=sim_alias, b=other)] = (
                         f"SELECT a.ticker, a.score AS score_{sim_alias},\n"
                         f"       b.score AS score_{other},\n"
                         f"       (a.score - b.score) AS diff\n"
@@ -249,27 +250,27 @@ class SQLiteEditor(tt.TickerTools):
         (self.sb, self.main) = submenu_layout("sqlite", frame, width_pct=width_pct)
 
         # --- Primary database ---
-        db_path_input = self.main.text_input("Primäre SQLite-Datenbank:", value=self.db_path)
+        db_path_input = self.main.text_input(t("sqled.primary_db"), value=self.db_path)
         if db_path_input != self.db_path:
             self.set_database(db_path_input)
 
         tables = self.list_tables()
         selected_table = None
         if tables:
-            selected_table = self.sb.selectbox("Tabelle (Primär-DB)", tables)
+            selected_table = self.sb.selectbox(t("sqled.table"), tables)
             if selected_table:
                 columns = self.list_columns(selected_table)
                 self.sb.caption(", ".join(columns))
 
         # --- Attach additional DBs ---
         self.sb.divider()
-        self.sb.markdown("**Weitere DBs einbinden**")
+        self.sb.markdown(t("sqled.attach_header"))
         known_dbs = self._discover_dbs()
         label_to_alias = {
             f"{alias}  ({os.path.basename(path)})": alias
             for alias, path in known_dbs.items()
         }
-        chosen_labels = self.sb.multiselect("Alias  (Dateiname)", list(label_to_alias.keys()))
+        chosen_labels = self.sb.multiselect(t("sqled.attach_label"), list(label_to_alias.keys()))
         attached_dbs = {
             label_to_alias[lbl]: known_dbs[label_to_alias[lbl]]
             for lbl in chosen_labels
@@ -305,26 +306,27 @@ class SQLiteEditor(tt.TickerTools):
         if attached_dbs:
             templates = self._query_templates(selected_table, attached_dbs, attached_schemas)
             if templates:
-                options = ["– Eigene Abfrage –"] + list(templates.keys())
-                chosen = self.main.selectbox("Query-Template:", options)
-                if chosen != "– Eigene Abfrage –":
+                options = [None] + list(templates.keys())
+                chosen = self.main.selectbox(t("sqled.template"), options,
+                                             format_func=lambda x: t("sqled.own_query") if x is None else x)
+                if chosen is not None:
                     default_query = templates[chosen]
 
         # --- Recent queries ---
         selected_query = self.main.selectbox(
-            "Letzte Abfragen:",
+            t("sqled.recent"),
             options=[""] + st.session_state['recent_queries'],
-            format_func=lambda x: "Abfrage auswählen …" if x == "" else x,
+            format_func=lambda x: t("sqled.choose_query") if x == "" else x,
         )
 
         # --- Query input ---
         query = self.main.text_area(
-            "SQL-Abfrage:",
+            t("sqled.query"),
             value=selected_query or default_query,
             height=150,
         )
 
-        if self.main.button("Ausführen"):
+        if self.main.button(t("sqled.run")):
             update_recent_queries(query)
             data = self.execute_query(query, attached_dbs or None)
             if data is not None:
@@ -332,20 +334,20 @@ class SQLiteEditor(tt.TickerTools):
 
         # --- Result ---
         if st.session_state['query_result'] is not None:
-            self.main.write("Ergebnis:")
+            self.main.write(t("sqled.result"))
             edited_data = self.main.data_editor(
                 st.session_state['query_result'], use_container_width=True
             )
             buffer = DataUtils.get_bin_excel_data(edited_data)
             self.main.download_button(
-                label="Backup herunterladen",
+                label=t("sqled.download"),
                 data=buffer,
                 file_name="table_backup.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             )
-            table_name = self.main.text_input("Tabellenname zum Speichern:")
-            if self.main.button("Änderungen speichern"):
+            table_name = self.main.text_input(t("sqled.save_table"))
+            if self.main.button(t("sqled.save")):
                 if table_name:
                     self.update_table(edited_data, table_name)
                 else:
-                    self.main.error("Tabellenname eingeben.")
+                    self.main.error(t("sqled.need_table"))
