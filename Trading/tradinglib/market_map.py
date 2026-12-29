@@ -759,6 +759,8 @@ class DataVisualizer(tt.TickerTools):
         if 'sortino' not in combined_df.columns:
             # No asset_simulation yet (fresh install): only the day change can colour the map.
             st.info(t('mm.no_sim_data'))
+            from tradinglib import data_ready
+            data_ready.offer_first_data(['sim'], index=self.index_column)
 
         # Kompakte Fear-&-Greed-Skala für den gewählten Index (Marktstimmung auf
         # einen Blick, über der Treemap). Rendert nur bei ^-Index mit Mitgliedern.

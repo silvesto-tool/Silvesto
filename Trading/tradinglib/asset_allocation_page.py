@@ -295,17 +295,10 @@ def _reading(name: str, r: pd.Series) -> str:
 
 def _risk(table: pd.DataFrame, db_path: str, is_admin: bool) -> None:
     st.caption(t('al.risk_intro', at=al.ALERT_AT))
-    if is_admin and st.button(t('al.measure')):
-        with st.spinner(t('al.measuring')):
-            try:
-                res = al.measure(db_path)
-            except Exception as e:
-                logger.exception('risk barometer failed')
-                st.error(t('al.measure_failed', error=e))
-                return
-        if res['failed']:
-            st.warning(t('al.measure_partly', names=', '.join(t(f'al.sig_{n}') for n in res['failed'])))
-        table = al.monthly(al.load_series(db_path))
+    if is_admin:
+        # Same command as the weekly scheduler job, run in a pop-up with live output.
+        from tradinglib import data_jobs, run_dialog
+        run_dialog.offer(data_jobs.risk_barometer(), label=t('al.measure'), key='al_measure')
     c = al.counts(table)
     last = c.iloc[-1]
     if not last['readable']:

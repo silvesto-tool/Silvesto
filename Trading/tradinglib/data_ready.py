@@ -59,13 +59,36 @@ def missing(needs=('info', 'sim'), sim_db: str = 'asset_simulation_.db') -> list
 
 def command_line(command: str) -> str:
     """*command* of silvesto.py as it is typed in the folder Trading on this system."""
-    python = r'.venv\Scripts\python.exe' if os.name == 'nt' else '.venv/bin/python'
-    return f'{python} silvesto.py {command}'
+    from tradinglib.data_jobs import python_display
+    return f'{python_display()} silvesto.py {command}'
 
 
-def show_notice(steps) -> None:
-    """The hint with one command per missing step."""
+def offer_first_data(steps, sim_db: str = 'asset_simulation_.db', index: str | None = None) -> None:
+    """Admins: button that loads the missing *steps* for the members of one index.
+
+    *index* defaults to the user's default index (data_jobs.default_index).
+    Nothing is shown when no index with members is known.
+    """
+    from tradinglib import data_jobs, run_dialog
+    if not run_dialog.is_admin():
+        return
+    found = None
+    if index and str(index).startswith('^'):
+        n = data_jobs.index_members(index)
+        found = (index, n) if n else None
+    found = found or data_jobs.default_index(st.session_state.get('username') or 'admin')
+    if not found:
+        return
+    job = data_jobs.first_data(found[0], steps, sim_db)
+    if job is not None:
+        run_dialog.offer(job, label=t('data.load_index', index=found[0], n=found[1]),
+                         note=t('data.load_index_note'), key=f'first_{found[0]}')
+
+
+def show_notice(steps, sim_db: str = 'asset_simulation_.db') -> None:
+    """The hint with one command per missing step, and for admins a button."""
     st.info(t('data.not_loaded'), icon='ℹ️')
+    offer_first_data(steps, sim_db)
     for key in steps:
         label, command = STEPS[key]
         st.markdown(t(label))
@@ -81,5 +104,5 @@ def require(needs=('info', 'sim'), sim_db: str = 'asset_simulation_.db') -> bool
     # Simulation needs prices: name that step too, or the command would find nothing.
     if 'prices' not in gaps and not _has_prices():
         gaps.insert(0, 'prices')
-    show_notice(gaps)
+    show_notice(gaps, sim_db)
     return False

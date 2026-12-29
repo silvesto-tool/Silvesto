@@ -122,18 +122,11 @@ class CorrelationIndexPage:
 
         series, meta, updated_at = ci.load_from_db()
 
-        # Empty DB → offer manual compute
+        # Empty DB → admins compute it in a pop-up (same command as the scheduler job)
         if series is None or series.empty:
             st.info(t('corr.empty_info'))
-            if st.button(t('corr.compute_now'), type="primary"):
-                with st.spinner(t('corr.computing')):
-                    try:
-                        ci.run(quiet=True)
-                    except Exception as exc:
-                        logger.exception("correlation_index manual run failed")
-                        st.error(t('corr.compute_failed', error=exc))
-                        return
-                st.rerun()
+            from tradinglib import data_jobs, run_dialog
+            run_dialog.offer(data_jobs.correlation(), label=t('corr.compute_now'), key='corr')
             return
 
         col_win, col_info = st.columns([1, 3])

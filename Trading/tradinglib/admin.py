@@ -1,5 +1,6 @@
 from tradinglib import tools
 from tradinglib import data_ready
+from tradinglib import run_dialog
 from tradinglib.tools import open_db
 from tradinglib import scheduler as sc
 from tradinglib import file_explorer as fe
@@ -198,6 +199,22 @@ def membership_followup(ticker: str, old: list, new: list, db_path: str = 'datab
         out.append(('info', 'admin.idx_follow_breadth',
                     {'indices': ', '.join(sorted(n for n in old ^ new if n.startswith('^')))}))
     return out
+
+
+def followup_job(key: str, kw: dict, ticker: str):
+    """The run behind a follow-up hint of membership_followup, None if it has none.
+
+    'not daily' is left out on purpose: one run does not help there, the group
+    needs its own scheduler job.
+    """
+    from tradinglib import data_jobs
+    if key == 'admin.idx_follow_no_prices':
+        return data_jobs.ticker_prices(ticker)
+    if key == 'admin.idx_follow_no_sim' and kw.get('cmd'):
+        return data_jobs.from_script_command(kw['cmd'])
+    if key == 'admin.idx_follow_breadth':
+        return data_jobs.breadth_build()
+    return None
 
 
 def _fetch_single_ticker(ticker: str, db_path: str = 'database') -> tuple[list, list]:
@@ -755,11 +772,18 @@ class Admin():
                 placeholder=t('admin.ticker_symbol_ph'),
                 key="im_edit_ticker",
             ).strip().upper()
-            _me_done = st.session_state.pop('im_edit_result', None)
+            # Kept until another ticker is entered: the follow-ups carry run buttons,
+            # and a click on one reruns the page.
+            _me_done = st.session_state.get('im_edit_result')
+            if _me_done and _me_ticker and _me_ticker != _me_done['ticker']:
+                st.session_state.pop('im_edit_result', None)
+                _me_done = None
             if _me_done:
                 st.success(_me_done['ok'])
-                for _lvl, _key, _kw in _me_done['follow']:
+                for _i, (_lvl, _key, _kw) in enumerate(_me_done['follow']):
                     (st.warning if _lvl == 'warning' else st.info)(t(_key, **_kw))
+                    run_dialog.offer(followup_job(_key, _kw, _me_done['ticker']),
+                                     key=f'im_follow_{_i}')
             if _me_ticker:
                 _me_sid, _me_current = None, []
                 try:

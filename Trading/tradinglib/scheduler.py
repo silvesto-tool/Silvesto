@@ -195,7 +195,17 @@ class Scheduler:
 
         return True
 
-    
+    @staticmethod
+    def _started_from_page(command) -> bool:
+        """True while an admin runs the same table-rewriting command from a page pop-up
+        (tradinglib.data_jobs); both runs would write the same rows."""
+        try:
+            from tradinglib import data_jobs
+            busy = data_jobs.running_exclusive()
+            return bool(busy) and data_jobs.signature(str(command)) in busy
+        except Exception:
+            return False
+
     def run_task(self, command, task_id, conn, job_name, end_time, job_time_range, allowed_days=None, force=False):
         """Launch a job subprocess if the time window is valid and no instance is already running.
 
@@ -205,6 +215,10 @@ class Scheduler:
         """
         if not force and not self.should_run_now(job_time_range, allowed_days):
             self.write(f"Skipping {job_name}, not in allowed day/time window", stdout=True)
+            return
+
+        if self._started_from_page(command):
+            self.write(f"Skipping {job_name}: the same command runs from the web page", stdout=True)
             return
 
         try:

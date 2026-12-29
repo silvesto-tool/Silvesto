@@ -85,6 +85,7 @@ pre{background:#f4f6f8;border:1px solid #dde2e8;border-radius:4px;padding:6px 10
   <li><code>help</code> never starts anything, it only reads the description. <code>/help</code> after a command shows the help as well.</li>
   <li>The script name works in place of the command: <code>python silvesto.py get_asset_data 1d:1mo /loaded</code>.</li>
   <li>The Python from <code>.venv</code> is always used, and the command runs in the program folder. Relative file paths start from there.</li>
+  <li>When a page lacks data that the scheduler normally prepares (index prices, correlation, figures …), admins get a button there. It starts the same command in a window with live output. The run goes on when the window is closed; output and state are kept in <code>database/ui_jobs/</code>. While the same command runs as a scheduler job the button waits, and the other way round the scheduler skips its turn. Recalculations with <code>/backfill</code> stay on the command line on purpose.</li>
   <li>The scripts can still be called directly. Scheduler jobs do not need to change; to move them anyway, stop the scheduler and run <code>python silvesto.py migrate-jobs /apply</code> (preview only without <code>/apply</code>).</li>
   <li>In the Windows command prompt (cmd) put arguments with <code>^</code> in quotes: <code>"/index:^GDAXI"</code>.</li>
   <li>In Git Bash prefix the call with <code>MSYS2_ARG_CONV_EXCL='*'</code>, otherwise the shell turns <code>/loaded</code> into a file path.</li>

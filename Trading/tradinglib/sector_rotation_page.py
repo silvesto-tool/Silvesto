@@ -674,6 +674,11 @@ class SectorRotationPage:
 
         if df.empty:
             st.warning(_t('sr.stocks_no_data', sector=sector))
+            from tradinglib import data_ready
+            _gaps = data_ready.missing(('prices', 'info', 'sim'))
+            if _gaps:
+                # Fresh installation: nothing computed yet, offer the first run.
+                data_ready.offer_first_data(_gaps)
             with st.expander(_t('sr.stocks_diagnostic'), expanded=True):
                 st.markdown(debug_info)
             return

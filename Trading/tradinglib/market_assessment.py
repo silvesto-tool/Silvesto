@@ -582,19 +582,17 @@ def _preset_sector(universe: str | None) -> dict:
     return {"sr_universe": universe} if universe in UNIVERSES else {}
 
 
-# Index prices feed Fear & Greed and the rotation, currencies its euro conversion.
-_LOAD_COMMAND = "prices /group:INDEX,CURRENCIES 1d:max"
-
-
 def _render_gaps(region, gaps: list[str], index: str) -> None:
-    """Say which inputs of the verdict are missing and how to load them."""
-    from tradinglib import data_ready
+    """Say which inputs of the verdict are missing and offer to load them."""
+    from tradinglib import data_jobs, run_dialog
     names = {"fg": t("ma.fg_label", index=str(_fg_index_for(index)).lstrip("^")),
              "rot": t("ma.rotation_label", code=str(index).lstrip("^")),
              "sec": t("ma.sector_label")}
     region.info(t("ma.verdict_unknown_hint", missing=", ".join(names[g] for g in gaps)),
                 icon="ℹ️")
-    region.code(data_ready.command_line(_LOAD_COMMAND), language=None)
+    # Index prices feed Fear & Greed and the rotation, currencies the euro conversion.
+    run_dialog.offer(data_jobs.market_prices(), region=region,
+                     label=t("ma.load_prices"), note=t("run.note_history"), key="ma_prices")
     region.caption(t("ma.verdict_unknown_after"))
 
 
