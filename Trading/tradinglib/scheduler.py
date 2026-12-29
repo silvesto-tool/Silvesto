@@ -11,6 +11,7 @@ from threading import RLock, Event
 from tradinglib import tools as ts
 from tradinglib.tools import open_db
 from tradinglib.submenu import submenu_layout
+from tradinglib.i18n import t
 #from streamlit.runtime.scriptrunner import add_script_run_ctx
 import logging
 import os, sys
@@ -281,11 +282,14 @@ class Scheduler:
         The children matter: on Windows the venv's python.exe is a redirector that
         runs the real interpreter as a child process, so terminating only the
         parent would leave the actual job running and orphaned.
+
+        Returns True when no process of the tree is left, False otherwise
+        (also when the PID did not exist).
         """
         try:
-            parent = psutil.Process(pid)
-        except psutil.NoSuchProcess:
-            return
+            parent = psutil.Process(int(pid))
+        except (psutil.NoSuchProcess, TypeError, ValueError):
+            return False
 
         try:
             targets = parent.children(recursive=True)
@@ -304,6 +308,9 @@ class Scheduler:
                 proc.kill()
             except psutil.Error:
                 pass
+        if alive:
+            _, alive = psutil.wait_procs(alive, timeout=3)
+        return not alive
 
 
     def load_end_times(self, conn) -> dict:
@@ -557,18 +564,21 @@ class Scheduler:
         running_names = {row[3] for row in self.load_processes_from_db(conn)}
         df = self.load_schedule_from_db(conn)
         df_status = df[['job_name', 'enabled', 'time', 'frequency', 'last_run']].copy()
-        df_status.insert(0, 'Status', df_status['job_name'].map(
-            lambda n: '🟢 läuft' if n in running_names else '⚫'
+        running_label = t('sched.status_running')
+        col_status, col_active = t('sched.col_status'), t('sched.col_active')
+        df_status.insert(0, col_status, df_status['job_name'].map(
+            lambda n: running_label if n in running_names else '⚫'
         ))
         df_status = df_status.rename(columns={
-            'job_name': 'Job', 'enabled': 'Aktiv',
-            'time': 'Zeit', 'frequency': 'Frequenz', 'last_run': 'Zuletzt gelaufen',
+            'job_name': t('sched.col_job'), 'enabled': col_active,
+            'time': t('sched.col_time'), 'frequency': t('sched.col_frequency'),
+            'last_run': t('sched.col_last_run'),
         })
 
         def _row_color(row):
-            if row['Status'] == '🟢 läuft':
+            if row[col_status] == running_label:
                 return ['background-color:#1a3d28; color:#6ee89a'] * len(row)
-            if not row['Aktiv']:
+            if not row[col_active]:
                 return ['color:#666666'] * len(row)
             return [''] * len(row)
 
@@ -576,7 +586,7 @@ class Scheduler:
             df_status.style.apply(_row_color, axis=1),
             use_container_width=True,
             hide_index=True,
-            column_config={'Aktiv': st.column_config.CheckboxColumn(disabled=True)},
+            column_config={col_active: st.column_config.CheckboxColumn(disabled=True)},
         )
 
     @st.fragment  # no run_every — isolated from the 30s status auto-refresh
@@ -594,15 +604,18 @@ class Scheduler:
         col_sel, col_btn = st.columns([4, 1])
         with col_sel:
             job_names = df['job_name'].tolist()
+            # None = nothing chosen; the placeholder text comes from the locale.
             selected_job = st.selectbox(
-                "Job manuell starten:",
-                ["— auswählen —"] + job_names,
+                t('sched.manual_label'),
+                [None] + job_names,
+                format_func=lambda n: t('sched.choose') if n is None else n,
                 key="_manual_job_sel",
                 label_visibility="collapsed",
             )
         with col_btn:
-            if st.button("▶ Jetzt starten",
-                         disabled=(selected_job == "— auswählen —"),
+            if st.button(t('sched.run_now'),
+                         disabled=(selected_job is None),
+                         help=t('sched.run_now_help'),
                          use_container_width=True):
                 row = df[df['job_name'] == selected_job].iloc[0]
                 self.run_task(
@@ -615,35 +628,35 @@ class Scheduler:
                     allowed_days='',
                     force=True,
                 )
-                st.success(f"▶ **{selected_job}** gestartet.")
+                st.success(t('sched.started', job=selected_job))
 
         # ── Editierbare Tabelle ───────────────────────────────────────────────
-        st.caption("Änderungen unten vornehmen, dann **Save** klicken.")
+        st.caption(t('sched.edit_hint'))
         edited_df = st.data_editor(
             df,
             num_rows="dynamic",
             height=500,
             key="_jobs_editor_table",
             column_config={
-                "enabled":  st.column_config.CheckboxColumn("Aktiv", default=True, width="small"),
+                "enabled":  st.column_config.CheckboxColumn(t('sched.col_active'), default=True, width="small"),
                 "id":       st.column_config.NumberColumn("ID", disabled=True, width="small"),
-                "last_run": st.column_config.TextColumn("Zuletzt gelaufen", disabled=True),
-                "job_name":     st.column_config.TextColumn("Job Name"),
-                "time":         st.column_config.TextColumn("Zeit / Interval"),
-                "frequency":    st.column_config.TextColumn("Frequenz"),
-                "command":      st.column_config.TextColumn("Kommando"),
-                "end_time":     st.column_config.TextColumn("End-Zeit"),
-                "time_range":   st.column_config.TextColumn("Zeitfenster"),
-                "allowed_days": st.column_config.TextColumn("Erlaubte Tage"),
+                "last_run": st.column_config.TextColumn(t('sched.col_last_run'), disabled=True),
+                "job_name":     st.column_config.TextColumn(t('sched.col_job_name')),
+                "time":         st.column_config.TextColumn(t('sched.col_time_interval')),
+                "frequency":    st.column_config.TextColumn(t('sched.col_frequency')),
+                "command":      st.column_config.TextColumn(t('sched.col_command')),
+                "end_time":     st.column_config.TextColumn(t('sched.col_end_time')),
+                "time_range":   st.column_config.TextColumn(t('sched.col_time_range')),
+                "allowed_days": st.column_config.TextColumn(t('sched.col_allowed_days')),
             },
             column_order=["enabled", "id", "job_name", "time", "frequency",
                           "command", "end_time", "time_range", "allowed_days", "last_run"],
         )
-        if st.button("Save"):
+        if st.button(t('sched.save'), key="_jobs_editor_save"):
             self.save_schedule_to_db(conn, edited_df)
             self.schedule_tasks(edited_df, conn)
             del st.session_state["_jobs_editor_table"]
-            st.success("Jobs saved.")
+            st.success(t('sched.saved'))
             st.rerun()
 
     def _path_migration(self, conn):
@@ -654,7 +667,6 @@ class Scheduler:
         Windows); see tradinglib.scheduler_paths for the rewrite rules.
         """
         from tradinglib import scheduler_paths as sp
-        from tradinglib.i18n import t
         with self.lock:
             rows = conn.execute('SELECT id, job_name, command FROM jobs').fetchall()
         done = st.session_state.pop('_sched_paths_msg', None)
@@ -696,7 +708,7 @@ class Scheduler:
 
     def jobs(self, conn):
         """Render a coloured status overview (auto-refresh) and an editable jobs table."""
-        st.header("Current scheduled jobs")
+        st.header(t('sched.header_jobs'))
         self._path_migration(conn)
         self.jobs_status(conn)    # fragment – auto-refreshes every 30 s
         self._jobs_editor(conn)   # fragment – only reruns on user interaction
@@ -704,41 +716,41 @@ class Scheduler:
 
     def running_jobs(self, conn):
         """Render the running-jobs list, Terminate button, and stale-cleanup button."""
-        st.header("Running Jobs")
+        st.header(t('sched.header_running'))
         processes = self.load_processes_from_db(conn)
         if processes:
-            process_display = [f"Job: {job_name} (Task ID: {task_id}, PID: {pid})" for _, task_id, pid, job_name in processes]
-            task_to_terminate = st.selectbox("Choose a Job to terminate", process_display)
+            process_display = [t('sched.job_entry', job=job_name, task=task_id, pid=pid)
+                               for _, task_id, pid, job_name in processes]
+            task_to_terminate = st.selectbox(t('sched.choose_terminate'), process_display)
             if self.enable_logging and self.logger:
                 self.logger.info(process_display)
             col_term, col_clean = st.columns([2, 1])
             with col_term:
-                if st.button("Terminate job"):
+                if st.button(t('sched.terminate_job'), help=t('sched.terminate_job_help')):
                     selected_task = process_display.index(task_to_terminate)
                     _, task_id, pid, job_name = processes[selected_task]
                     self.terminate_process(pid)
                     self.delete_process_from_db(conn, task_id)
-                    msg = f"Process {task_to_terminate} terminated."
                     if self.enable_logging and self.logger:
-                        self.logger.info(msg)
-                    st.success(msg)
+                        self.logger.info(f"Process {task_to_terminate} terminated.")
+                    st.success(t('sched.terminated', job=task_to_terminate))
             with col_clean:
-                if st.button("🧹 Stale bereinigen", help="Entfernt Einträge deren PID nicht mehr existiert."):
+                if st.button(t('sched.stale_btn'), help=t('sched.stale_help')):
                     removed = self.cleanup_stale_processes(conn)
-                    st.success(f"{removed} stale Eintrag/Einträge entfernt." if removed else "Keine stale Einträge gefunden.")
+                    st.success(t('sched.stale_removed', n=removed) if removed else t('sched.stale_none'))
                     st.rerun()
         else:
-            st.write("No running jobs found.")
-            if st.button("🧹 Stale bereinigen", key="_clean_empty", help="Entfernt Einträge deren PID nicht mehr existiert."):
+            st.write(t('sched.no_running'))
+            if st.button(t('sched.stale_btn'), key="_clean_empty", help=t('sched.stale_help')):
                 removed = self.cleanup_stale_processes(conn)
-                st.success(f"{removed} stale Eintrag/Einträge entfernt." if removed else "Tabelle bereits leer.")
+                st.success(t('sched.stale_removed', n=removed) if removed else t('sched.stale_empty'))
             
 #        self.write("Pending job@ " + schedule.next_run().strftime("%d.%m.%Y %H:%M") )
 #        self.write("Idle until: " + schedule.next_run().strftime("%d.%m.%Y %H:%M") )
 
     def running_processes(self):
         """Render the full system process list with multi-select Terminate functionality."""
-        st.header("Running processes")
+        st.header(t('sched.header_processes'))
 
         processes = self.get_running_processes()
         df_processes = pd.DataFrame(processes)
@@ -756,12 +768,17 @@ class Scheduler:
                     selection_mode="multi-row",
                 )
         
-            if st.button("Terminate process"):
-                for selected in st.session_state.selected_processes.selection.rows:
-                    if self.terminate_process(df_processes.loc[selected,'PID']):
-                        self.write(f"Process terminated: {df_processes.loc[selected,'Name']}")
-                else:
-                    self.write("No running jobs found.")
+            if st.button(t('sched.terminate_process'), help=t('sched.terminate_process_help')):
+                rows = st.session_state.selected_processes.selection.rows
+                if not rows:
+                    st.warning(t('sched.no_selection'))
+                for selected in rows:
+                    name = df_processes.loc[selected, 'Name']
+                    if self.terminate_process(df_processes.loc[selected, 'PID']):
+                        self.write(f"Process terminated: {name}")
+                        st.success(t('sched.process_terminated', name=name))
+                    else:
+                        st.error(t('sched.process_not_terminated', name=name))
 
     @st.fragment(run_every='120s')
     def render(self):
@@ -777,35 +794,35 @@ class Scheduler:
         """Render the scheduler UI: enable/disable toggle + three tabs."""
         running = self.is_running()
         enabled = st.toggle(
-            "Web-Scheduler aktiv",
+            t('sched.toggle'),
             value=running,
-            help="Startet den Scheduler als Hintergrund-Thread im Streamlit-Server. Gilt für den ganzen Server, nicht nur dieses Fenster, und endet mit ihm. Nicht zusammen mit schedserver.py verwenden. Details in der Hilfe Administration → Scheduler.",
+            help=t('sched.toggle_help'),
         )
         if enabled and not running:
             self.start_background_thread()
-            st.success("Scheduler gestartet.")
+            st.success(t('sched.bg_started'))
         elif not enabled and running:
             self.stop_background_thread()
-            st.info("Scheduler wird gestoppt…")
+            st.info(t('sched.bg_stopping'))
 
         if self.is_running():
-            st.caption("🟢 Web-Scheduler läuft")
+            st.caption(t('sched.web_running'))
         else:
-            st.caption("⚫ Web-Scheduler inaktiv")
+            st.caption(t('sched.web_off'))
 
-        tabs = st.tabs(["Schedules", "Running Jobs", "Running Processes"])
+        tabs = st.tabs([t('sched.tab_schedules'), t('sched.tab_running'), t('sched.tab_processes')])
         with tabs[0]:
             self.jobs(self.conn)
         with tabs[1]:
             self.running_jobs(self.conn)
         with tabs[2]:
-            with st.expander("Systemprozesse anzeigen", expanded=False):
-                if st.button("🔄 Prozesse laden", key="_sched_load_procs"):
+            with st.expander(t('sched.show_processes'), expanded=False):
+                if st.button(t('sched.load_processes'), key="_sched_load_procs"):
                     st.session_state['_sched_procs_loaded'] = True
                 if st.session_state.get('_sched_procs_loaded', False):
                     self.running_processes()
                 else:
-                    st.caption("Klick auf 'Prozesse laden' um alle laufenden Systemprozesse abzurufen.")
+                    st.caption(t('sched.load_hint'))
 
 
 if __name__ == "__main__":

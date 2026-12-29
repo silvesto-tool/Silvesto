@@ -38,7 +38,7 @@ ganzen Server, nicht nur für dieses Browserfenster, und endet beim Ausschalten 
 <div class="warn"><b>Nur einen Weg benutzen.</b> Beide lesen dieselbe <code>scheduler.db</code>. Ein Job, der schon läuft, wird zwar
 nicht ein zweites Mal gestartet. Werden aber beide im selben Moment fällig, kann derselbe Job doppelt laufen. Dasselbe gilt, wenn
 dieselben Befehle zusätzlich in der Windows-Aufgabenplanung oder in cron stehen. Der Schalter zeigt nur den Web-Scheduler an. Ob
-<code>schedserver.py</code> läuft, zeigt der Reiter „Running Processes“.</div>
+<code>schedserver.py</code> läuft, zeigt der Reiter „Prozesse“.</div>
 
 <h2>Wie der Scheduler arbeitet</h2>
 <ul>
@@ -54,14 +54,14 @@ Knopf auf einer Seite läuft (siehe „Jobs von einer Seite aus“).</li>
 läuft bis dahin weiter. Eine geänderte Zeit kommt zusätzlich dazu. Nach dem Ausschalten oder Ändern eines Jobs deshalb den Scheduler
 neu starten: <code>schedserver.py</code> beenden und wieder starten oder den Web-Scheduler aus- und wieder einschalten.</div>
 
-<h2>Reiter „Schedules“</h2>
+<h2>Reiter „Zeitpläne“</h2>
 <p>Oben steht die Übersicht aller Jobs: <b>🟢 läuft</b> oder ⚫, ob der Job aktiv ist, Zeit, Frequenz und wann er zuletzt gestartet wurde.
 Ausgeschaltete Jobs sind grau.</p>
 <ul>
 <li><b>▶ Jetzt starten</b> startet den gewählten Job sofort, auch außerhalb seines Zeitfensters und seiner Tage. Läuft er schon, passiert nichts.
 Ein Scheduler muss dafür nicht laufen.</li>
-<li>In der Tabelle darunter werden Jobs geändert, mit der Zeile unten hinzugefügt oder markiert und gelöscht. Erst <b>Save</b> speichert.
-Save schreibt die ganze Liste neu, die IDs werden dabei neu vergeben.</li>
+<li>In der Tabelle darunter werden Jobs geändert, mit der Zeile unten hinzugefügt oder markiert und gelöscht. Erst <b>Speichern</b> speichert.
+Speichern schreibt die ganze Liste neu, die IDs werden dabei neu vergeben.</li>
 </ul>
 
 <table>
@@ -95,15 +95,15 @@ nur während der Handelszeit. Leer = jederzeit.</td></tr>
 Die erlaubten Tage beziehen sich auf den Tag, an dem gestartet wird: Mit Montag bis Freitag läuft der Job also in der Nacht von Montag auf
 Dienstag nach Mitternacht schon als Dienstag, die Nacht von Sonntag auf Montag beginnt erst um 0:00 Uhr.</div>
 
-<h2>Reiter „Running Jobs“</h2>
+<h2>Reiter „Laufende Jobs“</h2>
 <p>Die Jobs, die ein Scheduler gestartet hat und die noch laufen, mit ihrer Prozessnummer (PID).</p>
 <ul>
-<li><b>Terminate job</b> beendet den gewählten Job mit allen Kindprozessen.</li>
-<li><b>🧹 Stale bereinigen</b> entfernt Einträge, deren Prozess nicht mehr existiert, etwa nach einem Absturz oder Neustart des Rechners.</li>
+<li><b>Job beenden</b> beendet den gewählten Job mit allen Kindprozessen.</li>
+<li><b>🧹 Verwaiste Einträge entfernen</b> entfernt Einträge, deren Prozess nicht mehr existiert, etwa nach einem Absturz oder Neustart des Rechners.</li>
 </ul>
 
-<h2>Reiter „Running Processes“</h2>
-<p>Im Aufklapper „Systemprozesse anzeigen“ erscheinen nach Klick auf „🔄 Prozesse laden“ alle Prozesse des Rechners. Ausgewählte Zeilen beendet <b>Terminate process</b> mitsamt
+<h2>Reiter „Prozesse“</h2>
+<p>Im Aufklapper „Systemprozesse anzeigen“ erscheinen nach Klick auf „🔄 Prozesse laden“ alle Prozesse des Rechners. Markierte Zeilen beendet <b>Prozess beenden</b> mitsamt
 Kindprozessen.</p>
 <div class="warn">Die Liste enthält auch fremde Programme. Nur beenden, was man sicher zuordnen kann. Unter Windows startet der
 <code>python.exe</code> der <code>.venv</code> den eigentlichen Interpreter als Kindprozess. Der Knopf beendet deshalb immer den ganzen Baum.</div>
@@ -184,7 +184,7 @@ WantedBy=default.target</pre>
 <code>schedserver.py /logging</code> protokolliert jeden Start und jeden übersprungenen Job in <code>schedserver.log</code> im App-Ordner.</td></tr>
 <tr><td>Job läuft doppelt</td><td>Laufen <code>schedserver.py</code> und der Web-Scheduler gleichzeitig, oder steht derselbe Befehl zusätzlich in Aufgabenplanung/cron?
 Wurde eine Zeit geändert, ohne den Scheduler neu zu starten?</td></tr>
-<tr><td>Job steht dauerhaft auf 🟢</td><td>Unter „Running Jobs“ beenden und eine End-Zeit eintragen.</td></tr>
+<tr><td>Job steht dauerhaft auf 🟢</td><td>Unter „Laufende Jobs“ beenden und eine End-Zeit eintragen.</td></tr>
 </table>
 </body>
 </html>
