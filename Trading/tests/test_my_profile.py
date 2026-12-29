@@ -165,3 +165,27 @@ def test_nav_items_follow_the_menu_level():
     mf.save_menu_mode('root', mf.SIMPLE)
     vis, _, admin_pages = keys('root', True)                       # ... and the admin pages in simple mode
     assert 'four_ps' not in vis and admin_pages
+
+
+_TOOLBAR_APP = '''
+import asset_analyzer as aa
+from tradinglib.system_config import SystemConfig
+app = aa.TradingApp.__new__(aa.TradingApp)
+app.username, app.is_admin = {user!r}, False
+app.sys_config = SystemConfig(username={user!r})
+app._render_toolbar({{'my_plan': 'true'}})
+'''
+
+
+def test_simple_menu_offers_all_pages_in_the_toolbar(tmp_path):
+    from streamlit.testing.v1 import AppTest
+    script = tmp_path / 'toolbar.py'
+    script.write_text(_TOOLBAR_APP.format(user='alex'), encoding='utf-8')
+    at = AppTest.from_file(str(script), default_timeout=60)
+    at.run()
+    assert not at.exception
+    btn = [b for b in at.button if b.key == '_nav_all_pages']
+    assert btn                                                     # new user: simple menu
+    btn[0].click().run()
+    assert mf.menu_mode('alex') == mf.WORKSHOP
+    assert not [b for b in at.button if b.key == '_nav_all_pages']

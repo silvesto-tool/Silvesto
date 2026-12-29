@@ -127,6 +127,7 @@ def render(username: str = '', db_path: str = 'database', currency: str = 'EUR',
            is_admin: bool = False) -> None:
     st.title(t('plan.title'))
     st.caption(t('plan.subtitle'))
+    st.caption(t('plan.help_hint'))
     from tradinglib.my_profile_page import render_basis
     render_basis(username, ('profile', 'split', 'tax', 'cash'), currency, key='plan')
 

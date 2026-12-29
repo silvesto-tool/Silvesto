@@ -929,6 +929,13 @@ class TradingApp:
         # Icons: CSS (markdown_main) pins this container into the header.
         with st.container(key='app_toolbar', horizontal=True, horizontal_alignment='right',
                           vertical_alignment='center', gap='small'):
+            if not appedition.IS_SCALABLE:
+                # Simple menu: say that pages are hidden and offer all of them in one click.
+                from tradinglib import my_profile as _mf
+                if _mf.menu_mode(self.username, self.is_admin) == _mf.SIMPLE:
+                    st.button(t('nav.all_pages'), icon=':material/menu_open:', key='_nav_all_pages',
+                              type='tertiary', help=t('nav.all_pages_help'),
+                              on_click=_mf.save_menu_mode, args=(self.username, _mf.WORKSHOP))
             if st.button(":material/help:", key='_nav_help', help=t('nav.help'), type='tertiary'):
                 # Opens on the help of the page on screen. *parms* is the resolved
                 # route: the URL holds it in the path, its ?… only the extras.
@@ -1184,6 +1191,7 @@ class TradingApp:
                             )
                             system_currency = self.sys_config.get_value('system_currency', 'EUR')
                             self._render_sample_depot_bar()
+                            st.caption(t('own_trades.scalable_note'))
                             with st.spinner(t('page.own_transactions') + " …"):
                                 # on_change='rerun' makes the tabs lazy: only the
                                 # review and what-if tabs check `.open` -- they load prices and

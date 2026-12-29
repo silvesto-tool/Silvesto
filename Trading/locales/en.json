@@ -12,7 +12,7 @@
   "nav.performance": "Performance data",
   "nav.multi_strategies": "Multi strategies",
   "nav.trading": "Paper / Live Trading",
-  "nav.own_transactions": "Scalable transactions",
+  "nav.own_transactions": "Own transactions",
   "nav.market_map": "Market map",
   "nav.sector_rotation": "Sector Rotation",
   "nav.rotation_hub": "Rotation / Correlation",
@@ -368,7 +368,7 @@
   "banner.heatmap_title": "Monthly Performance Heatmap",
   "banner.heatmap_gain_label": "Gain",
   "banner.scalable_no_data_title": "No transaction data available.",
-  "banner.scalable_no_data_body": "To use the Scalable Transactions dashboard, please upload a portfolio export:\n\n1. Open the **Scalable Transactions** page in the **Portfolio** menu.\n2. Upload your CSV export from the Scalable Capital customer portal.\n3. The dashboard will be populated automatically.",
+  "banner.scalable_no_data_body": "To use the Scalable Transactions dashboard, please upload a portfolio export:\n\n1. Open the **Own transactions** page in the **Portfolio** menu.\n2. Upload your CSV export from the Scalable Capital customer portal.\n3. The dashboard will be populated automatically.",
   "banner.multi_no_strategy_title": "No strategy configured.",
   "banner.multi_no_strategy_body": "To use the Multi Strategies dashboard:\n\n1. Open **Admin → Settings**.\n2. Add at least one strategy with an index and an investment amount.\n3. Run a simulation via **Asset Performance**.",
   "banner.disclaimer_header": "⚖️ Legal Disclaimer",
@@ -5520,5 +5520,9 @@
   "run.note_history": "Loads the full price history. This takes a few minutes.",
   "ma.load_prices": "Load index and currency prices now",
   "data.load_index": "Load data for {index} now ({n} assets)",
-  "data.load_index_note": "Loads what is missing for the members of this index: prices, master data and figures. This takes a few minutes. For other assets use the commands below with your own tickers."
+  "data.load_index_note": "Loads what is missing for the members of this index: prices, master data and figures. This takes a few minutes. For other assets use the commands below with your own tickers.",
+  "nav.all_pages": "All pages",
+  "nav.all_pages_help": "The simple menu lists only the pages of the guided path. One click shows every page. To go back, use the account menu or “My profile”.",
+  "plan.help_hint": "Every page has help: the ❓ at the top right opens it right at the page on screen. The glossary in the same window explains the terms.",
+  "own_trades.scalable_note": "Tuned for a depot at Scalable Capital: trades come in from the CSV export or the interface in the tab “Scalable Capital”. Other banks: enter trades in “Add Trade” or read them in under “Trade Import/Export”."
 }

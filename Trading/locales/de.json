@@ -12,7 +12,7 @@
   "nav.performance": "Performance-Daten",
   "nav.multi_strategies": "Multi-Strategien",
   "nav.trading": "Paper / Live Trading",
-  "nav.own_transactions": "Scalable Transaktionen",
+  "nav.own_transactions": "Eigene Transaktionen",
   "nav.market_map": "Marktkarte",
   "nav.sector_rotation": "Sektor-Rotation",
   "nav.rotation_hub": "Rotation / Korrelation",
@@ -368,7 +368,7 @@
   "banner.heatmap_title": "Monatliche Performance-Heatmap",
   "banner.heatmap_gain_label": "Gewinn",
   "banner.scalable_no_data_title": "Keine Transaktionsdaten vorhanden.",
-  "banner.scalable_no_data_body": "Um das Scalable-Transactions-Dashboard zu nutzen, lade bitte einen Portfolio-Auszug hoch:\n\n1. Öffne die Seite **Scalable Transaktionen** im Menü **Portfolio**.\n2. Lade dort deinen CSV-Auszug aus dem Scalable Capital Kundenkonto hoch.\n3. Das Dashboard wird anschließend automatisch befüllt.",
+  "banner.scalable_no_data_body": "Um das Scalable-Transactions-Dashboard zu nutzen, lade bitte einen Portfolio-Auszug hoch:\n\n1. Öffne die Seite **Eigene Transaktionen** im Menü **Portfolio**.\n2. Lade dort deinen CSV-Auszug aus dem Scalable Capital Kundenkonto hoch.\n3. Das Dashboard wird anschließend automatisch befüllt.",
   "banner.multi_no_strategy_title": "Keine Strategie konfiguriert.",
   "banner.multi_no_strategy_body": "Um das Multi-Strategies-Dashboard zu nutzen:\n\n1. Öffne **Admin → Einstellungen**.\n2. Hinterlege dort mindestens eine Strategie mit Index und Invest-Betrag.\n3. Starte anschließend eine Simulation über **Asset Performance**.",
   "banner.disclaimer_header": "⚖️ Rechtlicher Disclaimer",
@@ -5520,5 +5520,9 @@
   "run.note_history": "Lädt die ganze Kurshistorie. Das dauert einige Minuten.",
   "ma.load_prices": "Index- und Währungskurse jetzt laden",
   "data.load_index": "Daten für {index} jetzt laden ({n} Titel)",
-  "data.load_index_note": "Lädt für die Mitglieder dieses Index, was fehlt: Kurse, Stammdaten und Kennzahlen. Das dauert einige Minuten. Für andere Titel die Befehle unten mit eigenen Tickern verwenden."
+  "data.load_index_note": "Lädt für die Mitglieder dieses Index, was fehlt: Kurse, Stammdaten und Kennzahlen. Das dauert einige Minuten. Für andere Titel die Befehle unten mit eigenen Tickern verwenden.",
+  "nav.all_pages": "Alle Seiten",
+  "nav.all_pages_help": "Das einfache Menü zeigt nur die Seiten des geführten Wegs. Ein Klick zeigt alle Seiten. Zurück geht es im Kontomenü oder auf „Mein Profil“.",
+  "plan.help_hint": "Zu jeder Seite gibt es Hilfe: Das ❓ oben rechts öffnet sie direkt bei der Seite, die du gerade siehst. Fachbegriffe erklärt das Börsenlexikon im selben Fenster.",
+  "own_trades.scalable_note": "Optimiert für ein Depot bei Scalable Capital: Trades kommen per CSV-Auszug oder Schnittstelle im Reiter „Scalable Capital“. Andere Banken: Trades im Reiter „Trade eingeben“ erfassen oder unter „Trade Import/Export“ einlesen."
 }
