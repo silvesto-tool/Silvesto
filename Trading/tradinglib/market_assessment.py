@@ -451,6 +451,28 @@ def assess(ticker: str, day: str, db_path: str = "database",
     return data
 
 
+def cached_verdict(username: str = "admin", max_age_days: int = 3) -> str | None:
+    """Verdict ('risk_on' / 'neutral' / 'risk_off') from the stored assessment.
+
+    Reads only the persistent cache the dashboard and ``warm_rotation.py`` fill,
+    never computes (that takes ~20 s); ``None`` when nothing recent is stored.
+    """
+    try:
+        from tradinglib import rotation_cache
+        from tradinglib import system_config as sysconf
+        from tradinglib.portfolio_analysis import signal_timeframe
+        ticker = (sysconf.SystemConfig(username=username)
+                  .get_value("default_ticker", "^GDAXI")) or "^GDAXI"
+        key = rotation_cache.assessment_key(ticker, username, signal_timeframe(username))
+        hit = rotation_cache.get_recent(key, max_age_days)
+        if not hit:
+            return None
+        return _verdict(hit.get("fg"), hit.get("rotation"), hit.get("sector"))[0]
+    except Exception:
+        logger.debug("cached_verdict failed", exc_info=True)
+        return None
+
+
 # ── Rendering ─────────────────────────────────────────────────────────────────
 
 _VERDICT_COLOR = {"risk_on": "#2E7D32", "neutral": "#9E9E9E", "risk_off": "#C62828"}

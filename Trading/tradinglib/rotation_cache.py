@@ -179,6 +179,24 @@ def get(key: str):
         return None
 
 
+def get_recent(key: str, max_age_days: int = 3):
+    """Newest cached payload for *key* at most *max_age_days* old, or ``None``.
+
+    For readers that only need a recent value (e.g. a hint on another page) and
+    must not trigger the expensive computation when today has no entry yet.
+    """
+    try:
+        oldest = (dt.date.today() - dt.timedelta(days=max_age_days)).isoformat()
+        with ts.open_db(_db_path(), readonly=True) as conn:
+            row = conn.execute(
+                "SELECT payload FROM rotation_cache WHERE cache_key=? AND day>=? "
+                "ORDER BY day DESC LIMIT 1", (key, oldest),
+            ).fetchone()
+        return _dec(json.loads(row[0])) if row and row[0] else None
+    except Exception:
+        return None
+
+
 def put(key: str, value) -> None:
     """Persist *value* for *key* + today (best effort — never raises)."""
     try:

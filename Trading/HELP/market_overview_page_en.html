@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Market Overview – Help</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;line-height:1.55;margin:0;padding:8px 12px}
+h1{color:#1f78d1;font-size:1.3em;border-bottom:2px solid #1f78d1;padding-bottom:5px;margin:0 0 12px}
+h2{color:#1f78d1;font-size:1.05em;margin:14px 0 5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9em}
+th{background:#e8f0fe;color:#174ea6}th,td{border:1px solid #dee2e6;padding:6px 9px;text-align:left;vertical-align:top}
+.info{background:#e8f5e9;border-left:4px solid #34a853;padding:7px 11px;margin:8px 0;font-size:.9em}
+.warn{background:#fef7e0;border-left:4px solid #f9ab00;padding:7px 11px;margin:8px 0;font-size:.9em}
+h3{color:#174ea6;font-size:.97em;margin:11px 0 3px}
+ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
+code{background:#f1f3f4;padding:1px 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<h1>Global Market Overview <small style="font-size:.6em;color:#888">market_overview_page.py</small></h1>
+
+<p>The Market Overview computes the same indicators as the chart for the selected indices, rates,
+commodities, currencies and crypto assets, builds a prompt from them and has the AI assess it.
+Under <b>Data selection for the AI prompt</b> you choose the instruments, sections and the AI
+order; below it is your <b>additional question</b>. Everything is saved.</p>
+
+<h2>Running it by hand</h2>
+<ol>
+<li><b>Load data</b> fetches prices and headlines and builds the prompt. The indicator table and
+the finished prompt appear on the right.</li>
+<li><b>Send to AI</b> sends it. The answer is stored in the archive and selected in the calendar.</li>
+</ol>
+<p>A run by hand takes interval and period from your chart settings (the line below the title).</p>
+
+<h2>Archive and calendar</h2>
+<p>Every analysis is stored in <code>market_overview.db</code> in the data folder, per user. Days
+with an analysis can be clicked in the calendar; <b>ᵐ</b> means there are only runs by hand on that
+day. With several runs on one day the latest is shown. For each stored analysis you see the
+indicators, the headlines, the additional question and the prompt as they were at the time, so you
+can later compare what the AI said with what happened afterwards.</p>
+
+<h2>Weekly run (Saturday)</h2>
+<p>The scheduler job <code>MARKET_OVERVIEW_WEEKLY</code> runs on Saturdays at 11:00
+(<code>silvesto.py market-overview /user:&lt;name&gt;</code>). It takes your saved instruments,
+sections and additional question but works on <b>weekly bars over two years</b>
+(<code>1wk</code> / <code>2y</code>). There is one run per week; a second call in the same week is
+skipped (<code>/force</code> runs it anyway).</p>
+<div class="info">Why not daily? On daily bars only the last, still open bar changes during the
+day. The AI words the same data a little differently each time, so several runs a day would look
+like a changed situation that is not there. The daily market picture comes with the portfolio
+briefing.</div>
+<p>More options: <code>/dry</code> only builds the prompt and sends nothing,
+<code>/interval:1d /period:6mo</code> changes the bars.</p>
+
+<h2>Hint on risk-off</h2>
+<p>When the market situation on the dashboard is <b>risk-off</b> and was not at the last stored
+analysis, the page suggests that a new overview may be worthwhile. It only reads the stored market
+situation of the last three days and does not compute it itself.</p>
+<div class="warn">The analysis is an assessment by the AI, not investment advice.</div>
+</body>
+</html>

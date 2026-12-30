@@ -60,6 +60,7 @@ COMMANDS = {
     'risk-barometer': ('analysis', 'log_risk_barometer.py'),
     'warm-rotation':  ('analysis', 'warm_rotation.py'),
     'warm-stress':    ('analysis', 'warm_market_stress.py'),
+    'market-overview': ('analysis', 'tradinglib.market_overview_archive'),
     'pine-export':    ('analysis', 'tradinglib.pine_strategy_export'),
 
     'briefing':       ('depot', 'morning_briefing.py'),

@@ -2004,13 +2004,119 @@ def render_single_asset_ai(
         _exp.code(_p, language='text')
 
 
+# ── Datenauswahl und Prompt (Seite und Wochenlauf) ────────────────────────────
+
+_CAT_ORDER = ['Angstbarometer', 'Zins USA', 'USA', 'Europa', 'Japan',
+              'Asien', 'Australien', 'Metalle', 'Energie', 'Agrar',
+              'Währung', 'Krypto', 'Sonstiges', 'Index']
+
+
+def _ordered_symbols(all_symbols: list) -> list:
+    """Instrument pool in display order: by category, then pool order."""
+    by_cat: dict[str, list] = {}
+    for sym in all_symbols:
+        by_cat.setdefault(sym[3], []).append(sym)
+    cats = sorted(by_cat, key=lambda c: _CAT_ORDER.index(c) if c in _CAT_ORDER else 99)
+    return [sym for cat in cats for sym in by_cat[cat]]
+
+
+def _saved_ids(sys_conf, symbol_pool: dict) -> list[str]:
+    saved = sys_conf.get_value(_CFG_INSTRUMENTS_KEY, None)
+    if isinstance(saved, list) and saved:
+        return [sid for sid in saved if sid in symbol_pool]
+    return [sid for sid in _DEFAULT_INSTRUMENTS if sid in symbol_pool]
+
+
+def saved_selection(sys_conf) -> tuple[dict, list, str]:
+    """Sections, instruments and additional question as saved on the page.
+
+    Same result as the page's selector without touching it: unsaved sections take
+    their default, the Correlation Index instruments are always included, and the
+    instruments come in the page's display order (it is the prompt order).
+    """
+    saved_sec = sys_conf.get_value(_CFG_SECTIONS_KEY, {})
+    if not isinstance(saved_sec, dict):
+        saved_sec = {}
+    sections = {k: saved_sec.get(k, default) for k, (_l, default) in _SECTION_DEFAULTS.items()}
+    all_symbols = _load_index_symbols() or list(_SYMBOLS)
+    pool = {s[0]: s for s in all_symbols}
+    selected = set(_saved_ids(sys_conf, pool))
+    symbols = [s for s in _ordered_symbols(all_symbols)
+               if s[0] in selected or s[0] in _CORR_LOCKED_IDS]
+    freetext = sys_conf.get_value(_CFG_FREETEXT_KEY, '') or ''
+    return sections, symbols, freetext if isinstance(freetext, str) else ''
+
+
+def fetch_all(sys_conf, interval: str, period: str, indicators: list,
+              symbols: list | None = None, progress=None) -> list[dict]:
+    """Indicator snapshot per instrument; ``progress(i, n, display_id, name)`` optional."""
+    active = symbols if symbols else list(_SYMBOLS)
+    results = []
+    for i, (display_id, yf_ticker, name, cat) in enumerate(active):
+        if progress:
+            progress(i + 1, len(active), display_id, name)
+        r = _compute_for_symbol(display_id, yf_ticker, interval, period, indicators, sys_conf)
+        r['name'] = name
+        r['category'] = cat
+        results.append(r)
+    return results
+
+
+def build_prep(sys_conf, interval: str, period: str, indicators: list,
+               sections: dict | None = None, symbols: list | None = None,
+               freetext: str | None = None, progress=None, spinner=None) -> dict:
+    """Load data, headlines and Edge context and build the prompt (no AI call).
+
+    ``spinner(text)`` is an optional context manager factory for the page.
+    """
+    from contextlib import nullcontext
+    spin = spinner or (lambda _text: nullcontext())
+    active_symbols = symbols if symbols else list(_SYMBOLS)
+    results = fetch_all(sys_conf, interval, period, indicators, active_symbols, progress)
+
+    with spin(t('mv.spinner_sentiment')):
+        headlines = _fetch_sentiment_headlines()
+
+    sec = sections or {}
+    macro_txt = cot_txt = ''
+    if sec.get('macro') or sec.get('cot'):
+        with spin(t('mv.spinner_edge')):
+            macro_txt, cot_txt = load_edge_context(bool(sec.get('macro')), bool(sec.get('cot')))
+
+    prompt = _build_market_prompt(
+        results, active_symbols, interval, period, indicators,
+        headlines, sections, freetext,
+        macro=macro_txt, cot=cot_txt,
+    )
+    return {
+        'results':    results,
+        'headlines':  headlines,
+        'prompt':     prompt,
+        'interval':   interval,
+        'period':     period,
+        'indicators': indicators,
+        'freetext':   freetext or '',
+    }
+
+
+def _fmt_ts(created: str) -> str:
+    try:
+        return datetime.strptime(created[:16], '%Y-%m-%d %H:%M').strftime('%d.%m.%Y %H:%M')
+    except (TypeError, ValueError):
+        return created or '?'
+
+
 # ── Streamlit-Seite ────────────────────────────────────────────────────────────
 
+_DAY_KEY = '_mo_day'   # selected calendar day (ISO date)
+
+
 class MarketOverviewPage:
-    """3-Zustands-Seite:
-    State 0 — leer:          Symbolliste + "Daten laden"-Button
-    State 1 — _PREP_KEY:     Tabelle + Headlines + Debug-Expander + "An KI senden"-Button
-    State 2 — _SESSION_KEY:  Tabelle + Headlines + Provider-Log + Analyse
+    """Market Overview with an archive.
+
+    Left a calendar of stored analyses (weekly runs and manual ones), right the
+    selected one. "Load data" starts a manual run: data + prompt (_PREP_KEY), then
+    "Send to AI"; the answer is stored in the archive and selected.
     """
 
     def __init__(self, username: str = 'admin'):
@@ -2020,17 +2126,24 @@ class MarketOverviewPage:
     # ── Haupt-Render ──────────────────────────────────────────────────────────
 
     def render(self):
+        from tradinglib import market_overview_archive as moa
+        from tradinglib import calendar_grid
+
         interval, period, indicators = _get_active_indicators(self.sys_conf)
 
         st.title(t('mv.title'))
         st.caption(t('mv.caption', interval=interval, period=period,
                      indicators=', '.join(indicators) if indicators else '—'))
 
+        arch = moa.archive(self.username)
+        last = moa.latest(self.username) if not arch.empty else None
+        self._render_risk_hint(last)
+
         # Datenauswahl (immer sichtbar, vor dem Laden ausgewertet)
         sections, symbols, freetext = self._render_section_selector()
 
         prep   = st.session_state.get(_PREP_KEY)
-        result = st.session_state.get(_SESSION_KEY)
+        result = st.session_state.get(_SESSION_KEY)   # only when saving failed
 
         # Status-Info + Haupt-Button
         col_btn, col_status = st.columns([2, 4])
@@ -2040,10 +2153,10 @@ class MarketOverviewPage:
                 help=t('mv.load_data_help'),
             )
         with col_status:
-            if result:
-                st.info(t('mv.status_last_analysis', ts=result.get('ts', '?')))
-            elif prep:
+            if prep:
                 st.success(t('mv.status_prompt_ready'))
+            elif last:
+                st.info(t('mv.status_last_analysis', ts=_fmt_ts(last.get('created', ''))))
             else:
                 st.info(t('mv.status_idle'))
 
@@ -2056,22 +2169,74 @@ class MarketOverviewPage:
 
         st.markdown("---")
 
-        if result:
-            self._render_indicator_table(result['indicators_data'])
-            self._render_headlines(result.get('headlines', {}))
-            self._render_analysis(
-                result['analysis'], result['model'], result['ts'],
-                result.get('provider_log', []),
-            )
-        elif prep:
-            self._render_indicator_table(prep['results'])
-            self._render_headlines(prep.get('headlines', {}))
-            self._render_debug(prep)
-            st.markdown("")
-            if st.button(t('mv.send_to_ai'), type="primary"):
-                self._run_ai_call(prep)
+        day = st.session_state.get(_DAY_KEY)
+        if (not day or day not in set(arch['date'])) and not arch.empty:
+            day = str(arch.iloc[0]['date'])
+
+        left, right = st.columns([1, 3])
+        with left:
+            picked = calendar_grid.month_grid(moa.calendar_marks(arch), day, 'mo')
+            st.caption(t('mv.archive_hint'))
+            if picked:
+                st.session_state[_DAY_KEY] = picked
+                st.session_state.pop(_PREP_KEY, None)
+                st.session_state.pop(_SESSION_KEY, None)
+                st.rerun()
+            n_day = int((arch['date'] == day).sum()) if day and not arch.empty else 0
+            if n_day > 1:
+                st.caption(t('mv.archive_more', n=n_day))
+        with right:
+            if prep:
+                self._render_indicator_table(prep['results'])
+                self._render_headlines(prep.get('headlines', {}))
+                self._render_debug(prep)
+                st.markdown("")
+                if st.button(t('mv.send_to_ai'), type="primary"):
+                    self._run_ai_call(prep)
+            elif result:
+                st.warning(t('mv.save_failed',
+                             error=st.session_state.get('_mo_save_error', '?')))
+                self._render_indicator_table(result['indicators_data'])
+                self._render_headlines(result.get('headlines', {}))
+                self._render_analysis(result['analysis'], result.get('model'),
+                                      result['ts'], result.get('provider_log', []))
+            elif day and not arch.empty:
+                rec = moa.latest(self.username, day=day)
+                if rec:
+                    self._render_entry(rec)
+            else:
+                st.info(t('mv.archive_none'))
+                self._render_symbol_list(indicators, symbols)
+
+    def _render_risk_hint(self, last: dict | None):
+        """Hint when the dashboard verdict turned risk-off after the newest analysis."""
+        from tradinglib import market_assessment
+        from tradinglib import market_overview_archive as moa
+        if not moa.needs_refresh_hint(market_assessment.cached_verdict(self.username), last):
+            return
+        if last:
+            st.warning(t('mv.hint_risk_off', date=_fmt_ts(last.get('created', ''))[:10]))
         else:
-            self._render_symbol_list(indicators, symbols)
+            st.warning(t('mv.hint_risk_off_first'))
+
+    def _render_entry(self, rec: dict):
+        """One stored analysis: what ran, the data table, headlines and the answer."""
+        st.markdown(f"#### {t('mv.entry_head', date=_fmt_ts(rec.get('created', ''))[:10])}")
+        st.caption(t('mv.entry_meta', kind=t(f"mv.kind_{rec.get('kind', 'manual')}"),
+                     interval=rec.get('interval') or '?', period=rec.get('period') or '?',
+                     model=rec.get('model') or '?'))
+        self._render_indicator_table(rec.get('indicators_data') or [])
+        self._render_headlines(rec.get('headlines') or {})
+        self._render_analysis(rec.get('analysis', ''), rec.get('model'),
+                              _fmt_ts(rec.get('created', '')), rec.get('provider_log') or [])
+        if rec.get('freetext'):
+            with st.expander(t('mv.entry_question'), expanded=False):
+                st.markdown(rec['freetext'])
+        if rec.get('prompt'):
+            with st.expander(t('mv.entry_prompt'), expanded=False):
+                p = rec['prompt']
+                st.caption(t('mv.prompt_length', chars=f"{len(p):,}", tokens=f"{len(p)//4:,}"))
+                st.code(p, language='text')
 
     # ── Workflow Step 1: Daten + Prompt ───────────────────────────────────────
 
@@ -2080,86 +2245,60 @@ class MarketOverviewPage:
                              symbols: list | None = None,
                              freetext: str | None = None):
         """Lädt Daten, berechnet Indikatoren, holt Headlines, baut Prompt → _PREP_KEY."""
-        active_symbols = symbols if symbols else list(_SYMBOLS)
-        results = self._fetch_all(interval, period, indicators, active_symbols)
+        prog = st.progress(0, text=t('mv.progress_loading'))
 
-        with st.spinner(t('mv.spinner_sentiment')):
-            headlines = _fetch_sentiment_headlines()
+        def _progress(i, n, display_id, name):
+            prog.progress(i / n, text=t('mv.progress_load_one', id=display_id, name=name))
 
-        sec = sections or {}
-        macro_txt = cot_txt = ''
-        if sec.get('macro') or sec.get('cot'):
-            with st.spinner(t('mv.spinner_edge')):
-                macro_txt, cot_txt = load_edge_context(bool(sec.get('macro')), bool(sec.get('cot')))
-
-        prompt    = _build_market_prompt(
-            results, active_symbols, interval, period, indicators,
-            headlines, sections, freetext,
-            macro=macro_txt, cot=cot_txt,
-        )
-        client    = AiClient(username=self.username)   # nur für Provider-Liste
-
-        st.session_state[_PREP_KEY] = {
-            'results':    results,
-            'headlines':  headlines,
-            'prompt':     prompt,
-            'providers':  [p.name for p in client._providers],
-            'interval':   interval,
-            'period':     period,
-            'indicators': indicators,
-        }
+        prep = build_prep(self.sys_conf, interval, period, indicators, sections, symbols,
+                          freetext, progress=_progress, spinner=st.spinner)
+        prog.empty()
+        client = AiClient(username=self.username)   # nur für Provider-Liste
+        prep['providers'] = [p.name for p in client._providers]
+        st.session_state[_PREP_KEY] = prep
         st.rerun()
 
     # ── Workflow Step 2: KI-Call ──────────────────────────────────────────────
 
     def _run_ai_call(self, prep: dict):
-        """Sendet den fertigen Prompt an die KI und speichert das Ergebnis → _SESSION_KEY."""
+        """Sendet den fertigen Prompt an die KI und legt das Ergebnis im Archiv ab."""
+        from tradinglib import market_assessment
+        from tradinglib import market_overview_archive as moa
         with st.spinner(t('mv.spinner_ai')):
             try:
                 client   = AiClient(username=self.username)
                 analysis = client.run_question(prep['prompt'], max_tokens=2800)
-                ts       = datetime.now().strftime('%d.%m.%Y %H:%M')
-
-                st.session_state[_SESSION_KEY] = {
-                    'indicators_data': prep['results'],
-                    'headlines':       prep.get('headlines', {}),
-                    'analysis':        analysis,
-                    'model':           client.model_used,
-                    'provider_name':   client.provider_name,
-                    'provider_log':    client.provider_log,
-                    'ts':              ts,
-                }
-                st.session_state.pop(_PREP_KEY, None)
-                st.rerun()
-
             except AiRateLimitError as exc:
                 st.error(t('mv.err_ratelimit', error=exc))
+                return
             except AiProviderError as exc:
                 st.error(t('mv.err_provider', error=exc))
+                return
             except Exception as exc:
                 logger.exception("market_overview: unexpected AI error")
                 st.error(t('mv.err_unexpected', error=exc))
+                return
 
-    # ── Daten laden ───────────────────────────────────────────────────────────
-
-    def _fetch_all(self, interval: str, period: str, indicators: list,
-                   symbols: list | None = None) -> list[dict]:
-        active = symbols if symbols else list(_SYMBOLS)
-        results = []
-        prog = st.progress(0, text=t('mv.progress_loading'))
-        for i, (display_id, yf_ticker, name, cat) in enumerate(active):
-            prog.progress(
-                (i + 1) / len(active),
-                text=t('mv.progress_load_one', id=display_id, name=name),
-            )
-            r = _compute_for_symbol(
-                display_id, yf_ticker, interval, period, indicators, self.sys_conf
-            )
-            r['name']     = name
-            r['category'] = cat
-            results.append(r)
-        prog.empty()
-        return results
+        try:
+            rec = moa.record_from(prep, analysis, client, self.username, 'manual',
+                                  prep.get('freetext', ''),
+                                  market_assessment.cached_verdict(self.username))
+            moa.save(rec)
+            st.session_state[_DAY_KEY] = datetime.now().strftime('%Y-%m-%d')
+            st.session_state.pop(_SESSION_KEY, None)
+        except Exception as exc:
+            logger.warning("market_overview: archive save failed", exc_info=True)
+            st.session_state[_SESSION_KEY] = {
+                'indicators_data': prep['results'],
+                'headlines':       prep.get('headlines', {}),
+                'analysis':        analysis,
+                'model':           client.model_used,
+                'provider_log':    client.provider_log,
+                'ts':              datetime.now().strftime('%d.%m.%Y %H:%M'),
+            }
+            st.session_state['_mo_save_error'] = str(exc)
+        st.session_state.pop(_PREP_KEY, None)
+        st.rerun()
 
     # ── Darstellung ───────────────────────────────────────────────────────────
 
@@ -2178,11 +2317,7 @@ class MarketOverviewPage:
         all_symbols   = _load_index_symbols() or list(_SYMBOLS)
         symbol_pool   = {s[0]: s for s in all_symbols}   # display_id → tuple
 
-        saved_instr = self.sys_conf.get_value(_CFG_INSTRUMENTS_KEY, None)
-        if isinstance(saved_instr, list) and saved_instr:
-            selected_ids = [sid for sid in saved_instr if sid in symbol_pool]
-        else:
-            selected_ids = [sid for sid in _DEFAULT_INSTRUMENTS if sid in symbol_pool]
+        selected_ids  = _saved_ids(self.sys_conf, symbol_pool)
 
         with st.expander(t('mv.data_selection'), expanded=False):
 
@@ -2218,38 +2353,27 @@ class MarketOverviewPage:
 
             # ── Instrumente ───────────────────────────────────────────────────
             st.markdown(t('mv.instruments_head'))
-            # Sortiert nach Kategorie für bessere Übersicht
-            by_cat: dict[str, list] = {}
-            for sym in all_symbols:
-                by_cat.setdefault(sym[3], []).append(sym)
-
+            # Sortiert nach Kategorie für bessere Übersicht (= Reihenfolge im Prompt)
             new_selected_ids: list[str] = []
-            cat_order = ['Angstbarometer', 'Zins USA', 'USA', 'Europa', 'Japan',
-                         'Asien', 'Australien', 'Metalle', 'Energie', 'Agrar',
-                         'Währung', 'Krypto', 'Sonstiges', 'Index']
-            sorted_cats = sorted(by_cat.keys(),
-                                 key=lambda c: cat_order.index(c) if c in cat_order else 99)
-
             cols = st.columns(4)
             col_idx = 0
-            for cat in sorted_cats:
-                for sym in by_cat[cat]:
-                    display_id = sym[0]
-                    label = f"{display_id} · {sym[2]}"
-                    locked = display_id in _CORR_LOCKED_IDS
-                    with cols[col_idx % 4]:
-                        # Correlation-Index instruments are permanently on: shown
-                        # checked + disabled (greyed) and always included below.
-                        checked = st.checkbox(
-                            f"🔒 {label}" if locked else label,
-                            value=True if locked else (display_id in selected_ids),
-                            disabled=locked,
-                            key=f'instr_{display_id}',
-                            help=t('mv.corr_locked_help') if locked else None,
-                        )
-                    if checked or locked:
-                        new_selected_ids.append(display_id)
-                    col_idx += 1
+            for sym in _ordered_symbols(all_symbols):
+                display_id = sym[0]
+                label = f"{display_id} · {sym[2]}"
+                locked = display_id in _CORR_LOCKED_IDS
+                with cols[col_idx % 4]:
+                    # Correlation-Index instruments are permanently on: shown
+                    # checked + disabled (greyed) and always included below.
+                    checked = st.checkbox(
+                        f"🔒 {label}" if locked else label,
+                        value=True if locked else (display_id in selected_ids),
+                        disabled=locked,
+                        key=f'instr_{display_id}',
+                        help=t('mv.corr_locked_help') if locked else None,
+                    )
+                if checked or locked:
+                    new_selected_ids.append(display_id)
+                col_idx += 1
 
             st.caption(t('mv.corr_locked_caption'))
             st.markdown("---")

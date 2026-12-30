@@ -1,7 +1,6 @@
 """Briefing page: archived morning and weekly reports, picked from a calendar."""
 from __future__ import annotations
 
-import calendar
 import datetime as dt
 import logging
 
@@ -9,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from tradinglib import briefing
+from tradinglib import calendar_grid
 from tradinglib import briefing_actions, briefing_hype
 from tradinglib import briefing_export
 from tradinglib.i18n import t
@@ -36,46 +36,12 @@ def _calendar(arch: pd.DataFrame, selected: tuple) -> tuple | None:
     days = {}
     for r in arch.itertuples():
         days.setdefault(r.date, set()).add(r.kind)
-    month = st.session_state.get('_brief_month') or selected[0][:7]
-    y, m = int(month[:4]), int(month[5:7])
-    c1, c2, c3 = st.columns([1, 3, 1])
-    if c1.button('◀', key='brief_prev', use_container_width=True):
-        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
-    if c3.button('▶', key='brief_next', use_container_width=True):
-        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
-    st.session_state['_brief_month'] = f'{y:04d}-{m:02d}'
-    c2.markdown(f"<div style='text-align:center;font-weight:600;padding-top:6px'>"
-                f"{t(f'brief.month_{m}')} {y}</div>", unsafe_allow_html=True)
-
-    # Compact grid: small numbers on one line, tight gaps (scoped to this container).
-    st.markdown(
-        "<style>"
-        ".st-key-brief_cal [data-testid='stHorizontalBlock']{gap:0.25rem;}"
-        ".st-key-brief_cal [data-testid='stColumn']{min-width:0;}"
-        ".st-key-brief_cal button{padding:0.15rem 0;min-height:1.9rem;}"
-        ".st-key-brief_cal button p{font-size:0.8rem;white-space:nowrap;}"
-        ".st-key-brief_cal [data-testid='stCaptionContainer']{text-align:center;}"
-        "</style>", unsafe_allow_html=True)
-    picked = None
-    with st.container(key='brief_cal'):
-        head = st.columns(7)
-        for i, col in enumerate(head):
-            col.caption(t(f'brief.wd_{i}'))
-        for week in calendar.Calendar(firstweekday=0).monthdatescalendar(y, m):
-            cols = st.columns(7)
-            for col, day in zip(cols, week):
-                if day.month != m:
-                    col.write('')
-                    continue
-                key = day.isoformat()
-                kinds = days.get(key, set())
-                label = f'{day.day}' + ('ʷ' if 'weekly' in kinds and 'daily' not in kinds else '')
-                is_sel = key == selected[0]
-                if col.button(label, key=f'brief_day_{key}', disabled=not kinds,
-                              type='primary' if is_sel else 'secondary', use_container_width=True):
-                    picked = (key, 'weekly' if kinds == {'weekly'} else 'daily')
+    marks = {d: ('ʷ' if 'weekly' in k and 'daily' not in k else '') for d, k in days.items()}
+    picked = calendar_grid.month_grid(marks, selected[0], 'brief')
     st.caption(t('brief.calendar_hint'))
-    return picked
+    if not picked:
+        return None
+    return (picked, 'weekly' if days[picked] == {'weekly'} else 'daily')
 
 
 # ── sections ─────────────────────────────────────────────────────────────────

@@ -116,6 +116,7 @@ HELP_TABS = [
         ("Sektorvergleich", "sector_compare_page"),
         ("Dashboard", "banner_page"),
         ("Market Map", "market_map"),
+        ("Marktübersicht", "market_overview_page"),
         ("Sektorrotation", "sector_rotation_page"),
         ("Korrelationsindex", "correlation_index_page"),
         ("Fear & Greed Index", "fear_greed_page"),
@@ -232,7 +233,7 @@ ROUTE_HELP = (
     ("trading", "trading_page"),
     ("rotation_hub", None),
     ("rotation", "sector_rotation_page"),
-    ("market_overview", None),
+    ("market_overview", "market_overview_page"),
     ("correlation", "correlation_index_page"),
     ("fear_greed", "fear_greed_page"),
     ("edge", "edge"),               # resolved per card below

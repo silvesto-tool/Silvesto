@@ -5727,5 +5727,19 @@
   "sqled.tpl_top_sortino": "Top Sortino [{db}] + company info",
   "banner.own_tx_heading": "Own Transactions",
   "banner.own_tx_chart_title": "Portfolio development (Own Transactions)",
-  "banner.own_tx_heatmap_title": "Monthly performance (Own Transactions, {currency})"
+  "banner.own_tx_heatmap_title": "Monthly performance (Own Transactions, {currency})",
+  "mv.archive_hint": "Days with a stored analysis can be clicked; ᵐ = started by hand only. On Saturdays the analysis runs automatically on weekly bars.",
+  "mv.archive_more": "{n} runs on this day – the latest one is shown.",
+  "mv.archive_none": "No stored analysis yet. The first one comes with “Load data” or automatically on Saturday.",
+  "mv.entry_head": "Analysis of {date}",
+  "mv.entry_meta": "{kind} · interval {interval} · period {period} · model {model}",
+  "mv.kind_weekly": "Weekly run",
+  "mv.kind_manual": "Started by hand",
+  "mv.entry_question": "Additional question of this run",
+  "mv.entry_prompt": "Prompt of this run",
+  "mv.save_failed": "The analysis could not be stored and is only visible in this session: {error}",
+  "mv.hint_risk_off": "The market situation on the dashboard is now risk-off; at the last analysis ({date}) it was not. A new overview may be worthwhile.",
+  "mv.hint_risk_off_first": "The market situation on the dashboard is risk-off. An overview may be worthwhile now.",
+  "cmd.market-overview": "Create the AI market overview as a weekly run",
+  "help.page.market_overview_page": "Market Overview"
 }

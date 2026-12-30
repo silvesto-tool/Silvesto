@@ -5727,5 +5727,19 @@
   "sqled.tpl_top_sortino": "Top Sortino [{db}] + Firmeninfo",
   "banner.own_tx_heading": "Eigene Transaktionen",
   "banner.own_tx_chart_title": "Portfolio-Entwicklung (Eigene Transaktionen)",
-  "banner.own_tx_heatmap_title": "Monatliche Performance (Eigene Transaktionen, {currency})"
+  "banner.own_tx_heatmap_title": "Monatliche Performance (Eigene Transaktionen, {currency})",
+  "mv.archive_hint": "Tage mit gespeicherter Analyse sind anklickbar; ᵐ = nur von Hand gestartet. Samstags läuft die Analyse automatisch auf Wochenkerzen.",
+  "mv.archive_more": "{n} Läufe an diesem Tag – gezeigt wird der letzte.",
+  "mv.archive_none": "Noch keine gespeicherte Analyse. Die erste entsteht mit „Daten laden“ oder samstags automatisch.",
+  "mv.entry_head": "Analyse vom {date}",
+  "mv.entry_meta": "{kind} · Intervall {interval} · Zeitraum {period} · Modell {model}",
+  "mv.kind_weekly": "Wochenlauf",
+  "mv.kind_manual": "Von Hand gestartet",
+  "mv.entry_question": "Zusatzfrage dieses Laufs",
+  "mv.entry_prompt": "Prompt dieses Laufs",
+  "mv.save_failed": "Die Analyse konnte nicht gespeichert werden und ist nur in dieser Sitzung sichtbar: {error}",
+  "mv.hint_risk_off": "Die Marktlage im Dashboard steht jetzt auf Risk-off, bei der letzten Analyse ({date}) war das noch nicht so. Eine neue Übersicht kann sinnvoll sein.",
+  "mv.hint_risk_off_first": "Die Marktlage im Dashboard steht auf Risk-off. Eine Übersicht kann jetzt sinnvoll sein.",
+  "cmd.market-overview": "KI-Marktübersicht als Wochenlauf erstellen",
+  "help.page.market_overview_page": "Marktübersicht"
 }
