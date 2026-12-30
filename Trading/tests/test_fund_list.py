@@ -276,3 +276,51 @@ def test_installer_plans_the_daily_fund_job():
         if '# private' ':start' not in text:     # public build: no full job plan
             continue
         assert '"1d:1mo /group:FUNDS"' in text and '"YAHOO_D_DATA_FUNDS"' in text
+
+
+# ── Asset Viewer: funds without master data ──────────────────────────────────
+
+def test_fund_ticker_from_url_resolves_exactly(tmp_path, monkeypatch):
+    """A fund has no asset_info row; the URL symbol must not go to the fuzzy search."""
+    import sqlite3
+    from tradinglib import fund_list as fl, search as sr
+    monkeypatch.setenv('TradingDB', str(tmp_path))
+    with sqlite3.connect(tmp_path / 'yf_tickers.db') as con:
+        con.execute('CREATE TABLE stocks (id INTEGER PRIMARY KEY, Ticker TEXT, Date TEXT, INVESTED TEXT, ISIN TEXT)')
+        con.execute("INSERT INTO stocks (Ticker) VALUES ('0P0000TEST.F'), ('0P0000NONAME.F')")
+    with sqlite3.connect(tmp_path / fl.DB_NAME) as con:
+        con.execute('CREATE TABLE funds (isin TEXT PRIMARY KEY, ticker TEXT, name TEXT, currency TEXT, ter REAL, '
+                    'benchmark TEXT, traspaso INTEGER, note TEXT, added TEXT)')
+        con.execute("INSERT INTO funds (isin, ticker, name) VALUES ('XX0000000001', '0P0000TEST.F', 'Test Index Fund')")
+    assert fl.names() == {'0P0000TEST.F': 'Test Index Fund'}
+    assert sr.local_name('0P0000TEST.F') == 'Test Index Fund'
+    assert sr.local_name('0P0000NONAME.F') == ''
+    assert sr.local_name('NOT.THERE') is None
+    f = sr.FullTextSearch.__new__(sr.FullTextSearch)
+    f.symbol, f.ticker_selected, f.ticker_selected_longname = '0P0000TEST.F', '', ''
+    f.get_full_record = lambda t: None
+    f.search = lambda q: [{'ticker': 'WRONG', 'longName': 'Some other asset'}]
+    f.auto_resolve()
+    assert (f.ticker_selected, f.ticker_selected_longname) == ('0P0000TEST.F', 'Test Index Fund')
+
+
+def test_fetch_details_loads_only_what_is_missing(monkeypatch):
+    from tradinglib import fund_list as fl, on_demand_loader as odl
+    monkeypatch.setattr(odl, '_info_present', lambda t, p: t == 'HAS.F')
+    monkeypatch.setattr(odl, '_ohlc_present', lambda t, p: t != 'NEW.F')
+    calls = {}
+    res = fl.fetch_details(['HAS.F', 'NEW.F', 'NEW.F', ''],
+                           info=lambda ts, p: calls.setdefault('info', ts) and 0,
+                           prices=lambda t, p: calls.setdefault('px', []).append(t) or True)
+    assert calls == {'info': ['NEW.F'], 'px': ['NEW.F']}
+    assert res == {'info': 0, 'info_failed': 1, 'prices': 1}
+
+
+def test_fetch_details_survives_a_failing_loader(monkeypatch):
+    from tradinglib import fund_list as fl, on_demand_loader as odl
+    monkeypatch.setattr(odl, '_info_present', lambda t, p: False)
+    monkeypatch.setattr(odl, '_ohlc_present', lambda t, p: True)
+
+    def boom(ts, p):
+        raise RuntimeError('offline')
+    assert fl.fetch_details(['A.F'], info=boom) == {'info': 0, 'info_failed': 1, 'prices': 0}

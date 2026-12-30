@@ -35,17 +35,23 @@ def _add_form(db_path: str) -> None:
         if not rejected:
             st.warning(t('funds.isin_none'))
         return
-    found, missing = [], []
+    found, missing, added = [], [], []
     with st.spinner(t('funds.searching')):
         for isin in valid:
             rec = fl.find(isin)
             if rec:
                 fl.add(rec, db_path)
+                added.append(rec['ticker'])
                 found.append(f"{rec['ticker']} ({rec['name'] or isin})")
             else:
                 missing.append(isin)
     if found:
         st.success(t('funds.added', n=len(found), items='; '.join(found)))
+        with st.spinner(t('funds.loading_details')):
+            res = fl.fetch_details(added, db_path)
+        st.caption(t('funds.details_loaded', info=res['info'], prices=res['prices']))
+        if res['info_failed']:
+            st.warning(t('funds.details_failed', n=res['info_failed']))
         _bump()
     if missing:
         st.warning(t('funds.not_found', items=', '.join(missing)))

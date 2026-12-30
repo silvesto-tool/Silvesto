@@ -9,6 +9,28 @@ from tradinglib.instrument_names import NAMES
 from tradinglib.tools import open_db
 from tradinglib.utils import get_display_name
 
+
+def local_name(ticker: str):
+    """Display name of a ticker kept in yf_tickers.db, or None when it is not there.
+
+    For instruments without an asset_info row: the fund list's name, the seed
+    name of a group instrument, else '' (known, but unnamed).
+    """
+    ticker = (ticker or '').strip()
+    if not ticker:
+        return None
+    try:
+        db = tools.Tools().get_path(path='database', file_name='yf_tickers.db')
+        with open_db(db, readonly=True) as conn:
+            if not conn.execute('SELECT 1 FROM stocks WHERE Ticker = ? LIMIT 1', (ticker,)).fetchone():
+                return None
+    except Exception:
+        return None
+    if ticker in NAMES:
+        return NAMES[ticker]
+    from tradinglib import fund_list
+    return fund_list.names().get(ticker, '')
+
 # Session key of the full-text query box. main_page.py reads it to decide which
 # of the two selectors wins, so it is defined once rather than typed per file.
 FTS_QUERY_KEY = '_fts_search_query'
@@ -190,6 +212,14 @@ class FullTextSearch(tools.Db_tools):
                 return
         except Exception:
             pass
+        # 1b. Instrument without master data (funds, groups): a known local ticker
+        #     must not fall through to the fuzzy FTS lookup, which would pick
+        #     some other asset (e.g. 0P00000WLG.F -> US Dollar Index).
+        name = local_name(self.symbol)
+        if name is not None:
+            self.ticker_selected = self.symbol
+            self.ticker_selected_longname = name
+            return
         # 2. FTS lookup (handles long names, partial matches)
         try:
             # Sanitise query — FTS5 special chars must not break the query
@@ -363,6 +393,10 @@ class MarketSearch(tools.Db_tools):
                 unnamed = self.df['longName'].isna() & self.df['shortName'].isna()
                 self.df['longName'] = self.df['longName'].astype(object)
                 self.df.loc[unnamed, 'longName'] = self.df.loc[unnamed, 'ticker'].map(NAMES)
+                unnamed = self.df['longName'].isna() & self.df['shortName'].isna()
+                if unnamed.any():
+                    from tradinglib import fund_list
+                    self.df.loc[unnamed, 'longName'] = self.df.loc[unnamed, 'ticker'].map(fund_list.names())
         except Exception:
             self.df = pd.DataFrame()
 

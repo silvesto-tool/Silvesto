@@ -291,6 +291,53 @@ def by_isin(isin: str, db_path: str = 'database') -> dict | None:
     return None if hit.empty else hit.iloc[0].to_dict()
 
 
+def _load_daily(ticker: str, db_path: str = 'database') -> bool:
+    """Full daily history of one fund into yf_<ticker>.db (funds have no intraday data)."""
+    from tradinglib import ticker_tools as tt
+    saver = tt.StockDataSaver(ticker, db_path=db_path)
+    try:
+        return '1d' not in saver.save_all_intervals(intervals=['1d'], periods=['max'],
+                                                     force_remote=True)
+    except Exception as e:
+        logger.warning('daily price load failed for %s: %s', ticker, e)
+        return False
+    finally:
+        try:
+            saver.close_connection()
+        except Exception:
+            pass
+
+
+def fetch_details(tickers, db_path: str = 'database', info=None, prices=None) -> dict:
+    """Master data and daily prices of newly listed funds, like adding a ticker in Admin.
+
+    Only what is missing is loaded: asset_info rows (with the search index rebuilt,
+    so the fund is found by name) and the price file. *info* / *prices* replace the
+    loaders in tests.
+    """
+    from tradinglib import on_demand_loader as odl
+    tickers = [t for t in dict.fromkeys(tickers or []) if t]
+    need = [t for t in tickers if not odl._info_present(t, db_path)]
+    try:
+        got = (info or odl._load_info)(need, db_path) if need else 0
+    except Exception as e:
+        logger.warning('master data load failed: %s', e)
+        got = 0
+    loaded = 0
+    for t in tickers:
+        if not odl._ohlc_present(t, db_path) and (prices or _load_daily)(t, db_path):
+            loaded += 1
+    return {'info': got, 'info_failed': len(need) - got, 'prices': loaded}
+
+
+def names(db_path: str = 'database') -> dict:
+    """{ticker: name} of the listed funds (for lists that have no master data)."""
+    df = load(db_path)
+    if df.empty:
+        return {}
+    return {str(t): str(n) for t, n in zip(df['ticker'], df['name']) if t and n and str(n) != 'nan'}
+
+
 def by_ticker(ticker: str, db_path: str = 'database') -> dict | None:
     ticker = (ticker or '').strip().upper()
     df = load(db_path)
