@@ -276,6 +276,7 @@ def test_installer_plans_the_daily_fund_job():
         if '# private' ':start' not in text:     # public build: no full job plan
             continue
         assert '"1d:1mo /group:FUNDS"' in text and '"YAHOO_D_DATA_FUNDS"' in text
+        assert '"1d:5d /group:FUNDS"' in text and '"YAHOO_D_DATA_FUNDS_CLOSE"' in text
 
 
 # ── Asset Viewer: funds without master data ──────────────────────────────────
@@ -324,3 +325,16 @@ def test_fetch_details_survives_a_failing_loader(monkeypatch):
     def boom(ts, p):
         raise RuntimeError('offline')
     assert fl.fetch_details(['A.F'], info=boom) == {'info': 0, 'info_failed': 1, 'prices': 0}
+
+
+def test_short_history_flags_listings_without_a_price_history(tmp_path, monkeypatch):
+    import sqlite3
+    from tradinglib import fund_list as fl
+    monkeypatch.setenv('TradingDB', str(tmp_path))
+    days = pd.bdate_range('2025-01-02', periods=40)
+    for tk, n in (('LONG.F', 40), ('ONE.F', 1)):
+        with sqlite3.connect(tmp_path / f'yf_{tk}.db') as con:
+            pd.DataFrame({'Date': days[:n].strftime('%Y-%m-%d 00:00:00'), 'Open': 1.0, 'High': 1.0,
+                          'Low': 1.0, 'Close': 1.0, 'Volume': 0}).to_sql('day_data', con, index=False)
+    assert fl.short_history(['LONG.F', 'ONE.F', 'MISSING.F', '']) == ['ONE.F', 'MISSING.F']
+    assert fl.stats('ONE.F')['days'] == 1 and fl.stats('LONG.F')['days'] == 40

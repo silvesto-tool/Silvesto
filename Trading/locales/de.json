@@ -5832,5 +5832,7 @@
   "ota.traspaso_closed_note": "Mit „↪ übertragen“ markierte Zeilen sind Traspasos: kein Verkauf im steuerlichen Sinn, der Gewinn wandert mit in den Zielfonds. Sie zählen nicht zum kumulierten realisierten Gewinn.",
   "funds.loading_details": "Lade Stammdaten und Tageskurse …",
   "funds.details_loaded": "Stammdaten für {info} Fonds gespeichert (Suche findet sie jetzt auch über den Namen), Tageskurse für {prices} Fonds geladen. Schon vorhandene Daten bleiben unverändert.",
-  "funds.details_failed": "Für {n} Fonds lieferte die Datenquelle keine Stammdaten. Name und Chart funktionieren trotzdem über die Fondsliste."
+  "funds.details_failed": "Für {n} Fonds lieferte die Datenquelle keine Stammdaten. Name und Chart funktionieren trotzdem über die Fondsliste.",
+  "funds.no_history": "Für {items} liefert die Datenquelle keinen Kursverlauf, nur den aktuellen Börsenkurs (keine Fondspreise wie bei den 0P…-Kürzeln). Die Reihe wächst ab jetzt mit den täglichen Läufen; es ist der Börsenkurs, nicht der Anteilswert des Fonds.",
+  "funds.short_history": "Weniger als {n} Tageskurse: {items}. Für diese Börsennotizen gibt es bei der Datenquelle keinen Kursverlauf; die Reihe wächst mit den täglichen Läufen (morgens und nach Börsenschluss)."
 }

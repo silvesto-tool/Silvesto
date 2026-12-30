@@ -5832,5 +5832,7 @@
   "ota.traspaso_closed_note": "Rows marked \"↪ switched\" are traspasos: not a sale for tax purposes, the gain moves into the target fund. They do not count towards the cumulative realised gain.",
   "funds.loading_details": "Loading master data and daily prices …",
   "funds.details_loaded": "Master data saved for {info} funds (the search now also finds them by name), daily prices loaded for {prices} funds. Data already present stays unchanged.",
-  "funds.details_failed": "The data source returned no master data for {n} funds. Name and chart still work through the fund list."
+  "funds.details_failed": "The data source returned no master data for {n} funds. Name and chart still work through the fund list.",
+  "funds.no_history": "The data source has no price history for {items}, only the current exchange price (no fund prices as for the 0P… symbols). The series grows from now on with the daily runs; it is the exchange price, not the fund's net asset value.",
+  "funds.short_history": "Fewer than {n} daily prices: {items}. The data source has no price history for these exchange listings; the series grows with the daily runs (morning and after the close)."
 }

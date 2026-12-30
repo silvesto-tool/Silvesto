@@ -38,6 +38,7 @@ ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
 <li>Von Hand gepflegt: Name, laufende Kosten (TER in % p. a.), abgebildeter Index, ob ein steuerfreier Fondswechsel möglich ist (<b>Traspaso</b>, Spanien: in Spanien vertriebene Fonds; ETFs nicht) und eine Notiz. <b>Speichern</b> schreibt die Änderungen; „Entfernen“ nimmt den Fonds aus der Liste und aus der Gruppe, Kurse und Buchungen bleiben.</li>
 <li>Kennzahlen aus den lokalen Kursen: letzter Anteilspreis und sein Datum, Beginn der Historie, Rendite 1 Jahr, Rendite 3 Jahre pro Jahr.</li>
 <li><b>Kurse laden</b> holt die ganze Historie aller Fonds der Liste (<code>silvesto.py prices /group:FUNDS 1d:max</code>).</li>
+<li><b>Börsennotiz ohne Kursverlauf:</b> Findet die Suche zu einer ISIN nur eine Börsennotiz (z.&nbsp;B. <code>….F</code> statt <code>0P…</code>), liefert die Datenquelle oft nur den heutigen Kurs. Die App weist darauf hin; die Reihe wächst dann Tag für Tag. Es ist der Börsenkurs, nicht der Anteilswert des Fonds.</li>
 <li>Fonds haben einen Preis pro Tag (Anteilswert), bei Yahoo meist ein bis fünf Tage verspätet und erst ab etwa 2018. Hoch, Tief und Umsatz fehlen; Indikatoren, die darauf bauen (ATR, Relativvolumen), sagen bei Fonds nichts.</li>
 </ul>
 

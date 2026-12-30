@@ -374,14 +374,25 @@ def _back(s: pd.Series, years: int) -> float | None:
     return float(s[s.index <= target].iloc[-1])
 
 
+# Fewer daily prices than this: the source has no history for the listing (e.g. an
+# exchange quote for which Yahoo returns only the latest day).
+SHORT_HISTORY_DAYS = 30
+
+
+def short_history(tickers, db_path: str = 'database') -> list[str]:
+    """The tickers with fewer than SHORT_HISTORY_DAYS local daily prices."""
+    return [t for t in tickers if t and len(_close(t, db_path)) < SHORT_HISTORY_DAYS]
+
+
 def stats(ticker: str, db_path: str = 'database', close: pd.Series | None = None) -> dict:
     """Last price, its date, start of the history, 1-year return, 3-year return p. a. (%)."""
     s = _close(ticker, db_path) if close is None else close
-    out = {'price': None, 'price_date': None, 'since': None, 'ret_1y': None, 'ret_3y_pa': None}
+    out = {'price': None, 'price_date': None, 'since': None, 'ret_1y': None, 'ret_3y_pa': None,
+           'days': 0}
     if s is None or s.empty:
         return out
     last = float(s.iloc[-1])
-    out.update(price=last, price_date=s.index[-1].date(), since=s.index[0].date())
+    out.update(price=last, price_date=s.index[-1].date(), since=s.index[0].date(), days=len(s))
     p1 = _back(s, 1)
     if p1:
         out['ret_1y'] = (last / p1 - 1) * 100

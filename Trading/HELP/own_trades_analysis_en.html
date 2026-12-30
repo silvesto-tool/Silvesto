@@ -38,6 +38,7 @@ ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
 <li>Maintained by hand: name, ongoing charges (TER in % p.a.), tracked index, whether a tax-free fund switch is possible (<b>traspaso</b>, Spain: funds distributed in Spain; not ETFs) and a note. <b>Save</b> writes the changes; "Remove" takes the fund off the list and out of the group, prices and bookings stay.</li>
 <li>Key figures from the local prices: last unit price and its date, start of the history, 1-year return, 3-year return per year.</li>
 <li><b>Load prices</b> fetches the full history of all funds on the list (<code>silvesto.py prices /group:FUNDS 1d:max</code>).</li>
+<li><b>Exchange listing without a price history:</b> when the search finds only an exchange listing for an ISIN (e.g. <code>….F</code> instead of <code>0P…</code>), the data source often returns only today's price. The app points this out; the series then grows day by day. It is the exchange price, not the fund's net asset value.</li>
 <li>Funds have one price per day (net asset value), on Yahoo usually one to five days late and only from about 2018. High, low and volume are missing; indicators built on them (ATR, relative volume) say nothing for funds.</li>
 </ul>
 

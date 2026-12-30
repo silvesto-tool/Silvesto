@@ -52,6 +52,9 @@ def _add_form(db_path: str) -> None:
         st.caption(t('funds.details_loaded', info=res['info'], prices=res['prices']))
         if res['info_failed']:
             st.warning(t('funds.details_failed', n=res['info_failed']))
+        short = fl.short_history(added, db_path)
+        if short:
+            st.warning(t('funds.no_history', items=', '.join(short)))
         _bump()
     if missing:
         st.warning(t('funds.not_found', items=', '.join(missing)))
@@ -131,5 +134,8 @@ def render(db_path: str = 'database', username: str = '') -> None:
         st.info(t('funds.empty'))
         return
     _table(funds, db_path)
+    short = fl.short_history(funds['ticker'].astype(str).tolist(), db_path)
+    if short:
+        st.caption(t('funds.short_history', items=', '.join(short), n=fl.SHORT_HISTORY_DAYS))
     run_dialog.offer(data_jobs.fund_prices(), label=t('funds.load_prices'), key='fund_prices')
     st.caption(t('funds.prices_note'))
