@@ -1,5 +1,6 @@
 import os
 import math
+import re
 from datetime import datetime
 
 import pandas as pd
@@ -10,6 +11,27 @@ from tradinglib import tools as _tools
 from tradinglib.tools import open_db
 from tradinglib.i18n import t, current_language
 from tradinglib.sector_stocks import SECTOR_ETF_MAP
+
+
+_ISIN_RE = re.compile(r'^[A-Z]{2}[A-Z0-9]{9}[0-9]$')
+
+
+def isin_of(ticker: str, info_isin=None) -> str:
+    """ISIN of a ticker: the master data's value, else the stocks table of yf_tickers.db."""
+    v = str(info_isin or '').strip().upper()
+    if _ISIN_RE.match(v):          # missing values arrive as 0 / 'None'
+        return v
+    try:
+        db = _tools.Tools().get_path(path='database', file_name='yf_tickers.db')
+        if not os.path.exists(db):
+            return ''
+        with open_db(db, readonly=True) as conn:
+            row = conn.execute('SELECT ISIN FROM stocks WHERE Ticker = ? AND ISIN IS NOT NULL '
+                               "AND TRIM(ISIN) NOT IN ('', 'None', 'nan') LIMIT 1", (ticker,)).fetchone()
+        v = row[0].strip().upper() if row else ''
+        return v if _ISIN_RE.match(v) else ''
+    except Exception:
+        return ''
 
 # Position-sizing assumption for the "Buy volume" tile: a total portfolio budget
 # split equally across N positions, then tilted by inverse volatility.
@@ -493,7 +515,8 @@ class Headlines(tt.TickerTools):
         # --- Header line -------------------------------------------------
         name = self.get_ticker_value(self.ticker, 'longName') or \
             self.get_ticker_value(self.ticker, 'shortName') or symbol
-        meta = ' · '.join([x for x in (symbol, self.currency or '',
+        isin = isin_of(self.ticker, self.get_ticker_value(self.ticker, 'isin'))
+        meta = ' · '.join([x for x in (symbol, isin, self.currency or '',
                                        quote_type.title() if quote_type else '') if x])
         delta_html = ''
         if self.delta_pct is not None:

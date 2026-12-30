@@ -338,3 +338,16 @@ def test_short_history_flags_listings_without_a_price_history(tmp_path, monkeypa
                           'Low': 1.0, 'Close': 1.0, 'Volume': 0}).to_sql('day_data', con, index=False)
     assert fl.short_history(['LONG.F', 'ONE.F', 'MISSING.F', '']) == ['ONE.F', 'MISSING.F']
     assert fl.stats('ONE.F')['days'] == 1 and fl.stats('LONG.F')['days'] == 40
+
+
+def test_key_data_header_isin(tmp_path, monkeypatch):
+    import sqlite3
+    from tradinglib import headlines as hl
+    monkeypatch.setenv('TradingDB', str(tmp_path))
+    assert hl.isin_of('ANY.F') == ''                         # no yf_tickers.db
+    with sqlite3.connect(tmp_path / 'yf_tickers.db') as con:
+        con.execute('CREATE TABLE stocks (id INTEGER PRIMARY KEY, Ticker TEXT, Date TEXT, INVESTED TEXT, ISIN TEXT)')
+        con.execute("INSERT INTO stocks (Ticker, ISIN) VALUES ('FUND.F', 'LU0000000001'), ('NONE.F', 'None')")
+    assert hl.isin_of('FUND.F', 0) == 'LU0000000001'           # missing master value arrives as 0
+    assert hl.isin_of('FUND.F', 'ie0000000002') == 'IE0000000002'
+    assert hl.isin_of('NONE.F') == '' and hl.isin_of('OTHER.F', 'nan') == ''
