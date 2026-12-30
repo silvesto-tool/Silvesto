@@ -163,3 +163,41 @@ def reset(username: str | None, is_admin: bool | None = None,
                 logger.warning('depot: basket %s not removed (%s)', basket, e)
     logger.info('depot: sample depot for %s reset (%d rows)', username, n)
     return n
+
+
+# ── Depots inside one trades database ────────────────────────────────────────
+# The column ``broker`` of the trades table says which depot a row belongs to.
+# Rows of an import carry the import's name; the delete button of that import
+# removes exactly those rows, so a manual entry must never use such a name.
+IMPORT_BROKERS = ('ScalableCapital',)
+# Depots kept by hand (manual entry form); further names come from the data.
+MANUAL_BROKERS = ('CaixaBank',)
+_BROKER_LABELS = {'ScalableCapital': 'Scalable Capital'}
+
+
+def broker_label(broker) -> str:
+    """Display name of a depot; rows without a depot get the locale text."""
+    b = '' if broker is None else str(broker).strip()
+    if not b or b.lower() in ('none', 'nan'):
+        from tradinglib.i18n import t
+        return t('own_trades.depot_none')
+    return _BROKER_LABELS.get(b, b)
+
+
+def broker_key(broker) -> str:
+    """Normalised depot value ('' for none), for grouping and filters."""
+    b = '' if broker is None else str(broker).strip()
+    return '' if b.lower() in ('none', 'nan') else b
+
+
+def entry_brokers(known: list | None = None) -> list[str]:
+    """Depot choices of the manual entry: '' (none), the manual depots, other names in *known*.
+
+    Import depots are left out (see IMPORT_BROKERS).
+    """
+    opts = ['', *MANUAL_BROKERS]
+    for b in known or []:
+        b = broker_key(b)
+        if b and b not in opts and b not in IMPORT_BROKERS:
+            opts.append(b)
+    return opts

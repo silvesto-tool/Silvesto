@@ -1197,11 +1197,12 @@ class TradingApp:
                                 # review and what-if tabs check `.open` -- they load prices and
                                 # signals for every position and must not run
                                 # while another tab is shown.
-                                (tab_scalable, tab_portfolio, tab_entry, tab_risk, tab_review,
+                                (tab_scalable, tab_portfolio, tab_entry, tab_funds, tab_risk, tab_review,
                                  tab_whatif, tab_buys, tab_trades) = st.tabs([
                                     t('own_trades.tab_scalable'),
                                     t('own_trades.tab_portfolio'),
                                     t('own_trades.tab_entry'),
+                                    t('own_trades.tab_funds'),
                                     t('own_trades.tab_risk'),
                                     t('own_trades.tab_review'),
                                     t('own_trades.tab_whatif'),
@@ -1222,6 +1223,9 @@ class TradingApp:
                                         system_currency=system_currency,
                                         username=self.username,
                                     )
+                                with tab_funds:
+                                    from tradinglib.fund_list_page import render as render_funds
+                                    render_funds(db_path='database', username=self.username)
                                 with tab_risk:
                                     render_risk_management(
                                         region=tab_risk,

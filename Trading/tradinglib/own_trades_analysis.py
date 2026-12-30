@@ -1,5 +1,6 @@
 import datetime as dt
 import logging
+import os
 
 import numpy as np
 import pandas as pd
@@ -786,6 +787,51 @@ def import_trades(df_u: pd.DataFrame, user_map: dict = None, username: str = '',
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+def _known_brokers(db_path: str, db_name: str) -> list:
+    """Distinct depot names in the trades table (empty when there is none)."""
+    import sqlite3 as _sq
+    p = tools.Tools().get_path(path=db_path, file_name=db_name)
+    if not os.path.exists(p):
+        return []
+    try:
+        con = _sq.connect(f'file:{p}?mode=ro', uri=True)
+        try:
+            return [r[0] for r in con.execute('SELECT DISTINCT broker FROM trades')]
+        finally:
+            con.close()
+    except Exception:
+        return []
+
+
+def resolve_entry(ticker: str, isin: str, longname: str, db_path: str = 'database',
+                  resolver=None) -> tuple[str, str, str]:
+    """Ticker, ISIN and name of a manual entry, completed from the fund list.
+
+    An ISIN without ticker is looked up in the fund list first, then through the
+    ISIN resolution of the Scalable import (*resolver*, injectable for tests).
+    A ticker of the fund list brings its ISIN and name along. Returns '' as
+    ticker when nothing is found.
+    """
+    from tradinglib import fund_list
+    ticker = (ticker or '').strip().upper()
+    isin = (isin or '').strip().upper()
+    longname = (longname or '').strip()
+    fund = fund_list.by_isin(isin, db_path) if isin else None
+    if not ticker and fund:
+        ticker = str(fund['ticker'])
+    if not ticker and isin:
+        if resolver is None:
+            from tradinglib.scalable_import import _resolve_isin_to_ticker as resolver
+        found = (resolver(isin, db_path) or '').strip().upper()
+        ticker = '' if found == isin else found
+    if fund is None and ticker:
+        fund = fund_list.by_ticker(ticker, db_path)
+    if fund:
+        isin = isin or str(fund.get('isin') or '')
+        longname = longname or str(fund.get('name') or '')
+    return ticker, isin, longname
+
+
 def render_trade_entry(region=st, db_path: str = 'database', system_currency: str = 'EUR',
                        username: str = ''):
     """Tab for manually entering a single trade (buy or sell) into the user's own depot."""
@@ -794,23 +840,32 @@ def render_trade_entry(region=st, db_path: str = 'database', system_currency: st
     r = region
     r.markdown(f"### {_t('own_trades.entry_header')}")
 
+    known = _known_brokers(db_path, trades_db)
+    brokers = depot.entry_brokers(known)
+    last = st.session_state.get('_entry_last_broker', '')
     with r.form('trade_entry_form', clear_on_submit=True):
-        col1, col2 = st.columns(2)
+        col1, col2, col_dep = st.columns(3)
         trade_date = col1.date_input(_t('own_trades.entry_date'), value=dt.date.today(), format='YYYY-MM-DD')
         trade_time = col2.text_input(_t('own_trades.entry_time'), value='12:00')
+        broker = col_dep.selectbox(_t('own_trades.entry_depot'), options=brokers,
+                                   index=brokers.index(last) if last in brokers else 0,
+                                   format_func=depot.broker_label,
+                                   help=_t('own_trades.entry_depot_help'))
 
         col3, col4 = st.columns(2)
         action = col3.selectbox(_t('own_trades.entry_action'), options=['buy', 'sell'])
-        ticker = col4.text_input(_t('own_trades.entry_ticker'), placeholder='e.g. AAPL')
+        ticker = col4.text_input(_t('own_trades.entry_ticker'), placeholder='e.g. AAPL',
+                                 help=_t('own_trades.entry_ticker_help'))
 
         col5, col6, col7 = st.columns(3)
         shares = col5.number_input(_t('own_trades.entry_shares'), min_value=0.0, step=1.0, format='%f')
         price = col6.number_input(_t('own_trades.entry_price'), min_value=0.0, step=0.01, format='%f')
         currency = col7.text_input(_t('own_trades.entry_currency'), value=system_currency)
 
-        col_sl, col_tp = st.columns(2)
+        col_sl, col_tp, col_fee = st.columns(3)
         stop_loss   = col_sl.number_input(_t('own_trades.entry_stop_loss'),   min_value=0.0, step=0.01, format='%f', value=0.0)
         take_profit = col_tp.number_input(_t('own_trades.entry_take_profit'), min_value=0.0, step=0.01, format='%f', value=0.0)
+        fee         = col_fee.number_input(_t('own_trades.entry_fee'),        min_value=0.0, step=0.01, format='%.2f', value=0.0)
 
         col8, col9 = st.columns(2)
         longname = col8.text_input(_t('own_trades.entry_longname'), placeholder='e.g. Apple Inc.')
@@ -819,7 +874,8 @@ def render_trade_entry(region=st, db_path: str = 'database', system_currency: st
         submitted = st.form_submit_button(_t('own_trades.entry_submit'), type='primary')
 
     if submitted:
-        ticker = ticker.strip().upper()
+        st.session_state['_entry_last_broker'] = broker
+        ticker, isin, longname = resolve_entry(ticker, isin, longname, db_path)
         if not ticker:
             r.error(_t('own_trades.entry_ticker_required'))
         elif shares <= 0:
@@ -840,11 +896,13 @@ def render_trade_entry(region=st, db_path: str = 'database', system_currency: st
                     'shares':      shares,
                     'price':       price,
                     'value':       value,
+                    'fee':         round(float(fee), 2),
                     'currency':    currency.strip().upper() or system_currency,
-                    'longName':    longname.strip() or None,
-                    'isin':        isin.strip().upper() or None,
+                    'longName':    longname or None,
+                    'isin':        isin or None,
                     'stop_loss':   stop_loss   if stop_loss   > 0 else None,
                     'take_profit': take_profit if take_profit > 0 else None,
+                    'broker':      depot.broker_key(broker) or None,
                 }
 
                 dbt = tools.Db_tools(db_path=db_path, database_name=trades_db)
@@ -870,6 +928,8 @@ def render_trade_entry(region=st, db_path: str = 'database', system_currency: st
                 r.success(_t('own_trades.entry_success',
                              action=action, shares=shares, ticker=ticker,
                              price=price, currency=currency))
+                if broker:
+                    r.caption(_t('own_trades.entry_saved_depot', depot=depot.broker_label(broker)))
             except Exception as e:
                 r.error(_t('own_trades.entry_error', error=e))
 
@@ -906,10 +966,12 @@ def render_trade_entry(region=st, db_path: str = 'database', system_currency: st
         dbt = tools.Db_tools(db_path=db_path, database_name=trades_db)
         try:
             df_recent = pd.read_sql_query(
-                'SELECT timestamp, action, ticker, shares, price, value, currency, longName, isin '
-                'FROM trades ORDER BY timestamp DESC LIMIT 20',
-                dbt.conn,
-            )
+                'SELECT * FROM trades ORDER BY timestamp DESC LIMIT 20', dbt.conn)
+            df_recent = df_recent[[c for c in ('timestamp', 'broker', 'action', 'ticker', 'shares',
+                                               'price', 'value', 'fee', 'currency', 'longName', 'isin')
+                                   if c in df_recent.columns]]
+            if 'broker' in df_recent.columns:
+                df_recent['broker'] = df_recent['broker'].map(depot.broker_label)
         except Exception:
             df_recent = pd.DataFrame()
         finally:
@@ -927,6 +989,7 @@ def render_trade_entry(region=st, db_path: str = 'database', system_currency: st
                         column_config={
                             'details':   st.column_config.LinkColumn('Details', display_text='View'),
                             'timestamp': st.column_config.TextColumn('Date/Time'),
+                            'broker':    st.column_config.TextColumn(_t('own_trades.entry_depot')),
                             'shares':    st.column_config.NumberColumn(format='%.4f'),
                             'price':     st.column_config.NumberColumn(format='%.4f'),
                             'value':     st.column_config.NumberColumn(format='%.2f'),

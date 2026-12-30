@@ -25,6 +25,22 @@ ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
 <li><b>↺ Musterdaten</b> (rechts oben auf der Seite) löscht alle Buchungen, Trailing-Stops des eigenen Depots und spielt die Beispieldaten neu ein. Das Admin-Depot kann so nicht zurückgesetzt werden.</li>
 <li>Nicht je Benutzer getrennt: die Ticker-Korrektur im Scalable-Import (schreibt die gemeinsame Ticker-Zuordnung) sowie Paper Trading und Multi Strategies.</li></ul>
 
+<h2>Mehrere Depots und Fonds</h2>
+<p>Eine Depotdatenbank kann mehrere Depots enthalten, zum Beispiel das Scalable-Depot und ein Fondsdepot bei einer Bank. Jede Buchung trägt dafür ein Depot.</p>
+<ul>
+<li><b>Trade eingeben:</b> Feld <b>Depot</b> wählen (z. B. „CaixaBank“). Für einen Fonds genügt die ISIN; Ticker und Name kommen aus der Fondsliste. Die Auswahl merkt sich das zuletzt benutzte Depot. Der Name „Scalable Capital“ steht hier bewusst nicht zur Wahl: der Löschknopf im Scalable-Reiter entfernt alle Zeilen dieses Depots, eine Handbuchung ginge mit verloren.</li>
+<li><b>Portfolio-Analyse:</b> Sobald es mehr als ein Depot gibt, erscheint oben die Auswahl <b>Depot</b>: alle zusammen oder eines davon. Depot-Bewertung, Risiko, Was wäre wenn und Meine Käufe rechnen mit allen Depots zusammen.</li>
+<li>Hält man denselben Titel in zwei Depots, zählt die App ihn als eine Position.</li>
+</ul>
+<h3>Reiter „Fonds“</h3>
+<p>Die Fondsliste nimmt Fonds per ISIN auf (eine oder mehrere, je Zeile oder mit Komma getrennt). Die App sucht die Notierung beim Datenanbieter und nimmt die erste, die Kurse liefert; bei Yahoo heißen Investmentfonds meist <code>0P….F</code>. Gespeichert wird der Fonds in <code>funds.db</code> und als Mitglied der Gruppe <code>FUNDS</code> in <code>yf_tickers.db</code>.</p>
+<ul>
+<li>Von Hand gepflegt: Name, laufende Kosten (TER in % p. a.), abgebildeter Index, ob ein steuerfreier Fondswechsel möglich ist (<b>Traspaso</b>, Spanien: in Spanien vertriebene Fonds; ETFs nicht) und eine Notiz. <b>Speichern</b> schreibt die Änderungen; „Entfernen“ nimmt den Fonds aus der Liste und aus der Gruppe, Kurse und Buchungen bleiben.</li>
+<li>Kennzahlen aus den lokalen Kursen: letzter Anteilspreis und sein Datum, Beginn der Historie, Rendite 1 Jahr, Rendite 3 Jahre pro Jahr.</li>
+<li><b>Kurse laden</b> holt die ganze Historie aller Fonds der Liste (<code>silvesto.py prices /group:FUNDS 1d:max</code>).</li>
+<li>Fonds haben einen Preis pro Tag (Anteilswert), bei Yahoo meist ein bis fünf Tage verspätet und erst ab etwa 2018. Hoch, Tief und Umsatz fehlen; Indikatoren, die darauf bauen (ATR, Relativvolumen), sagen bei Fonds nichts.</li>
+</ul>
+
 <h2>Bereichsübersicht</h2>
 <table>
 <tr><th>Bereich</th><th>Inhalt</th></tr>
@@ -37,6 +53,7 @@ ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
 <tr><td><b>Portfolio-Overlap</b></td><td>Warnung bei Doppelpositionen über mehrere Strategien hinweg</td></tr>
 <tr><td><b>Position Sizing Calculator</b></td><td>Berechnet die erlaubte Stückzahl, damit der maximale Verlust eines Trades dein festgelegtes Risikolimit nicht überschreitet</td></tr>
 <tr><td><b>Trailing-Stop-Verwaltung</b></td><td>Führt je offener Position einen mitziehenden Stop auf ATR-Basis und markiert, wenn er gerissen wurde</td></tr>
+<tr><td><b>Fonds</b></td><td>Fondsliste per ISIN mit Anteilspreis, Rendite und eigenen Angaben (TER, Index, Traspaso)</td></tr>
 </table>
 
 <h2>Normierte Kursverläufe – offene Positionen</h2>

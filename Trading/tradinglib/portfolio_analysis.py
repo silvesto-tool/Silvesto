@@ -650,6 +650,22 @@ def _build_portfolio_history(events: pd.DataFrame, db_path: str = 'database',
 # Main render function
 # ─────────────────────────────────────────────────────────────────────────────
 
+def depot_filter(raw: pd.DataFrame, region=st, key: str = 'ota_depot_filter') -> pd.DataFrame:
+    """Rows of the depot chosen in a select box; no box when the data has only one depot."""
+    from tradinglib import depot
+    col = {c.lower(): c for c in raw.columns}.get('broker')
+    if not col:
+        return raw
+    keys = raw[col].map(depot.broker_key)
+    found = sorted(set(keys), key=lambda b: (b == '', depot.broker_label(b).lower()))
+    if len(found) < 2:
+        return raw
+    choice = region.selectbox(
+        _t('ota.depot_filter'), ['*', *found], key=key,
+        format_func=lambda b: _t('ota.depot_all') if b == '*' else depot.broker_label(b))
+    return raw if choice == '*' else raw[keys == choice].copy()
+
+
 def render_portfolio_analysis(region=st, db_path: str = 'database', username: str = '', system_currency: str = 'EUR'):
     """
     Portfolio analysis read directly from trades.db (no upload needed).
@@ -694,6 +710,12 @@ def render_portfolio_analysis(region=st, db_path: str = 'database', username: st
     # Normalise column names (case-insensitive lookup)
     raw.columns = [c.strip() for c in raw.columns]
     _col = {c.lower(): c for c in raw.columns}   # lower → Originalname
+
+    # ── Depot filter: all depots of the database together, or one of them ──
+    raw = depot_filter(raw, r)
+    if raw.empty:
+        r.info(_t('ota.depot_empty'))
+        return
 
     def _col_val(row, *names):
         """Return the first matching column value from row, trying each name in priority order."""

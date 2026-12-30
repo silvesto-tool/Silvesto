@@ -369,6 +369,11 @@ def breadth_build() -> Job:
     return Job((('-m', 'tradinglib.market_context', '/build'),))
 
 
+# Funds of the fund list (group FUNDS in yf_tickers.db), full history.
+def fund_prices() -> Job:
+    return Job((('prices', '/group:FUNDS', '1d:max'),))
+
+
 def ticker_prices(ticker: str) -> Job:
     return Job((('prices', f'/tickers:{ticker}', '1d:max'),))
 

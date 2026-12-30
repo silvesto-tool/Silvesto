@@ -25,6 +25,22 @@ ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
 <li><b>↺ Sample data</b> (top right of the page) deletes all bookings, trailing stops of the own portfolio and loads the example data again. The admin portfolio cannot be reset this way.</li>
 <li>Not separated per user: the ticker correction in the Scalable import (writes the shared ticker mapping), paper trading and multi strategies.</li></ul>
 
+<h2>Several depots and funds</h2>
+<p>One depot database can hold several depots, for example the Scalable depot and a fund depot at a bank. Every booking carries its depot.</p>
+<ul>
+<li><b>Add Trade:</b> choose the <b>Depot</b> (e.g. "CaixaBank"). For a fund the ISIN is enough; ticker and name come from the fund list. The form remembers the depot used last. "Scalable Capital" is deliberately not offered: the delete button of the Scalable tab removes all rows of that depot, a manual booking would go with them.</li>
+<li><b>Portfolio Analysis:</b> as soon as there is more than one depot, a <b>Depot</b> selector appears at the top: all together or one of them. Portfolio review, risk, what if and my buys work on all depots together.</li>
+<li>A title held in two depots counts as one position.</li>
+</ul>
+<h3>Tab "Funds"</h3>
+<p>The fund list takes funds by ISIN (one or several, one per line or separated by commas). The app searches the listing at the data provider and takes the first one that delivers prices; on Yahoo mutual funds are usually named <code>0P….F</code>. The fund is stored in <code>funds.db</code> and as a member of the group <code>FUNDS</code> in <code>yf_tickers.db</code>.</p>
+<ul>
+<li>Maintained by hand: name, ongoing charges (TER in % p.a.), tracked index, whether a tax-free fund switch is possible (<b>traspaso</b>, Spain: funds distributed in Spain; not ETFs) and a note. <b>Save</b> writes the changes; "Remove" takes the fund off the list and out of the group, prices and bookings stay.</li>
+<li>Key figures from the local prices: last unit price and its date, start of the history, 1-year return, 3-year return per year.</li>
+<li><b>Load prices</b> fetches the full history of all funds on the list (<code>silvesto.py prices /group:FUNDS 1d:max</code>).</li>
+<li>Funds have one price per day (net asset value), on Yahoo usually one to five days late and only from about 2018. High, low and volume are missing; indicators built on them (ATR, relative volume) say nothing for funds.</li>
+</ul>
+
 <h2>Section overview</h2>
 <table>
 <tr><th>Section</th><th>Content</th></tr>
@@ -37,6 +53,7 @@ ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
 <tr><td><b>Portfolio overlap</b></td><td>Warning about duplicate positions across several strategies</td></tr>
 <tr><td><b>Position Sizing Calculator</b></td><td>Computes the allowed number of shares so that a trade's maximum loss does not exceed your defined risk limit</td></tr>
 <tr><td><b>Trailing stop management</b></td><td>Keeps an ATR-based trailing stop per open position and flags when it is breached</td></tr>
+<tr><td><b>Funds</b></td><td>Fund list by ISIN with unit price, return and own fields (TER, index, traspaso)</td></tr>
 </table>
 
 <h2>Normalised price paths – open positions</h2>
