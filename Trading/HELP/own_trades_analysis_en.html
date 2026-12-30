@@ -41,6 +41,15 @@ ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
 <li>Funds have one price per day (net asset value), on Yahoo usually one to five days late and only from about 2018. High, low and volume are missing; indicators built on them (ATR, relative volume) say nothing for funds.</li>
 </ul>
 
+<h3>Book a traspaso (tab "Add Trade")</h3>
+<p>In Spain a traspaso is not a sale: the gain stays deferred, and the units of the target fund take over acquisition cost and acquisition dates of the units given up. In a partial traspaso the oldest units go first (FIFO by acquisition date).</p>
+<ul>
+<li>Input from the bank's confirmation: source and target fund (both from the fund list), redemption and subscription day, units given up, amount moved, units received.</li>
+<li>Booked are one sell of the source fund and one buy of the target fund per moved lot, all at market value and linked by a common id. Each buy carries the carried acquisition cost and the original acquisition date.</li>
+<li>Effect: purchase value and unrealised gain of the target fund use the carried cost (as the bank shows it). In the list of closed trades the redemption is marked "↪ switched" and does not count towards the cumulative realised gain. Price charts, history and "My buys" show the switch at market value.</li>
+<li>Booked by mistake? "Delete a traspaso" removes all rows of one traspaso.</li>
+</ul>
+
 <h2>Section overview</h2>
 <table>
 <tr><th>Section</th><th>Content</th></tr>

@@ -756,6 +756,10 @@ def render_portfolio_analysis(region=st, db_path: str = 'database', username: st
     raw['_value']  = pd.to_numeric(raw['_value'],  errors='coerce').fillna(0)
     raw['_ts']     = pd.to_datetime(raw['_ts'],    errors='coerce')
     raw['_ticker'] = raw['_ticker'].astype(str).str.upper().str.strip()
+    # Acquisition cost: a traspaso carries the cost of the source fund over
+    from tradinglib.traspaso import tax_cost
+    raw['_cost'] = tax_cost(raw, '_value')
+    raw['_traspaso'] = raw[_col['traspaso_id']].fillna('').astype(str) if 'traspaso_id' in _col else ''
 
     buy_raw  = raw[raw[act_col] == 'buy'].copy()
     sell_raw = raw[raw[act_col] == 'sell'].copy()
@@ -812,6 +816,7 @@ def render_portfolio_analysis(region=st, db_path: str = 'database', username: st
                     buy_ts    = earliest['_ts'].min() if not earliest.empty else pd.NaT
                     buy_price = earliest['_price'].iloc[0] if not earliest.empty else 0.0
 
+                switch = str(sell_row.get('_traspaso') or '')
                 gain = round((sell_price - buy_price) * sell_shares, 2)
                 gain_pct = round((sell_price / buy_price - 1) * 100, 2) if buy_price else 0.0
                 hold_days = (sell_ts - buy_ts).days if (not pd.isna(sell_ts) and not pd.isna(buy_ts)) else None
@@ -829,12 +834,18 @@ def render_portfolio_analysis(region=st, db_path: str = 'database', username: st
                     '_buy_ts':         buy_ts,
                     '_sell_ts':        sell_ts,
                     '_gain_pct':       gain_pct,
+                    _t('ota.col_traspaso'): _t('ota.traspaso_mark') if switch else '',
                 })
 
             closed_tbl = pd.DataFrame(closed_display)
             disp_cols_c = [c for c in ['Ticker', 'Name', 'Buy Date', 'Sell Date', 'Hold (days)',
                                         'Buy Price', 'Sell Price', 'Shares',
-                                        f'P&L ({system_currency})', 'P&L %'] if c in closed_tbl.columns]
+                                        f'P&L ({system_currency})', 'P&L %',
+                                        _t('ota.col_traspaso')] if c in closed_tbl.columns]
+            if not (closed_tbl[_t('ota.col_traspaso')] != '').any():
+                disp_cols_c.remove(_t('ota.col_traspaso'))
+            else:
+                st.caption(_t('ota.traspaso_closed_note'))
             st.dataframe(closed_tbl[disp_cols_c], hide_index=True, use_container_width=True,
                          column_config={
                              'Buy Date':  st.column_config.DatetimeColumn('Buy Date',  format='YYYY-MM-DD'),
@@ -907,7 +918,9 @@ def render_portfolio_analysis(region=st, db_path: str = 'database', username: st
 
             # Cumulative realised P&L
             try:
-                cum_df = closed_tbl.dropna(subset=['Sell Date']).sort_values('Sell Date').copy()
+                # a traspaso defers the gain: not realised, not in the curve
+                cum_df = closed_tbl[closed_tbl[_t('ota.col_traspaso')] == '']
+                cum_df = cum_df.dropna(subset=['Sell Date']).sort_values('Sell Date').copy()
                 cum_df[f'P&L ({system_currency})'] = pd.to_numeric(cum_df[f'P&L ({system_currency})'], errors='coerce').fillna(0)
                 cum_df['Cumulative P&L'] = cum_df[f'P&L ({system_currency})'].cumsum()
                 fig_cum = px.line(cum_df, x='Sell Date', y='Cumulative P&L',
@@ -931,7 +944,7 @@ def render_portfolio_analysis(region=st, db_path: str = 'database', username: st
                 isin       = ('_isin',     'first'),
                 currency   = ('_currency', 'first'),
                 buy_shares = ('_shares',   'sum'),
-                buy_value  = ('_value',    lambda x: abs(x).sum()),
+                buy_value  = ('_cost',     'sum'),
                 buy_ts     = ('_ts',       'min'),
             ).rename(columns={'_ticker': 'ticker'})
             # Average buy price across ALL purchases (not divided by the net remaining shares)

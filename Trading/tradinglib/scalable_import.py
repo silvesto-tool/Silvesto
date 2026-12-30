@@ -461,11 +461,14 @@ def _compute_open_positions(trades_df: pd.DataFrame, db_path: str = 'database') 
     if buys.empty:
         return pd.DataFrame()
 
+    # Acquisition cost: rows of a traspaso carry the cost of the source fund
+    from tradinglib.traspaso import tax_cost
+    buys = buys.assign(_cost=tax_cost(buys, 'amount'))
     buy_agg = buys.groupby('ticker', as_index=False).agg(
         longname   = ('longname', 'first'),
         currency   = ('currency', 'first'),
         buy_shares = ('shares', 'sum'),
-        buy_value  = ('amount', lambda x: x.abs().sum()),
+        buy_value  = ('_cost', 'sum'),
         first_buy  = ('timestamp', 'min'),
     )
     sell_agg = sells.groupby('ticker', as_index=False)['shares'].sum().rename(columns={'shares': 'sold_shares'})

@@ -933,6 +933,11 @@ def render_trade_entry(region=st, db_path: str = 'database', system_currency: st
             except Exception as e:
                 r.error(_t('own_trades.entry_error', error=e))
 
+    # ── Traspaso: tax-free switch between two funds of the fund list ─────────
+    from tradinglib import traspaso_page
+    with r.container(border=True):
+        traspaso_page.render(st, db_path=db_path, db_name=trades_db, system_currency=system_currency)
+
     # ── Position Sizing Calculator ────────────────────────────────────────────
     with r.expander(_t('own_trades.sizing_header'), expanded=False):
         sz_c1, sz_c2 = st.columns(2)
