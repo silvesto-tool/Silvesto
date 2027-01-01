@@ -247,6 +247,13 @@ def _fetch_single_ticker(ticker: str, db_path: str = 'database') -> tuple[list, 
             row_map[col] = value
         DataUtils.bulk_upsert_dicts(conn_info, 'asset_info', [row_map])
         conn_info.commit()
+        # Rebuild the full-text index so the new ticker is found by name
+        # right away (same as get_asset_info.py and the funds tab).
+        try:
+            from tradinglib import fts_index
+            fts_index.rebuild(conn_info, 'asset_info')
+        except Exception:
+            logger.exception("FTS rebuild failed after adding %s", ticker)
         conn_info.close()
         msgs_ok.append(t('admin.info_saved', ticker=ticker))
     except Exception as _e:

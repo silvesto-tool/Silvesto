@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from tradinglib import asset_allocation_candidates as ac, currency_mix as cm, stock_styles as ss
+import tradinglib.asset_allocation_page as p
 
 
 def _sig(evo):
@@ -103,7 +104,7 @@ def test_page_leaves_out_small_positions(tmp_path, monkeypatch):
     assert set(out['why']) == {t('al.out_small', min=_num(smallest + 1, 0), cur='EUR')}
     assert any(m.value.startswith('**' + t('al.out_head', n=len(out))) for m in at.markdown)
     box = {n.label: n for n in at.number_input}
-    assert not box[t('al.opt_min_position', cur='EUR')].disabled
+    assert not box[p._tag(t('al.opt_min_position', cur='EUR'), 'rule')].disabled
 
 
 def test_stocks_without_money_get_their_reason():

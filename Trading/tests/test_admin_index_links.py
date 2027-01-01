@@ -142,3 +142,31 @@ def test_hinweistexte_lassen_sich_formatieren(dbdir):
         for follow in cases:
             for _, key, kw in follow:
                 assert texts[key].format(**kw)
+
+
+def test_single_ticker_fetch_makes_the_name_searchable(tmp_path, monkeypatch):
+    """Adding a ticker in Admin rebuilds the full-text index (name search works at once)."""
+    monkeypatch.setenv('TradingDB', str(tmp_path))
+    monkeypatch.setattr(admin.market_data, 'ticker_info',
+                        lambda tk, use_cache=False: {'longName': 'Fictional Widgets AG', 'currency': 'EUR'})
+    monkeypatch.setattr(admin.market_data, 'ticker_financials',
+                        lambda tk, use_cache=False: (_ for _ in ()).throw(RuntimeError('offline')))
+    monkeypatch.setattr(admin.market_data, 'ticker_balance_sheet',
+                        lambda tk, use_cache=False: (_ for _ in ()).throw(RuntimeError('offline')))
+
+    class _Saver:
+        def __init__(self, ticker):
+            pass
+
+        def save_all_intervals(self, **kw):
+            return []
+
+        def close_connection(self):
+            pass
+    monkeypatch.setattr(admin.tt, 'StockDataSaver', _Saver)
+
+    ok, err = admin._fetch_single_ticker('FWX.DE', str(tmp_path))
+    assert not err, err
+    with open_db(str(tmp_path / 'asset_info.db')) as conn:
+        hits = conn.execute("SELECT ticker FROM asset_info_fts WHERE asset_info_fts MATCH 'Fictional*'").fetchall()
+    assert hits == [('FWX.DE',)]

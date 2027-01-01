@@ -51,6 +51,17 @@ ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
 <li>Booked by mistake? "Delete a traspaso" removes all rows of one traspaso.</li>
 </ul>
 
+<h3>Tab "Factor depot"</h3>
+<p>A world depot of index funds, split into <b>building blocks</b> (e.g. "USA", "Europe small cap value", "Emerging markets"). You set the target shares yourself; the app does not propose an allocation. Stored per user in <code>config.db</code> (<code>&lt;user&gt;:factor_depot</code>).</p>
+<ul>
+<li><b>Building blocks and rules:</b> per block the target share (100 % in total), the fund from the tab "Funds" and a <b>stand-in</b> – an exchange-traded index fund on a similar index that fills in for the replay as long as the fund has no prices yet. Plus the benchmark (default <code>SPYI.DE</code> = MSCI ACWI IMI), the depot whose fund trades count, the band and the smallest switch.</li>
+<li><b>Status &amp; rebalancing:</b> actual share per block at the last local price. A block is outside when it is more than the set number of points away from its target (default 5) <i>or</i> more than the set share of its target (default 25 %). New money goes to the blocks below target first. When a block is outside, the app proposes traspasos from the overweight to the underweight fund until all are back on target; amounts below the smallest switch are dropped. <b>preselect</b> sets source and target fund in "Book a traspaso"; units and amount come from the bank's confirmation after execution. Held funds without a block are listed but not counted in the shares.</li>
+<li><b>Success:</b> time-weighted return of the booked depot (deposits and withdrawals are no return, traspasos are internal), next to the plan with exactly the target shares over the same days and the benchmark. <i>Implementation</i> = depot − plan (timing, deviation from target, costs), <i>factor choice</i> = plan − benchmark.</li>
+<li><b>Replay:</b> the target shares over the price history, payments reinvested, in system currency, without taxes; before the fund's first prices with the stand-in. It starts on the day from which every block has prices. Figures: return p. a. since start and over 10, 5, 3 years, return 1 year, volatility, largest fall, worst calendar year, longest wait for a lasting gain (worst entry at a year end, measured on year-end values) and longest time below the high, plus a table of calendar years.</li>
+<li><b>Factor check:</b> monthly returns in USD against the five developed-market Fama-French factors (market, size, value, profitability, investment) from the data library of Kenneth French. "Load factor data" fetches the file (about 7&nbsp;KB, stored in <code>factors.db</code>). A tilt counts as distinguishable from chance only from a t-value of about ±2; at least 36 months are needed.</li>
+</ul>
+<div class="warn">The stand-ins have prices from 2009–2018 on, the funds mostly from 2018. That is too short to prove an advantage of factors – value and small caps trailed the world market for long spells. Replay and factor check show how the mix behaved and what it really leans on, not that it will do better.</div>
+
 <h2>Section overview</h2>
 <table>
 <tr><th>Section</th><th>Content</th></tr>
@@ -64,6 +75,7 @@ ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
 <tr><td><b>Position Sizing Calculator</b></td><td>Computes the allowed number of shares so that a trade's maximum loss does not exceed your defined risk limit</td></tr>
 <tr><td><b>Trailing stop management</b></td><td>Keeps an ATR-based trailing stop per open position and flags when it is breached</td></tr>
 <tr><td><b>Funds</b></td><td>Fund list by ISIN with unit price, return and own fields (TER, index, traspaso)</td></tr>
+<tr><td><b>Factor depot</b></td><td>World depot of index funds: building blocks with target shares, drift and traspaso proposal, success against plan and benchmark, replay, factor check</td></tr>
 </table>
 
 <h2>Normalised price paths – open positions</h2>

@@ -1197,12 +1197,13 @@ class TradingApp:
                                 # review and what-if tabs check `.open` -- they load prices and
                                 # signals for every position and must not run
                                 # while another tab is shown.
-                                (tab_scalable, tab_portfolio, tab_entry, tab_funds, tab_risk, tab_review,
+                                (tab_scalable, tab_portfolio, tab_entry, tab_funds, tab_factor, tab_risk, tab_review,
                                  tab_whatif, tab_buys, tab_trades) = st.tabs([
                                     t('own_trades.tab_scalable'),
                                     t('own_trades.tab_portfolio'),
                                     t('own_trades.tab_entry'),
                                     t('own_trades.tab_funds'),
+                                    t('own_trades.tab_factor'),
                                     t('own_trades.tab_risk'),
                                     t('own_trades.tab_review'),
                                     t('own_trades.tab_whatif'),
@@ -1226,6 +1227,12 @@ class TradingApp:
                                 with tab_funds:
                                     from tradinglib.fund_list_page import render as render_funds
                                     render_funds(db_path='database', username=self.username)
+                                with tab_factor:
+                                    # lazy: the replay downloads the price history of every fund
+                                    if tab_factor.open:
+                                        from tradinglib.factor_depot_page import render as render_factor
+                                        render_factor(username=self.username, db_path='database',
+                                                      system_currency=system_currency)
                                 with tab_risk:
                                     render_risk_management(
                                         region=tab_risk,

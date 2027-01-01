@@ -2,6 +2,7 @@
 import pytest
 
 from tradinglib import asset_allocation_candidates as ac
+import tradinglib.asset_allocation_page as p
 
 
 def test_idle_fields_follow_rule_selection_and_split():
@@ -27,13 +28,13 @@ def test_page_greys_out_idle_fields(tmp_path, monkeypatch):
     at = _candidates_app(db, [])
     assert not at.exception
     box = {n.label: n for n in at.number_input}
-    assert not box[t('al.opt_min_cap', cur='EUR')].disabled
+    assert not box[p._tag(t('al.opt_min_cap', cur='EUR'), 'all')].disabled
     for key in ('min_yield', 'max_payout', 'per_sector', 'count', 'min_home'):
         assert box[t(f'al.opt_{key}', cur='EUR')].disabled, key
     assert any(t('al.idle_note')[:20] in c.value for c in at.caption)
     at.button[0].click().run()                          # saving keeps the greyed-out values
     assert ac.settings('alex')['min_home'] == 30
-    assert box[t('al.opt_min_position', cur='EUR')].disabled           # no amount
+    assert box[p._tag(t('al.opt_min_position', cur='EUR'), 'rule')].disabled           # no amount
     ac.save_settings('alex', {'style': 'quality', 'amount': 1000})
     at = _candidates_app(db, [])
     assert not any(n.disabled for n in at.number_input)

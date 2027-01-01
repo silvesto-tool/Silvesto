@@ -82,6 +82,16 @@ def _yields(currency: str, day: str) -> tuple:
     return mat.yields(currency)
 
 
+# Form fields that feed the replay: grey = every line, blue = the rules (blue line and table).
+# The same colours mark the rows of the key above the chart.
+_TAG = {'all': 'gray', 'rule': 'blue'}
+
+
+def _tag(label: str, group: str) -> str:
+    """*label* with the background of its replay group (see ``_TAG``)."""
+    return f':{_TAG[group]}-background[{label}]'
+
+
 def _num(x, digits: int = 1, sign: bool = False) -> str:
     """Number in the notation of the display language, '–' without a value."""
     if x is None or pd.isna(x):
@@ -362,10 +372,10 @@ def _candidates(username: str, db_path: str, currency: str, want: dict | None = 
     profile = rp.resolve(username=username)
     weighting = rp.settings(username)['weighting']
     with st.form('al_cand_form'):
-        new = {'indices': st.multiselect(t('al.indices'), options, [i for i in opt['indices'] if i in options])}
-        new['style'] = st.radio(t('al.style'), ss.STYLES, ss.STYLES.index(opt['style']), horizontal=True,
+        new = {'indices': st.multiselect(_tag(t('al.indices'), 'all'), options, [i for i in opt['indices'] if i in options])}
+        new['style'] = st.radio(_tag(t('al.style'), 'rule'), ss.STYLES, ss.STYLES.index(opt['style']), horizontal=True,
                                 format_func=lambda s: t(f'al.style_{s}'), help=t('al.style_help'))
-        new['balanced'] = st.radio(t('al.balance'), ac.BALANCED, ac.BALANCED.index(opt['balanced']), horizontal=True,
+        new['balanced'] = st.radio(_tag(t('al.balance'), 'rule'), ac.BALANCED, ac.BALANCED.index(opt['balanced']), horizontal=True,
                                    format_func=lambda n: t('al.balance_on', n=n) if n else t('al.balance_off'),
                                    help=t('al.balance_help'))
         keys = ('min_cap', 'min_yield', 'max_payout', 'per_sector', 'count', 'min_home')
@@ -376,7 +386,9 @@ def _candidates(username: str, db_path: str, currency: str, want: dict | None = 
             hint = t(f'al.opt_{key}_help', cur=currency)
             if key in idle:
                 hint += '\n\n' + t(f'al.idle_{idle[key]}')
-            new[key] = c.number_input(t(f'al.opt_{key}', cur=currency), kind(lo), kind(hi), kind(opt[key]),
+            label = t(f'al.opt_{key}', cur=currency)
+            new[key] = c.number_input(_tag(label, 'all') if key == 'min_cap' else label,
+                                      kind(lo), kind(hi), kind(opt[key]),
                                       help=hint, disabled=key in idle)
         c1, c3, c2 = st.columns([1, 1, 2])
         new['amount'] = c1.number_input(t('al.amount', cur=currency), 0.0, float(ac.AMOUNT_MAX),
@@ -386,14 +398,15 @@ def _candidates(username: str, db_path: str, currency: str, want: dict | None = 
         hint = t('al.opt_min_position_help', cur=currency)
         if 'min_position' in idle:
             hint += '\n\n' + t(f"al.idle_{idle['min_position']}")
-        new['min_position'] = c3.number_input(t('al.opt_min_position', cur=currency), float(lo), float(hi),
+        new['min_position'] = c3.number_input(_tag(t('al.opt_min_position', cur=currency), 'rule'),
+                                              float(lo), float(hi),
                                               float(opt['min_position']), step=100.0, format='%.0f',
                                               help=hint, disabled='min_position' in idle)
-        new['profile_cut'] = c2.checkbox(t('al.profile_cut', name=t(f"risk.name_{profile['name']}")),
+        new['profile_cut'] = c2.checkbox(_tag(t('al.profile_cut', name=t(f"risk.name_{profile['name']}")), 'rule'),
                                          value=opt['profile_cut'], help=t('al.profile_cut_help'))
         new['keep_depot'] = c2.checkbox(t('al.keep_depot'), value=opt['keep_depot'], help=t('al.keep_depot_help'))
         cols = st.columns([2, 1, 1, 1])
-        new['region_mix'] = cols[0].checkbox(t('al.region_mix'), value=opt['region_mix'],
+        new['region_mix'] = cols[0].checkbox(_tag(t('al.region_mix'), 'rule'), value=opt['region_mix'],
                                              help=t('al.region_mix_help'))
         regions = {r: c.number_input(t(f'al.region_{r}'), 0, 100, int(opt['regions'][r]), step=5,
                                      help=t('al.region_world_help') if r == 'world' else None)
@@ -506,7 +519,8 @@ def _candidates(username: str, db_path: str, currency: str, want: dict | None = 
             st.caption(t('al.style_note', n=len(names), per=per, sectors=meta.loc[names, 'sector'].nunique(),
                          universe=len(sig), day=sig.attrs['day'].strftime('%d.%m.%Y')))
     if len(universe):
-        _backtest(universe, opt, weighting, max_atr, per, amount['stocks'], db_path, currency, day, mix)
+        _backtest(universe, opt, weighting, max_atr, per, amount['stocks'], db_path, currency, day, mix,
+                  profile['name'])
 
     for cls in ('bonds', 'commodities'):
         st.subheader(t(f'al.cls_{cls}'))
@@ -830,7 +844,7 @@ def _style_table(meta: pd.DataFrame, sig: pd.DataFrame, book: pd.DataFrame, held
 
 
 def _backtest(universe: pd.DataFrame, opt: dict, weighting: str, max_atr, per: int, amount: float,
-              db_path: str, currency: str, day: str, mix: dict | None = None) -> None:
+              db_path: str, currency: str, day: str, mix: dict | None = None, profile_name: str = '') -> None:
     """Every replayable rule over 5 or 10 years, point in time, against all stocks equally weighted."""
     st.markdown(f"**{t('al.bt_head')}**")
     with st.form('al_bt_form'):
@@ -867,14 +881,14 @@ def _backtest(universe: pd.DataFrame, opt: dict, weighting: str, max_atr, per: i
 
     if style == 'quality':
         st.info(t('al.bt_quality'))
+    _line_key(curves, style, opt, weighting, per, max_atr, mix, min_w, currency, profile_name, label)
     scale = amount if amount > 0 else 100.0
     fig = go.Figure()
-    for r, colour, width in ((ss.BENCH, _INK, 1.5), (ss.BENCH_MIX, _INK, 1.5), (ss.EVO_MARKET, _GREEN, 1.5),
-                             (style, _BLUE, 2.5)):
+    for r, (colour, dash, width) in _LINES.items():
+        r = style if r == 'rule' else r
         c = curves.get(r)
         if c is None or len(c) < 2:
             continue
-        dash = 'dot' if r == ss.BENCH_MIX else None
         fig.add_trace(go.Scatter(x=c.index, y=c * scale, name=label(r),
                                  line=dict(color=colour, width=width, dash=dash),
                                  hovertemplate='%{x|%d.%m.%Y}: %{y:,.0f}<extra>' + label(r) + '</extra>'))
@@ -910,7 +924,74 @@ def _backtest(universe: pd.DataFrame, opt: dict, weighting: str, max_atr, per: i
     if min_w > 0:
         st.caption(t('al.bt_min_note', min=_num(opt['min_position'], 0), cur=currency, pct=_num(min_w * 100)))
     if mix:
-        st.caption(t('al.bt_mix_note', **{r: mix[r] for r in cm.REGIONS}))
+        st.caption(t('al.bt_mix_note' if style in curves else 'al.bt_mix_note_table',
+                     **{r: mix[r] for r in cm.REGIONS}))
+
+
+# Line style of the replay chart: reference or 'rule' (the chosen rule) -> (colour, dash, width).
+_LINES = {ss.BENCH: (_INK, None, 1.5), ss.BENCH_MIX: (_INK, 'dot', 1.5),
+          ss.EVO_MARKET: (_GREEN, None, 1.5), 'rule': (_BLUE, None, 2.5)}
+
+
+def _swatch(colour: str | None, dash: str | None, width: float) -> str:
+    """A short line in the style of a chart trace (empty cell for rows without a line)."""
+    if colour is None:
+        return ''
+    kind = 'dotted' if dash else 'solid'
+    return (f'<span style="display:inline-block;width:30px;vertical-align:middle;'
+            f'border-top:{max(2, round(width))}px {kind} {colour}"></span>')
+
+
+def _line_key(curves: dict, style: str, opt: dict, weighting: str, per: int, max_atr, mix: dict | None,
+              min_w: float, currency: str, profile_name: str, label) -> None:
+    """Which stocks, weighting, currency split and filters make up each line of the chart.
+
+    The rows are tinted like the form fields that feed them (grey: every line,
+    blue: the rules), so a setting can be traced to the line it moves."""
+    dash = t('al.bt_key_none')
+    stocks = t('al.bt_key_all_stocks', cap=_num(opt['min_cap']), cur=currency)
+    split = t('al.bt_key_mix_val', **{r: mix[r] for r in cm.REGIONS}) if mix else dash
+    filters = []
+    if max_atr:
+        filters.append(t('al.bt_key_atr', atr=_num(max_atr * 100),
+                         profile=t(f'risk.name_{profile_name}') if profile_name else ''))
+    if min_w > 0:
+        filters.append(t('al.bt_key_min', min=_num(opt['min_position'], 0), cur=currency))
+    rule_row = (t('al.bt_key_rule_stocks', per=per), t('al.bt_key_rule_weight', weighting=t(f'risk.rule_{weighting}')),
+                split, ', '.join(filters) or dash)
+    def has(r):
+        return r in curves and len(curves[r]) > 1
+
+    rows = []                                           # (line key, name, tint, cells)
+    if has(ss.BENCH):
+        rows.append((ss.BENCH, label(ss.BENCH), 'all', (stocks, t('al.bt_key_equal'), dash, dash)))
+    if has(ss.BENCH_MIX):
+        rows.append((ss.BENCH_MIX, label(ss.BENCH_MIX), 'all',
+                     (stocks, t('al.bt_key_equal_region'), split, dash)))
+    if has(ss.EVO_MARKET):
+        rows.append((ss.EVO_MARKET, label(ss.EVO_MARKET), 'all',
+                     (t('al.bt_key_div_stocks'), t('al.bt_key_div_weight'), dash, dash)))
+    if has(style):
+        rows.append(('rule', t('al.bt_key_chosen', rule=label(style)), 'rule', rule_row))
+        others = t('al.bt_key_others')
+    else:
+        others = t('al.bt_key_quality', rule=label(style))
+    rows.append((None, others, 'rule', rule_row))
+    tint = {'all': 'rgba(128,128,128,0.10)', 'rule': 'rgba(42,120,214,0.10)'}
+    cell = 'padding:4px 8px;border-bottom:1px solid rgba(128,128,128,0.2);vertical-align:top'
+    head = ''.join(f'<th style="{cell};text-align:left;font-weight:600">{h}</th>'
+                   for h in ('', t('al.bt_key_line'), t('al.bt_key_stocks'), t('al.bt_key_weight'),
+                             t('al.bt_key_mix'), t('al.bt_key_filter')))
+    body = ''
+    for key, name, group, cells in rows:
+        colour, line_dash, width = _LINES.get(key, (None, None, 0))
+        body += (f'<tr style="background:{tint[group]}"><td style="{cell}">{_swatch(colour, line_dash, width)}</td>'
+                 f'<td style="{cell}"><b>{name}</b></td>'
+                 + ''.join(f'<td style="{cell}">{v}</td>' for v in cells) + '</tr>')
+    st.markdown(f"**{t('al.bt_key_head')}**")
+    st.markdown(f'<table style="border-collapse:collapse;width:100%;font-size:0.88em">'
+                f'<thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>', unsafe_allow_html=True)
+    st.caption(t('al.bt_key_form', all=_tag(t('al.bt_key_tag_all'), 'all'), rule=_tag(t('al.bt_key_tag_rule'), 'rule')))
 
 
 def _cut_text(cut: dict, listed: int, opt: dict, currency: str) -> str:

@@ -275,3 +275,20 @@ def test_holiday_on_the_last_day_keeps_the_stock(tmp_path):
     assert {'HOME', 'AWAY'} <= set(sig.index)
     assert sig.at['HOME', 'price'] == pytest.approx(p['close']['HOME'].iloc[-2])      # last price carried on
     assert 'GONE' not in sig.index                                                    # ended 8 days before
+
+
+def test_backtest_key_names_every_line(tmp_path, monkeypatch):
+    """The key above the replay chart lists each drawn line with what it is made of."""
+    from tradinglib import asset_allocation_candidates as ac
+    from tradinglib.i18n import t
+    db = _prices_db(tmp_path)
+    monkeypatch.setenv('TradingDB', str(db))
+    rp.save_settings('alex', {'profile': 'offensive'})
+    ac.save_settings('alex', {'style': 'momentum', 'amount': 10000, 'balanced': 2})
+    at = _candidates_app(db, [])
+    next(b for b in at.button if b.label == t('al.bt_run')).click().run()
+    assert not at.exception
+    key = next(m.value for m in at.markdown if m.value.startswith('<table'))
+    assert t('al.bt_bench') in key and t('al.bt_key_chosen', rule=t('al.style_momentum')) in key
+    assert t('al.bt_key_rule_stocks', per=2) in key and 'dotted' not in key     # no currency split
+    assert any(t('al.bt_key_tag_all') in c.value for c in at.caption)

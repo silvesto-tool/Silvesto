@@ -51,6 +51,17 @@ ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
 <li>Falsch gebucht? „Traspaso löschen“ entfernt alle Zeilen eines Traspasos.</li>
 </ul>
 
+<h3>Reiter „Faktordepot“</h3>
+<p>Ein Welt-Depot aus Indexfonds, aufgeteilt in <b>Bausteine</b> (z. B. „USA“, „Europa Small Cap Value“, „Schwellenländer“). Zielanteile legst du selbst fest; die App schlägt keine Aufteilung vor. Gespeichert wird je Benutzer in <code>config.db</code> (<code>&lt;user&gt;:factor_depot</code>).</p>
+<ul>
+<li><b>Bausteine und Regeln:</b> je Baustein Zielanteil (zusammen 100 %), der Fonds aus dem Reiter „Fonds“ und ein <b>Stellvertreter</b> – ein börsengehandelter Indexfonds auf einen ähnlichen Index, der in der Rückrechnung einspringt, solange der Fonds noch keine Kurse hat. Dazu Vergleichsindex (Standard <code>SPYI.DE</code> = MSCI ACWI IMI), das Depot, dessen Fondsbuchungen zählen, das Band und die kleinste Umschichtung.</li>
+<li><b>Stand &amp; Umschichtung:</b> Ist-Anteil je Baustein zum letzten lokalen Kurs. Ein Baustein liegt außerhalb, wenn er mehr als die eingestellten Punkte vom Ziel abweicht (Standard 5) <i>oder</i> mehr als den eingestellten Teil seines Ziels (Standard 25 %). Neues Geld geht zuerst in die Bausteine unter Ziel. Liegt ein Baustein außerhalb, schlägt die App Traspasos vom übergewichteten in den untergewichteten Fonds vor, bis alle wieder auf Ziel sind; kleinere Beträge als die kleinste Umschichtung fallen weg. <b>vorauswählen</b> setzt Quell- und Zielfonds in „Traspaso buchen“; Anteile und Betrag kommen nach der Ausführung aus der Bestätigung der Bank. Gehaltene Fonds ohne Baustein werden genannt, zählen aber nicht zu den Anteilen.</li>
+<li><b>Erfolg:</b> Rendite des gebuchten Depots zeitgewichtet (Ein- und Auszahlungen zählen nicht als Rendite, Traspasos sind interne Umbuchungen), daneben der Plan mit genau den Zielanteilen über dieselben Tage und der Vergleichsindex. <i>Umsetzung</i> = Depot − Plan (Zeitpunkt, Abweichung vom Ziel, Kosten), <i>Faktorentscheidung</i> = Plan − Vergleichsindex.</li>
+<li><b>Rückrechnung:</b> die Zielanteile über die Kurshistorie, Ausschüttungen wieder angelegt, in Systemwährung, ohne Steuern; vor den ersten Fondskursen mit dem Stellvertreter. Start ist der Tag, ab dem alle Bausteine Kurse haben. Kennzahlen: Rendite p. a. seit Start und über 10, 5, 3 Jahre, Rendite 1 Jahr, Schwankung, größter Rückgang, schlechtestes Kalenderjahr, längste Wartezeit bis zum dauerhaften Plus (ungünstigster Einstieg zu einem Jahresende, gemessen an den Jahresendständen) und längste Zeit unter dem Hoch, dazu eine Tabelle der Kalenderjahre.</li>
+<li><b>Faktorprüfung:</b> Monatsrenditen in USD gegen die fünf Fama-French-Faktoren der Industrieländer (Markt, Größe, Value, Profitabilität, Investition) aus der Datenbibliothek von Kenneth French. „Faktordaten laden“ holt die Datei (rund 7&nbsp;KB, in <code>factors.db</code>). Eine Neigung gilt erst ab einem t-Wert von etwa ±2 als vom Zufall unterscheidbar; gebraucht werden mindestens 36 Monate.</li>
+</ul>
+<div class="warn">Die Stellvertreter haben Kurse ab 2009–2018, die Fonds meist ab 2018. Das ist zu kurz, um einen Vorteil von Faktoren zu belegen – Value und Small Caps lagen über lange Phasen hinter dem Weltmarkt. Rückrechnung und Faktorprüfung zeigen, wie sich die Mischung verhalten hat und worauf sie tatsächlich setzt, nicht dass sie künftig besser läuft.</div>
+
 <h2>Bereichsübersicht</h2>
 <table>
 <tr><th>Bereich</th><th>Inhalt</th></tr>
@@ -64,6 +75,7 @@ ul{padding-left:1.4em;margin:5px 0}li{margin:3px 0}
 <tr><td><b>Position Sizing Calculator</b></td><td>Berechnet die erlaubte Stückzahl, damit der maximale Verlust eines Trades dein festgelegtes Risikolimit nicht überschreitet</td></tr>
 <tr><td><b>Trailing-Stop-Verwaltung</b></td><td>Führt je offener Position einen mitziehenden Stop auf ATR-Basis und markiert, wenn er gerissen wurde</td></tr>
 <tr><td><b>Fonds</b></td><td>Fondsliste per ISIN mit Anteilspreis, Rendite und eigenen Angaben (TER, Index, Traspaso)</td></tr>
+<tr><td><b>Faktordepot</b></td><td>Welt-Depot aus Indexfonds: Bausteine mit Zielanteilen, Abweichung und Traspaso-Vorschlag, Erfolg gegen Plan und Vergleichsindex, Rückrechnung, Faktorprüfung</td></tr>
 </table>
 
 <h2>Normierte Kursverläufe – offene Positionen</h2>
