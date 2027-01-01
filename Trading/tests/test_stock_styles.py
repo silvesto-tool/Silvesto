@@ -200,13 +200,14 @@ def _prices_db(tmp_path):
     return tmp_path
 
 
-def _candidates_app(db, positions=()):
+def _candidates_app(db, positions=(), etf='pd.Series(dtype=float)'):
     from streamlit.testing.v1 import AppTest
     code = ('import pandas as pd\n'
             'import tradinglib.asset_allocation_page as p\n'
             f'p.al.positions = lambda *a: pd.DataFrame({list(positions)!r}, columns=["ticker", "name", "value", "cls"])\n'
             'p._rated.clear(); p._funds.clear(); p._positions.clear(); p._panel.clear()\n'
             'p._dividends = lambda tickers, day: {}\n'
+            f'p._etf_level = lambda *a: {etf}\n'
             f'p._candidates("alex", {str(db)!r}, "EUR", {{"stocks": 50.0, "bonds": 40.0, "commodities": 10.0}})\n')
     return AppTest.from_string(code, default_timeout=120).run()
 
@@ -292,3 +293,37 @@ def test_backtest_key_names_every_line(tmp_path, monkeypatch):
     assert t('al.bt_bench') in key and t('al.bt_key_chosen', rule=t('al.style_momentum')) in key
     assert t('al.bt_key_rule_stocks', per=2) in key and 'dotted' not in key     # no currency split
     assert any(t('al.bt_key_tag_all') in c.value for c in at.caption)
+
+
+def test_backtest_draws_the_benchmark_etf(tmp_path, monkeypatch):
+    """The ETF line joins the chart, the key and the table on the grey line's scale."""
+    from tradinglib import asset_allocation_candidates as ac
+    from tradinglib.i18n import t
+    db = _prices_db(tmp_path)
+    monkeypatch.setenv('TradingDB', str(db))
+    rp.save_settings('alex', {'profile': 'offensive'})
+    ac.save_settings('alex', {'style': 'momentum', 'amount': 10000, 'balanced': 2})
+    level = ('pd.Series(1.0002 ** pd.Series(range(6000)).to_numpy(), '
+             'index=pd.bdate_range("2004-01-01", periods=6000))')
+    at = _candidates_app(db, [], etf=level)
+    next(b for b in at.button if b.label == t('al.bt_run')).click().run()
+    assert not at.exception
+    name = t('al.bt_etf', ticker='SPYI.DE', index='MSCI ACWI IMI')
+    rules = next(d.value for d in at.dataframe if 'rule' in d.value.columns)['rule'].tolist()
+    assert name in rules and rules.index(name) < rules.index(t('al.style_momentum') + '  ◀')
+    key = next(m.value for m in at.markdown if m.value.startswith('<table'))
+    assert name in key and 'dashed' in key
+    assert any(t('al.bt_etf_note', ticker='SPYI.DE')[:30] in c.value for c in at.caption)
+
+
+def test_etf_curve_starts_on_the_bench_scale():
+    import pandas as pd
+    import tradinglib.asset_allocation_page as p
+    idx = pd.bdate_range('2020-01-01', periods=300)
+    bench = pd.Series(range(100, 400), index=idx, dtype=float) / 100
+    late = pd.Series(2.0, index=idx[50:])
+    line = p.etf_curve(late, bench)
+    assert line.index[0] == idx[50] and line.iloc[0] == bench.iloc[50]
+    full = p.etf_curve(pd.Series(5.0, index=pd.bdate_range('2019-01-01', periods=600)), bench)
+    assert full.iloc[0] == 1.0 and full.index[-1] == idx[-1]
+    assert p.etf_curve(pd.Series(dtype=float), bench).empty

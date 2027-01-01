@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 _BLUE, _RED, _INK = '#2a78d6', '#e34948', '#7a7a78'
 _GRID = 'rgba(128,128,128,0.15)'
 _GREEN = '#2e9e5b'
+_ORANGE = '#d9822b'
 _DIV_KEY = '_al_with_dividends'       # once a backtest ran, the panel with dividends is used
 _BT_KEY = '_al_backtest'
 
@@ -62,6 +63,39 @@ def _prices(tickers: tuple, db_path: str, day: str) -> pd.DataFrame:
 def _dividends(tickers: tuple, day: str) -> dict:
     import tradinglib.depot_evolution as de
     return de.load_dividends(tickers, workers=8)
+
+
+# Investable benchmark of the replay: a world ETF as it could be bought back then
+# (later fallers and failures included), in its quote currency.
+ETFS = {'SPYI.DE': ('MSCI ACWI IMI', 'EUR'), 'EUNL.DE': ('MSCI World', 'EUR')}
+ETF_DEFAULT = 'SPYI.DE'
+ETF_KEY = 'etf'                 # row / curve key of the ETF in the replay
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def _etf_level(ticker: str, currency: str, db_path: str) -> pd.Series:
+    """Daily total-return level of *ticker* in *currency* (empty when no prices came)."""
+    from tradinglib import factor_depot as fd
+    try:
+        out = fd.load_total_returns([ticker], currency, db_path, {ticker: ETFS.get(ticker, ('', currency))[1]})
+    except Exception:
+        logger.exception('ETF benchmark %s not loaded', ticker)
+        return pd.Series(dtype=float)
+    lv = out.get(ticker, pd.Series(dtype=float))
+    if len(lv) and getattr(lv.index, 'tz', None) is not None:
+        lv.index = lv.index.tz_localize(None)
+    return lv
+
+
+def etf_curve(level: pd.Series, bench: pd.Series) -> pd.Series:
+    """*level* over the span of *bench*, starting at bench's value on the ETF's first day
+    (1.0 when the ETF covers the whole span), so both lines share one scale."""
+    if level is None or len(level) < 2 or bench is None or len(bench) < 2:
+        return pd.Series(dtype=float)
+    lv = level[(level.index >= bench.index[0]) & (level.index <= bench.index[-1])].dropna()
+    if len(lv) < 2:
+        return pd.Series(dtype=float)
+    return lv / lv.iloc[0] * float(bench.asof(lv.index[0]))
 
 
 @st.cache_resource(ttl=43200, max_entries=2, show_spinner=False)
@@ -848,11 +882,14 @@ def _backtest(universe: pd.DataFrame, opt: dict, weighting: str, max_atr, per: i
     """Every replayable rule over 5 or 10 years, point in time, against all stocks equally weighted."""
     st.markdown(f"**{t('al.bt_head')}**")
     with st.form('al_bt_form'):
-        c1, c2 = st.columns(2)
+        c1, c2, c3 = st.columns(3)
         years = c1.radio(t('al.bt_years'), ss.YEARS, index=len(ss.YEARS) - 1, horizontal=True,
                          format_func=lambda y: t('al.bt_years_n', n=y))
         reb = c2.radio(t('al.bt_rebalance'), tuple(ss.REBALANCE), horizontal=True,
                        format_func=lambda r: t(f'al.bt_{r}'))
+        etf = c3.selectbox(t('al.bt_etf_pick'), (*ETFS, ''), index=list(ETFS).index(ETF_DEFAULT),
+                           format_func=lambda k: f'{k} – {ETFS[k][0]}' if k else t('al.bt_etf_none'),
+                           help=t('al.bt_etf_pick_help'))
         run = st.form_submit_button(t('al.bt_run'), help=t('al.bt_run_help'))
     min_w = ac.min_weight(opt, amount)
     key = (tuple(universe.index), weighting, per, max_atr, years, reb, day,
@@ -871,8 +908,25 @@ def _backtest(universe: pd.DataFrame, opt: dict, weighting: str, max_atr, per: i
         return
     table, curves = store[key]
     style = opt['style']
+    etf_note = None
+    if etf:
+        with st.spinner(t('al.bt_etf_loading', ticker=etf)):
+            line = etf_curve(_etf_level(etf, currency, db_path), curves.get(ss.BENCH))
+        if len(line) > 1:
+            curves = {**curves, ETF_KEY: line}
+            row = pd.Series({**ss.stats(line, curves.get(ss.BENCH)), 'turnover': np.nan})
+            refs = [r for r in table.index if r in (ss.BENCH, ss.BENCH_MIX, ss.EVO_MARKET)]
+            table = pd.concat([table.loc[refs], row.to_frame(ETF_KEY).T.reindex(columns=table.columns),
+                               table.drop(index=refs)])
+            late = line.index[0] > curves[ss.BENCH].index[0] + pd.Timedelta(days=10)
+            etf_note = t('al.bt_etf_note', ticker=etf) + (
+                ' ' + t('al.bt_etf_late', start=line.index[0].strftime('%m.%Y')) if late else '')
+        else:
+            etf_note = t('al.bt_etf_missing', ticker=etf)
 
     def label(r):
+        if r == ETF_KEY:
+            return t('al.bt_etf', ticker=etf, index=ETFS[etf][0])
         if r == ss.BENCH:
             return t('al.bt_bench')
         if r == ss.BENCH_MIX:
@@ -896,6 +950,8 @@ def _backtest(universe: pd.DataFrame, opt: dict, weighting: str, max_atr, per: i
                       yaxis=dict(title=t('al.bt_value', cur=currency) if amount > 0 else t('al.bt_index'),
                                  gridcolor=_GRID), xaxis=dict(gridcolor=_GRID))
     st.plotly_chart(fig, width='stretch', key='al_bt_chart')
+    if etf_note:
+        st.caption(etf_note)
     if amount > 0 and style in curves and len(curves[style]) > 1:
         st.markdown(t('al.bt_amount', amount=_num(amount, 0), cur=currency, years=years,
                       end=_num(amount * curves[style].iloc[-1], 0)))
@@ -930,14 +986,14 @@ def _backtest(universe: pd.DataFrame, opt: dict, weighting: str, max_atr, per: i
 
 # Line style of the replay chart: reference or 'rule' (the chosen rule) -> (colour, dash, width).
 _LINES = {ss.BENCH: (_INK, None, 1.5), ss.BENCH_MIX: (_INK, 'dot', 1.5),
-          ss.EVO_MARKET: (_GREEN, None, 1.5), 'rule': (_BLUE, None, 2.5)}
+          ss.EVO_MARKET: (_GREEN, None, 1.5), ETF_KEY: (_ORANGE, 'dash', 1.8), 'rule': (_BLUE, None, 2.5)}
 
 
 def _swatch(colour: str | None, dash: str | None, width: float) -> str:
     """A short line in the style of a chart trace (empty cell for rows without a line)."""
     if colour is None:
         return ''
-    kind = 'dotted' if dash else 'solid'
+    kind = {'dot': 'dotted', 'dash': 'dashed'}.get(dash, 'solid')
     return (f'<span style="display:inline-block;width:30px;vertical-align:middle;'
             f'border-top:{max(2, round(width))}px {kind} {colour}"></span>')
 
@@ -971,13 +1027,16 @@ def _line_key(curves: dict, style: str, opt: dict, weighting: str, per: int, max
     if has(ss.EVO_MARKET):
         rows.append((ss.EVO_MARKET, label(ss.EVO_MARKET), 'all',
                      (t('al.bt_key_div_stocks'), t('al.bt_key_div_weight'), dash, dash)))
+    if has(ETF_KEY):
+        rows.append((ETF_KEY, label(ETF_KEY), 'none',
+                     (t('al.bt_key_etf_stocks'), t('al.bt_key_etf_weight'), dash, t('al.bt_key_etf_filter'))))
     if has(style):
         rows.append(('rule', t('al.bt_key_chosen', rule=label(style)), 'rule', rule_row))
         others = t('al.bt_key_others')
     else:
         others = t('al.bt_key_quality', rule=label(style))
     rows.append((None, others, 'rule', rule_row))
-    tint = {'all': 'rgba(128,128,128,0.10)', 'rule': 'rgba(42,120,214,0.10)'}
+    tint = {'all': 'rgba(128,128,128,0.10)', 'rule': 'rgba(42,120,214,0.10)', 'none': 'transparent'}
     cell = 'padding:4px 8px;border-bottom:1px solid rgba(128,128,128,0.2);vertical-align:top'
     head = ''.join(f'<th style="{cell};text-align:left;font-weight:600">{h}</th>'
                    for h in ('', t('al.bt_key_line'), t('al.bt_key_stocks'), t('al.bt_key_weight'),

@@ -5993,5 +5993,16 @@
   "al.bt_key_tag_all": "grey background",
   "al.bt_key_tag_rule": "blue background",
   "al.bt_key_form": "In the form above: {all} applies to every line, {rule} only to the rules (blue line and table); “Split by currency” also moves the dotted line. Dividend yield from, payout up to, at most per sector, length of the list and minimum share only shape the quality list, not the replay.",
-  "al.bt_mix_note_table": "The rules pick and weight by the currency split USD {USD} % / EUR {EUR} % / World {world} %. The dotted line shows all stocks equally weighted, but in this split: the gap to the solid grey line is the effect of the split alone, the gap to the rules of the table the effect of the rule."
+  "al.bt_mix_note_table": "The rules pick and weight by the currency split USD {USD} % / EUR {EUR} % / World {world} %. The dotted line shows all stocks equally weighted, but in this split: the gap to the solid grey line is the effect of the split alone, the gap to the rules of the table the effect of the rule.",
+  "al.bt_etf_pick": "Benchmark ETF",
+  "al.bt_etf_pick_help": "A world ETF with payouts reinvested, after ongoing charges. Unlike the lines made of today's index members, it could be bought exactly like this back then, with every later faller and failure. The prices come from the data provider and are not stored.",
+  "al.bt_etf_none": "none",
+  "al.bt_etf": "World ETF {ticker} ({index})",
+  "al.bt_etf_loading": "Loading prices of {ticker} …",
+  "al.bt_etf_note": "The dashed orange line ({ticker}) could really be bought like this back then. The gap to the grey line roughly shows how much survivorship bias and equal weighting make up together.",
+  "al.bt_etf_late": "Prices only from {start}; the line starts there at the level of the grey line.",
+  "al.bt_etf_missing": "No prices came for the benchmark ETF {ticker}, the line is missing.",
+  "al.bt_key_etf_stocks": "the whole world market as it could be bought back then (later fallers and failures included)",
+  "al.bt_key_etf_weight": "by market value, like the index",
+  "al.bt_key_etf_filter": "ongoing charges included in the price"
 }

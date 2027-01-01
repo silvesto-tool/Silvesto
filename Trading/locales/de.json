@@ -5993,5 +5993,16 @@
   "al.bt_key_tag_all": "grau unterlegt",
   "al.bt_key_tag_rule": "blau unterlegt",
   "al.bt_key_form": "Im Formular oben: {all} gilt für alle Linien, {rule} nur für die Regeln (blaue Linie und Tabelle); „Nach Währung aufteilen“ wirkt zusätzlich auf die gepunktete Linie. Dividende ab, Ausschüttung bis, Höchstens je Sektor, Länge der Liste und Mindestanteil formen nur die Qualitäts-Rangliste, nicht die Rückrechnung.",
-  "al.bt_mix_note_table": "Die Regeln wählen und gewichten nach der Währungsaufteilung USD {USD} % / EUR {EUR} % / Welt {world} %. Die gepunktete Linie zeigt alle Aktien gleich gewichtet, aber in dieser Aufteilung: Der Abstand zur durchgezogenen grauen Linie ist der Effekt der Aufteilung allein, der Abstand zu den Regeln der Tabelle der Effekt der Regel."
+  "al.bt_mix_note_table": "Die Regeln wählen und gewichten nach der Währungsaufteilung USD {USD} % / EUR {EUR} % / Welt {world} %. Die gepunktete Linie zeigt alle Aktien gleich gewichtet, aber in dieser Aufteilung: Der Abstand zur durchgezogenen grauen Linie ist der Effekt der Aufteilung allein, der Abstand zu den Regeln der Tabelle der Effekt der Regel.",
+  "al.bt_etf_pick": "Vergleichs-ETF",
+  "al.bt_etf_pick_help": "Ein Welt-ETF mit wieder angelegten Ausschüttungen, nach laufenden Kosten. Anders als die Linien aus dem heutigen Index war er damals genau so zu kaufen, mit allen späteren Absteigern und Pleiten. Die Kurse kommen vom Datenanbieter und werden nicht gespeichert.",
+  "al.bt_etf_none": "ohne",
+  "al.bt_etf": "Welt-ETF {ticker} ({index})",
+  "al.bt_etf_loading": "Lade Kurse von {ticker} …",
+  "al.bt_etf_note": "Die orange gestrichelte Linie ({ticker}) war damals wirklich so zu kaufen. Der Abstand zur grauen Linie zeigt ungefähr, wie viel Überlebensverzerrung und Gleichgewichtung zusammen ausmachen.",
+  "al.bt_etf_late": "Kurse erst ab {start}; die Linie beginnt dort auf dem Stand der grauen Linie.",
+  "al.bt_etf_missing": "Für den Vergleichs-ETF {ticker} kamen keine Kurse, die Linie fehlt.",
+  "al.bt_key_etf_stocks": "der ganze Weltmarkt, wie er damals zu kaufen war (auch spätere Absteiger und Pleiten)",
+  "al.bt_key_etf_weight": "nach Börsenwert, wie der Index",
+  "al.bt_key_etf_filter": "laufende Kosten im Kurs enthalten"
 }
